@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="system">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}图标仓库{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+  <script>window.APP = { theme: "{{ theme_mode }}" };</script>
+</head>
+<body>
+  <div class="app-shell">
+    <main class="main">
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+  <div id="toast-root"></div>
+  <div id="modal-root"></div>
+  <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

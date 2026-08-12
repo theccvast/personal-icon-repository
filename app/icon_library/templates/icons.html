@@ -1,0 +1,174 @@
+{% extends "base.html" %}
+{% block title %}图标管理 · 图标仓库{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">图标管理</h1>
+    <p class="page-subtitle">统一查看 Upload 与所有 Git Library 的图标</p>
+  </div>
+  <div class="detail-actions">
+    <button id="theme-toggle" class="btn btn-outline btn-icon" type="button" title="切换深浅模式">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+    </button>
+    <button id="notifications-button" class="btn btn-outline btn-icon" type="button" title="通知">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+      <span id="notifications-badge" class="num-badge" hidden></span>
+    </button>
+    <button id="pending-button" class="btn btn-outline btn-icon" type="button" title="待处理">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg>
+      <span id="pending-badge" class="num-badge" hidden></span>
+    </button>
+    <button id="settings-button" class="btn btn-outline btn-icon" type="button" title="设置">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
+    </button>
+    <button id="run-check" class="btn btn-outline" type="button">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+      手动检查
+    </button>
+    <button id="upload-button" class="btn btn-primary" type="button">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+      上传
+    </button>
+  </div>
+</div>
+<div class="toolbar">
+  <select id="source-filter" class="select" title="来源筛选">
+    <option value="all">全部</option>
+    <option value="upload">Upload</option>
+  </select>
+  <button id="search-toggle" class="btn btn-outline btn-icon" type="button" title="搜索">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+  </button>
+  <div class="search-box">
+    <input id="search-input" class="input" type="text" placeholder="搜索图标名称…">
+    <button id="search-button" class="btn btn-primary" type="button">搜索</button>
+  </div>
+  <button id="advanced-toggle" class="btn btn-outline" type="button">高级搜索</button>
+</div>
+<div id="advanced-panel" class="card" hidden>
+  <div class="card-pad">
+    <div class="form-row">
+      <label class="form-label" for="adv-source">来源范围</label>
+      <select id="adv-source" class="select">
+        <option value="all">全部</option>
+        <option value="upload">Upload</option>
+      </select>
+    </div>
+    <div class="form-row">
+      <label class="form-label" for="adv-fields">匹配字段</label>
+      <select id="adv-fields" class="select">
+        <option value="display_name">展示名称</option>
+        <option value="original_name">原始名称</option>
+        <option value="both">两者</option>
+      </select>
+    </div>
+    <div class="form-row">
+      <span class="form-label">格式</span>
+      <div id="adv-formats" class="format-checks">
+        <label><input type="checkbox" value="svg"> SVG</label>
+        <label><input type="checkbox" value="png"> PNG</label>
+        <label><input type="checkbox" value="jpg"> JPG</label>
+        <label><input type="checkbox" value="webp"> WebP</label>
+        <label><input type="checkbox" value="gif"> GIF</label>
+        <label><input type="checkbox" value="ico"> ICO</label>
+        <label><input type="checkbox" value="avif"> AVIF</label>
+      </div>
+    </div>
+  </div>
+</div>
+<div id="letter-bar" class="letter-bar" role="toolbar" aria-label="首字母快速筛选">
+  <button class="letter-btn active" data-initial="" type="button">全部</button>
+  <button class="letter-btn" data-initial="A" type="button">A</button>
+  <button class="letter-btn" data-initial="B" type="button">B</button>
+  <button class="letter-btn" data-initial="C" type="button">C</button>
+  <button class="letter-btn" data-initial="D" type="button">D</button>
+  <button class="letter-btn" data-initial="E" type="button">E</button>
+  <button class="letter-btn" data-initial="F" type="button">F</button>
+  <button class="letter-btn" data-initial="G" type="button">G</button>
+  <button class="letter-btn" data-initial="H" type="button">H</button>
+  <button class="letter-btn" data-initial="I" type="button">I</button>
+  <button class="letter-btn" data-initial="J" type="button">J</button>
+  <button class="letter-btn" data-initial="K" type="button">K</button>
+  <button class="letter-btn" data-initial="L" type="button">L</button>
+  <button class="letter-btn" data-initial="M" type="button">M</button>
+  <button class="letter-btn" data-initial="N" type="button">N</button>
+  <button class="letter-btn" data-initial="O" type="button">O</button>
+  <button class="letter-btn" data-initial="P" type="button">P</button>
+  <button class="letter-btn" data-initial="Q" type="button">Q</button>
+  <button class="letter-btn" data-initial="R" type="button">R</button>
+  <button class="letter-btn" data-initial="S" type="button">S</button>
+  <button class="letter-btn" data-initial="T" type="button">T</button>
+  <button class="letter-btn" data-initial="U" type="button">U</button>
+  <button class="letter-btn" data-initial="V" type="button">V</button>
+  <button class="letter-btn" data-initial="W" type="button">W</button>
+  <button class="letter-btn" data-initial="X" type="button">X</button>
+  <button class="letter-btn" data-initial="Y" type="button">Y</button>
+  <button class="letter-btn" data-initial="Z" type="button">Z</button>
+  <button class="letter-btn" data-initial="#" type="button">＃</button>
+</div>
+<div id="icon-grid" class="icon-grid"></div>
+<div id="icons-empty" class="empty-state" hidden>
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+  <p id="icons-empty-text">没有图标</p>
+</div>
+<div class="pager">
+  <button id="prev-page" class="btn btn-outline" type="button" disabled>上一页</button>
+  <div id="pager-pages" class="pager-pages"></div>
+  <span id="pager-info" class="pager-info"></span>
+  <button id="next-page" class="btn btn-outline" type="button" disabled>下一页</button>
+</div>
+<div id="upload-modal" class="modal-overlay" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-label="上传图标">
+    <div class="modal-header">
+      <h2 class="modal-title">上传图标</h2>
+      <button id="upload-modal-close" class="btn btn-ghost btn-icon" type="button" title="关闭">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+      </button>
+    </div>
+    <div class="modal-body">
+      <div class="upload-tabs">
+        <button id="upload-tab-local" class="btn btn-outline btn-sm" type="button">本地上传</button>
+        <button id="upload-tab-url" class="btn btn-outline btn-sm" type="button">链接上传</button>
+      </div>
+      <div id="upload-panel-local">
+        <div id="drop-zone" class="drop-zone" tabindex="0">点击选择文件/文件夹，或将文件拖到这里</div>
+        <input id="upload-input" type="file" multiple hidden>
+        <input id="upload-folder-input" type="file" webkitdirectory hidden>
+        <div class="drop-actions">
+          <button id="pick-files" class="btn btn-outline btn-sm" type="button">选择文件</button>
+          <button id="pick-folder" class="btn btn-outline btn-sm" type="button">选择文件夹</button>
+        </div>
+        <div id="upload-file-list" class="upload-file-list"></div>
+      </div>
+      <div id="upload-panel-url" hidden>
+        <div class="form-row">
+          <label class="form-label" for="url-input">图标地址</label>
+          <input id="url-input" class="input" type="url" placeholder="https://example.com/logo.svg">
+        </div>
+        <div class="form-row">
+          <label class="form-label" for="url-filename">保存名称</label>
+          <div class="url-name-row">
+            <input id="url-filename" class="input" type="text" placeholder="logo.svg">
+            <button id="name-filename" class="btn btn-outline btn-sm" type="button" title="用 URL 文件名作为保存名称">文件名</button>
+            <button id="name-site" class="btn btn-outline btn-sm" type="button" title="用网站名称作为保存名称">网站名称</button>
+          </div>
+        </div>
+        <label class="switch-label"><input id="url-overwrite" class="switch" type="checkbox"> 覆盖同名图标</label>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button id="upload-cancel" class="btn btn-outline" type="button">取消</button>
+      <button id="upload-submit" class="btn btn-primary" type="button">上传</button>
+      <button id="url-submit" class="btn btn-primary" type="button" hidden>下载并保存</button>
+    </div>
+  </div>
+</div>
+<script>window.COPY_CONFIG = {{ copy_config | tojson }};</script>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/icons.js') }}"></script>
+<script src="{{ url_for('static', filename='js/checks.js') }}"></script>
+<script src="{{ url_for('static', filename='js/notifications.js') }}"></script>
+<script src="{{ url_for('static', filename='js/pending.js') }}"></script>
+<script src="{{ url_for('static', filename='js/settings.js') }}"></script>
+{% endblock %}

@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ title }}</title>
+    <!-- 引入网页图标 -->
+    <link rel="icon" href="/static/assets/favicon.ico" type="image/x-icon">
+    <script src="https://cdn.jsdelivr.net/npm/clipboard@2.0.8/dist/clipboard.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css" rel="stylesheet">
+    <link href="/static/css/xdtx.css" rel="stylesheet">
+    <link href="/static/css/hidden-icons.css" rel="stylesheet">
+    <link rel="manifest" href="/manifest.json">
+    <script>
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('/sw.js')
+          .then((registration) => {
+            console.log('Service Worker 注册成功:', registration);
+          })
+          .catch((error) => {
+            console.log('Service Worker 注册失败:', error);
+          });
+      }
+    </script>
+    <style>
+    </style>
+</head>
+<body class="app-shell day-mode">
+    <main class="app-layout">
+        <header class="site-header">
+            <div class="site-header-top">
+                <div class="brand-block">
+                    <h1><a href="/">{{ title }}</a></h1>
+                    <p>管理和复制你的图标地址</p>
+                </div>
+                <div class="header-actions">
+                    <button id="toggle-mode" title="切换夜间模式" class="header-tool-button">
+                        <i class="fas fa-moon"></i><span>夜间模式</span>
+                    </button>
+                    <button id="settings-button" title="设置" aria-label="设置" class="header-tool-button">
+                        <i class="fas fa-cog"></i>
+                    </button>
+                </div>
+            </div>
+            <div class="search-row">
+                <label class="sr-only" for="search">搜索图标</label>
+                <input type="text" id="search" placeholder="搜索图标名称" class="search-input" onkeypress="handleKeyPress(event)">
+                <button id="search-button" onclick="loadImages()" class="primary-button">
+                    <i class="fas fa-search"></i><span>搜索</span>
+                </button>
+                <button id="upload-button" onclick="showUploadPopup()" class="secondary-button">
+                    <i class="fas fa-upload"></i><span>上传</span>
+                </button>
+            </div>
+            <div class="toolbar-footer">
+                <div id="category-tabs" class="category-tabs" role="group" aria-label="按图标库筛选">
+                </div>
+                <div id="status" class="toolbar-status" aria-live="polite"></div>
+            </div>
+        </header>
+
+        <section class="icon-workspace">
+            <nav id="letter-nav" class="letter-nav" aria-label="按首字母浏览图标">
+                <div id="letter-nav-list" class="letter-nav-list"></div>
+            </nav>
+            <div class="icon-content">
+                <div id="image-container"></div>
+            </div>
+        </section>
+    </main>
+
+    <!-- 上传弹窗 -->
+    <div id="upload-popup" class="popup" style="width: 500px; height: 500px;">
+        <div class="text-center"><div class="p-4">
+            <div class="flex justify-center space-x-3 mb-4">
+                <button id="local-upload-tab" onclick="setUploadMode('local')" class="p-2 bg-purple-600 text-white rounded-lg">本地上传</button>
+                <button id="url-import-tab" onclick="setUploadMode('url')" class="p-2 bg-gray-500 text-white rounded-lg">链接导入</button>
+            </div>
+            <div id="local-upload-panel">
+                <div id="drop-zone" class="border-2 border-dashed border-gray-400 p-8 rounded-lg"><i class="fas fa-cloud-upload-alt text-4xl text-gray-400"></i><p class="mt-2">点击选择文件或拖动文件到这里</p><input type="file" id="file-input" multiple style="display: none;" onchange="handleFileSelect()"></div>
+                <div class="border-b border-gray-400 my-4"></div><div><p class="font-bold">已选择文件：</p></div><div id="file-list" class="mt-2 text-left" style="max-height: 110px; overflow-y: auto;"></div><div class="border-b border-gray-400 my-4"></div>
+                <div id="upload-progress" class="mt-4"><div class="w-full bg-gray-200 rounded-full"><div id="progress-bar" class="bg-blue-600 text-xs font-medium text-blue-100 text-center p-0.5 leading-none rounded-full" style="width: 0%"></div></div><p id="upload-status" class="mt-2 text-sm text-gray-600">等待上传...</p></div>
+                <div class="flex justify-center space-x-4 mt-4"><button onclick="closeUploadPopup()" class="p-2 bg-gray-500 text-white rounded-lg">关闭</button><button onclick="uploadFiles()" class="p-2 bg-blue-600 text-white rounded-lg">上传</button></div>
+            </div>
+            <div id="url-import-panel" class="hidden text-left">
+                <label class="block font-bold mb-2" for="icon-url">图标地址</label><input id="icon-url" type="url" placeholder="https://example.com/logo.svg" class="w-full p-2 border border-gray-300 rounded-lg mb-4">
+                <fieldset class="mb-3"><legend class="font-bold mb-2">名称来源</legend><div class="flex gap-4"><label class="flex items-center gap-2"><input type="radio" name="icon-name-source" value="filename" checked> 文件名</label><label class="flex items-center gap-2"><input type="radio" name="icon-name-source" value="site"> 网站名称</label></div></fieldset><label class="block font-bold mb-2" for="icon-filename">保存名称</label><input id="icon-filename" type="text" placeholder="example.svg" class="w-full p-2 border border-gray-300 rounded-lg mb-3">
+                <label class="flex items-center gap-2 mb-4"><input id="icon-overwrite" type="checkbox"> 覆盖同名图标</label><p id="url-import-status" class="text-sm text-gray-600 mb-4"></p>
+                <div class="flex justify-center space-x-4"><button onclick="closeUploadPopup()" class="p-2 bg-gray-500 text-white rounded-lg">关闭</button><button onclick="importIconFromUrl()" class="p-2 bg-blue-600 text-white rounded-lg">下载并保存</button></div>
+            </div>
+        </div></div>
+    </div>
+    <script src="/static/js/copy-url.js"></script>
+    <script src="/static/js/xdtx.js"></script>
+    <script src="/static/js/settings.js"></script>
+    <script src="/static/js/import-url.js"></script>
+    <script src="/static/js/settings-modal.js"></script>
+    
+    <div id="settings-popup" class="popup settings-popup" role="dialog" aria-modal="true" aria-label="设置">
+        <div class="settings-dialog">
+            <button type="button" onclick="closeSettingsPopup()" title="关闭设置" aria-label="关闭设置" class="settings-dialog-close"><i class="fas fa-times"></i></button>
+            <div id="settings-pages" class="settings-pages" data-page="home">
+                <section class="settings-page" data-settings-page="home" aria-labelledby="settings-home-title">
+                    <header class="settings-page-header"><h2 id="settings-home-title" tabindex="-1">设置</h2></header>
+                    <div class="settings-menu">
+                        <button type="button" id="open-copy-url-settings" class="settings-navigation-item">
+                            <i class="fas fa-link settings-navigation-icon" aria-hidden="true"></i>
+                            <span class="settings-navigation-text"><strong>复制地址</strong><small id="copy-url-summary">读取中</small></span>
+                            <i class="fas fa-chevron-right settings-navigation-chevron" aria-hidden="true"></i>
+                        </button>
+                        <button type="button" id="open-extension-libraries" class="settings-navigation-item">
+                            <i class="fas fa-layer-group settings-navigation-icon" aria-hidden="true"></i>
+                            <span class="settings-navigation-text"><strong>扩展图标库</strong><small id="extension-libraries-summary">读取中</small></span>
+                            <i class="fas fa-chevron-right settings-navigation-chevron" aria-hidden="true"></i>
+                        </button>
+                    </div>
+                </section>
+                <section class="settings-page" data-settings-page="copy" aria-labelledby="copy-url-title">
+                    <header class="settings-page-header"><button type="button" data-settings-page-back title="返回设置" aria-label="返回设置" class="settings-back-button"><i class="fas fa-arrow-left"></i></button><h2 id="copy-url-title" tabindex="-1">复制地址</h2></header>
+                    <div class="settings-page-content">
+                        <p class="settings-description">用于生成复制的图标链接，不影响图标显示、上传或保存。</p>
+                        <div><label class="settings-field-label" for="custom-copy-url">自定义图标地址</label><div class="settings-input-row"><input id="custom-copy-url" type="url" placeholder="https://icons.example.com" class="settings-input"><button id="save-custom-copy-url" class="p-2 bg-blue-600 text-white rounded-lg">保存</button></div></div>
+                        <p class="settings-help">填写后优先于 Docker 的 CUSTOM_URL。留空并保存后，将使用 Docker 配置；Docker 未配置时使用当前访问地址。仅支持完整服务地址。</p>
+                        <p id="copy-url-status" class="settings-status" aria-live="polite"></p>
+                    </div>
+                </section>
+                <section class="settings-page" data-settings-page="extensions" aria-labelledby="extension-libraries-title">
+                    <header class="settings-page-header"><button type="button" data-settings-page-back title="返回设置" aria-label="返回设置" class="settings-back-button"><i class="fas fa-arrow-left"></i></button><h2 id="extension-libraries-title" tabindex="-1">扩展图标库</h2></header>
+                    <p class="settings-help extension-libraries-help">删除扩展图标库不会影响自定义图标。</p>
+                    <section class="extension-library" aria-labelledby="hd-icons-library-title">
+                        <div class="library-summary">
+                            <div class="library-summary-row library-summary-primary">
+                                <h3 id="hd-icons-library-title">HD-Icons</h3>
+                                <span id="upstream-library-key" class="library-key">Key: -</span>
+                                <label class="library-sync-control" title="启用或关闭 HD-Icons 同步">
+                                    <span class="sr-only">同步 HD-Icons</span>
+                                    <input id="upstream-sync-toggle" type="checkbox" class="library-sync-switch-input">
+                                    <span class="library-sync-switch" aria-hidden="true"></span>
+                                </label>
+                            </div>
+                            <div id="upstream-library-summary" class="library-summary-row library-summary-status" aria-live="polite"></div>
+                            <div class="library-summary-actions">
+                                <button id="edit-upstream-library" type="button" class="p-2 bg-gray-600 text-white rounded-lg">编辑</button>
+                                <button id="manage-hidden-icons" type="button" class="hidden-library-action" title="管理已隐藏图标" aria-label="管理已隐藏图标" hidden><i class="fas fa-eye-slash" aria-hidden="true"></i><span id="hidden-icons-count" class="hidden-icons-count">0</span></button>
+                                <button id="delete-upstream-icons" type="button" class="p-2 bg-red-600 text-white rounded-lg">删除</button>
+                            </div>
+                        </div>
+                        <p id="upstream-library-status" class="settings-status" aria-live="polite"></p>
+                    </section>
+                </section>
+                <section class="settings-page" data-settings-page="library-editor" aria-labelledby="library-editor-title">
+                    <header class="settings-page-header"><button type="button" data-settings-page-back="extensions" title="返回扩展图标库" aria-label="返回扩展图标库" class="settings-back-button"><i class="fas fa-arrow-left"></i></button><h2 id="library-editor-title" tabindex="-1">图标库编辑</h2></header>
+                    <p id="library-editor-context" class="library-editor-context">HD-Icons · Key: -</p>
+                    <div class="settings-page-content">
+                        <div><label class="settings-field-label" for="upstream-library-name">图标库名称</label><input id="upstream-library-name" class="settings-input" type="text" placeholder="图标库名称"></div>
+                        <div><label class="settings-field-label" for="upstream-library-directory">目录名称</label><input id="upstream-library-directory" class="settings-input" type="text" placeholder="目录名称"></div>
+                        <button id="save-upstream-library" type="button" class="p-2 bg-blue-600 text-white rounded-lg">保存图标库信息</button>
+                    </div>
+                </section>
+                <section class="settings-page" data-settings-page="hidden-icons" aria-labelledby="hidden-icons-title">
+                    <header class="settings-page-header"><button type="button" data-settings-page-back="extensions" title="返回扩展图标库" aria-label="返回扩展图标库" class="settings-back-button"><i class="fas fa-arrow-left"></i></button><h2 id="hidden-icons-title" tabindex="-1">已隐藏图标</h2></header>
+                    <p id="hidden-icons-context" class="library-editor-context">HD-Icons · Key: -</p>
+                    <div id="hidden-icons-list" class="hidden-icons-list" aria-live="polite"></div>
+                    <p id="hidden-icons-empty" class="settings-help hidden-icons-empty" hidden>当前没有已隐藏图标。</p>
+                </section>
+            </div>
+        </div>
+    </div>
+    <div id="icon-action-toast" class="icon-action-toast" role="status" aria-live="polite" hidden><span id="icon-action-toast-message"></span><button id="undo-hidden-icon" type="button">撤销</button></div>
+    <!-- 页脚 -->
+    <footer class="text-center py-4 mt-8 text-sm text-gray-600" style="background-color: inherit;">
+        基于 HD-Icons-docker 的本地改造版本，遵循 MIT 许可证。
+    </footer>
+</body>
+</html>
