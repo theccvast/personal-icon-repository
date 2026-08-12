@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block sidebar %}{% endblock %}
+{% block content %}
+<div class="auth-wrap">
+  <div class="card auth-card">
+    {% if setup_guide %}
+    <div class="card-header-row"><h2 class="card-title">设置访问密码</h2></div>
+    <div class="card-body">
+      <p class="auth-note">首次启动：建议设置管理密码保护管理界面；也可以跳过，稍后在设置页补设。</p>
+      <form id="setup-form">
+        <div class="form-row">
+          <label class="form-label" for="setup-password">密码（至少 8 位）</label>
+          <input id="setup-password" class="input" type="password" autocomplete="new-password">
+        </div>
+        <div class="form-row">
+          <label class="form-label" for="setup-confirm">确认密码</label>
+          <input id="setup-confirm" class="input" type="password" autocomplete="new-password">
+        </div>
+        <div class="auth-actions">
+          <button class="btn btn-primary" type="submit">设置并进入</button>
+          <button id="setup-skip" class="btn btn-outline" type="button">跳过</button>
+        </div>
+      </form>
+    </div>
+    {% else %}
+    <div class="card-header-row"><h2 class="card-title">登录</h2></div>
+    <div class="card-body">
+      <form id="login-form">
+        <div class="form-row">
+          <label class="form-label" for="login-password">密码</label>
+          <input id="login-password" class="input" type="password" autocomplete="current-password">
+        </div>
+        <div class="auth-actions">
+          <button class="btn btn-primary" type="submit">登录</button>
+        </div>
+      </form>
+    </div>
+    {% endif %}
+  </div>
+</div>
+<script>window.LOGIN = {{ {"setup_guide": setup_guide, "next": next} | tojson }};</script>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/login.js') }}"></script>
+{% endblock %}
