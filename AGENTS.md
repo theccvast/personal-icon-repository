@@ -56,11 +56,12 @@ PRD 定义产品目标；迁移记录和历史方案仅作参考。若相应决�
 同步到 `main` 时，只允许选择以下文件：
 
 - 仓库根目录的 `README*` 文件。
+- 根目录的 `LICENSE` 和 `preview/`（README 引用的赞助图）。
+- 发布 CI 工作流：`.github/workflows/publish-ghcr.yml`。
 - Docker 构建和部署文件：`app/Dockerfile`、`app/docker-compose.yml`、`app/.dockerignore` 及运行依赖文件（如 `app/requirements.txt`）。
-- 容器运行必需的应用文件：Dockerfile 的 `COPY . .` 所复制、且为应用启动或运行所需的 `app/app.py`、`app/icon_library/**` 及其依赖资源。
-- 本文件 `AGENTS.md` 发生规则变更时，作为唯一的规则文件例外同步到 `main`，以便后续智能体遵守同一规则。
+- 容器运行必需的应用文件：Dockerfile 的 `COPY . .` 所复制、且为应用启动或运行所需的 `app/app.py`、`app/reset-password`、`app/reset_password.py`、`app/icon_library/**` 及其依赖资源。
 
-下列内容严禁同步到 `main`：`docs/**`、`app/tests/**`、`app/package.json`、`app/package-lock.json`、`.venv/`、`__pycache__/`、`*.py[cod]`、`node_modules/`，以及其他缓存、迁移记录、本地工具文件和与 Docker 容器运行无关的文件。
+下列内容严禁同步到 `main`：`AGENTS.md`、`.gitignore`、`docs/**`、`app/tests/**`、`app/package.json`、`app/package-lock.json`、`.venv/`、`__pycache__/`、`*.py[cod]`、`node_modules/`，以及其他缓存、迁移记录、本地工具文件和与 Docker 容器运行无关的文件。
 
 每次同步前，必须列出目标路径并逐一确认；使用按功能拆分的提交，或使用 `git restore --source=<经确认的源分支> -- <路径>` 只取明确允许的路径。不得对整个目录或整个分支执行合并、复制或还原。
 
