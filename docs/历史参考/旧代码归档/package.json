@@ -1,8 +1,0 @@
-{
-  "devDependencies": {
-    "playwright": "1.55.0"
-  },
-  "scripts": {
-    "test:layout": "node tests/web/test_layout.cjs"
-  }
-}

@@ -1,1 +1,0 @@
-"""Custom icon domain operations."""

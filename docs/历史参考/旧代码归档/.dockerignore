@@ -1,9 +1,0 @@
-.venv/
-__pycache__/
-*.py[cod]
-.git/
-icons/
-tests/
-node_modules/
-package.json
-package-lock.json
