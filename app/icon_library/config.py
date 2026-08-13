@@ -49,3 +49,14 @@ def build_paths(config_dir=None, icons_dir=None) -> AppPaths:
         icons_dir or os.environ.get("ICON_REPOSITORY_ICONS_DIR", "/app/icons")
     )
     return AppPaths(config_dir=resolved_config, icons_dir=resolved_icons)
+
+
+SITE_NAME_ENV = "ICON_REPOSITORY_SITE_NAME"
+DEFAULT_SITE_NAME = "Personal Icon Repository"
+
+
+def read_site_name() -> str:
+    """读取站点名称环境变量；未配置或仅空白时返回默认英文名。"""
+    value = os.environ.get(SITE_NAME_ENV, "")
+    value = value.strip() if value else ""
+    return value or DEFAULT_SITE_NAME

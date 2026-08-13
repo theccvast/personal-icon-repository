@@ -56,14 +56,19 @@ services:
     volumes:
       - /path/to/config:/app/config
       - /path/to/icons:/app/icons
-    # 可选：自定义复制图标链接使用的服务根地址（见“复制图标地址”）
+    # 可选：自定义站点名称与复制图标链接使用的服务根地址（见“站点名称”与“复制图标地址”）
     #environment:
+    #  - ICON_REPOSITORY_SITE_NAME=Personal Icon Repository
     #  - CUSTOM_URL=https://icons.example.com
     # 同步需要访问 GitHub；网络受限时可取消注释并填写代理地址。
     #  - all_proxy=http://192.168.1.2:7890
 ```
 
 如需使用 Docker Hub，将上述 `image:` 改为 `ccvast/personal-icon-repository:latest`。
+
+## 站点名称
+
+页面标签标题中的站点名称可通过环境变量 `ICON_REPOSITORY_SITE_NAME` 配置，默认值为 `Personal Icon Repository`。该值只影响浏览器标签页标题，不影响图标链接、上传或数据存储。
 
 ## 目录与持久化
 

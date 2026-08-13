@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from icon_library.config import build_paths
+from icon_library.config import DEFAULT_SITE_NAME, build_paths, read_site_name
 
 
 def test_build_paths_defaults(monkeypatch):
@@ -31,3 +31,18 @@ def test_ensure_dirs_creates_runtime_dirs(tmp_path):
     assert paths.libraries_dir.is_dir()
     assert paths.thumbnails_dir.is_dir()
     assert paths.sync_publish_dir.is_dir()
+
+
+def test_read_site_name_defaults_to_english(monkeypatch):
+    monkeypatch.delenv("ICON_REPOSITORY_SITE_NAME", raising=False)
+    assert read_site_name() == DEFAULT_SITE_NAME
+
+
+def test_read_site_name_uses_env_and_strips_whitespace(monkeypatch):
+    monkeypatch.setenv("ICON_REPOSITORY_SITE_NAME", "  个人图标库  ")
+    assert read_site_name() == "个人图标库"
+
+
+def test_read_site_name_blank_env_falls_back_to_default(monkeypatch):
+    monkeypatch.setenv("ICON_REPOSITORY_SITE_NAME", "   ")
+    assert read_site_name() == DEFAULT_SITE_NAME

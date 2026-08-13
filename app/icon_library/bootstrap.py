@@ -3,7 +3,7 @@ import logging
 from flask import Flask, jsonify
 
 from . import db, schema
-from .config import AppPaths, build_paths
+from .config import AppPaths, build_paths, read_site_name
 from .libraries import identity as identity_mod
 from .libraries import registry
 from .settings import read_settings
@@ -32,6 +32,7 @@ class SuccessfulAssetRequestFilter(logging.Filter):
 def create_app(paths: AppPaths | None = None) -> Flask:
     paths = paths or build_paths()
     paths.ensure_dirs()
+    site_name = read_site_name()
     fresh_database = schema.initialize(paths)
     # 系统自动预分配 HD-Icons（PRD 8.1.5）；删除后由 API 层重建，此处兜底
     registry.ensure_preset_hd_icons(paths)
@@ -62,13 +63,13 @@ def create_app(paths: AppPaths | None = None) -> Flask:
     register_pages(app)
 
     @app.context_processor
-    def inject_theme():
+    def inject_template_context():
         # 主题持久值来自 settings.theme_mode（PRD 8.9）；DB 不可用时回退 system
         try:
             theme = read_settings(paths)["theme_mode"]
         except Exception:
             theme = "system"
-        return {"theme_mode": theme}
+        return {"theme_mode": theme, "site_name": site_name}
 
     @app.get("/api/health")
     def health():

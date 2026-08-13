@@ -16,6 +16,8 @@ services:
       timeout: 5s
       retries: 3
       start_period: 10s
+    # 可选：自定义站点名称与复制链接使用的服务根地址（见 README“站点名称”与“复制图标地址”）
     #environment:
+    #  - ICON_REPOSITORY_SITE_NAME=Personal Icon Repository
     #  - CUSTOM_URL=https://icons.example.com
     #  - all_proxy=http://192.168.1.2:7890

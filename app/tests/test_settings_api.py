@@ -237,3 +237,21 @@ def test_theme_mode_injected_in_pages(client):
     c.patch("/api/settings", json={"theme_mode": "dark"})
     html = c.get("/icons").get_data(as_text=True)
     assert 'theme: "dark"' in html
+
+
+def test_site_name_env_injected_in_page_title(tmp_path, monkeypatch):
+    monkeypatch.setenv("ICON_REPOSITORY_SITE_NAME", "My Icons")
+    paths = build_paths(config_dir=tmp_path / "config", icons_dir=tmp_path / "icons")
+    c = create_app(paths=paths).test_client()
+    c.post("/api/auth/skip-setup")
+    html = c.get("/icons").get_data(as_text=True)
+    assert "<title>My Icons</title>" in html
+
+
+def test_site_name_defaults_to_english_in_page_title(tmp_path, monkeypatch):
+    monkeypatch.delenv("ICON_REPOSITORY_SITE_NAME", raising=False)
+    paths = build_paths(config_dir=tmp_path / "config", icons_dir=tmp_path / "icons")
+    c = create_app(paths=paths).test_client()
+    c.post("/api/auth/skip-setup")
+    html = c.get("/icons").get_data(as_text=True)
+    assert "<title>Personal Icon Repository</title>" in html

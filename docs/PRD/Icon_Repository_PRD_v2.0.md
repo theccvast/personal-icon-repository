@@ -268,6 +268,8 @@ Ignore 以 `(library_id, source_path)` 为唯一键，`source_blob_id` 是匹配
 - Upload 不是独立管理页面：是图标管理页内固定来源筛选（全部 / Upload / 各 Library）之一；上传入口放在 `/icons` 页面内，不设独立 `/upload` 路由；
 - 管理页路由均不得占用外链 `/l/{library_id}/{path}` 空间。
 
+页面标题由部署级环境变量 `ICON_REPOSITORY_SITE_NAME` 提供；未配置或仅空白时默认 `Personal Icon Repository`。所有管理页面的浏览器标签页标题统一为该值，不追加页面前缀；该值不进入数据库，不进入设置页。
+
 ### 7.3 Libraries 卡片页面
 
 用于展示所有 Git Library。每个 Library 使用一张卡片展示基础信息和状态；Upload 不作为普通 Library 展示。
