@@ -1,11 +1,11 @@
-"""Upload 目录对账（PRD 8.2.4）。"""
+"""Upload 目录对账与重复候选（PRD 8.2.4、8.7.1）。"""
 
 import logging
 
-from .. import thumbnails
+from .. import db, thumbnails
 from ..config import AppPaths
 from ..content import sha256_file
-from ..names import is_allowed_format
+from ..names import derived_format, is_allowed_format
 from ..transactions import transaction
 from .common import read_upload_path_hashes, refresh_thumbnail
 from .upload import _insert_upload_icon
@@ -46,6 +46,40 @@ def scan_upload_dir(paths: AppPaths) -> dict:
             report["modified"].append(name)
     report["missing"] = sorted(set(existing) - disk_names)
     return report
+
+
+def find_upload_duplicates(paths: AppPaths) -> list[dict]:
+    """推导 Upload 重复候选：同哈希 + 同格式 + 不同文件名（PRD 8.7.1）。"""
+    conn = db.connect(paths)
+    try:
+        rows = conn.execute(
+            """SELECT icon_id, display_name, content_hash
+               FROM icon
+               WHERE library_id = 'upload' AND user_status = 'alive'
+               ORDER BY display_name"""
+        ).fetchall()
+    finally:
+        conn.close()
+
+    grouped = {}
+    for row in rows:
+        key = (row["content_hash"], derived_format(row["display_name"]))
+        grouped.setdefault(key, []).append(
+            {"icon_id": row["icon_id"], "display_name": row["display_name"]}
+        )
+
+    candidates = []
+    for (content_hash, format_name), icons in grouped.items():
+        if len(icons) < 2:
+            continue
+        candidates.append(
+            {
+                "format": format_name,
+                "content_hash": content_hash,
+                "icons": icons,
+            }
+        )
+    return candidates
 
 
 def apply_upload_dir_check(paths: AppPaths, report: dict) -> dict:

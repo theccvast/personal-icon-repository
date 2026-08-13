@@ -9,7 +9,7 @@
 下限）；文件先行落盘（Icon ID 只在实际文件存在后生成），数据库记录事实。
 """
 
-from .check import apply_upload_dir_check, scan_upload_dir
+from .check import apply_upload_dir_check, find_upload_duplicates, scan_upload_dir
 from .common import get_icon, get_location, resolve_icon_source_file
 from .remote import import_remote_icon, suggested_icon_filename
 from .upload import delete_upload_icon, process_upload
@@ -17,6 +17,7 @@ from .upload import delete_upload_icon, process_upload
 __all__ = [
     "apply_upload_dir_check",
     "delete_upload_icon",
+    "find_upload_duplicates",
     "get_icon",
     "get_location",
     "import_remote_icon",

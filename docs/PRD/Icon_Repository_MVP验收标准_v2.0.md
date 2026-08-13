@@ -118,15 +118,15 @@
 - [x] 开放冲突只提供两类决定：忽略新版本（更新 Ignore 为当前 `remote_blob_id`）/ 接受新版本（删除既有对象、释放路径、分配新 Icon ID）；
 - [x] 冲突未解决前既有 Icon Object 不可被绕过冲突直接删除；远端同路径 Blob 继续变化时更新 `remote_blob_id` 与 `last_seen_at`，保留原 `detected_at`。
 
-## 9. 重复检查与手动检查（PRD 8.7、11.4）
+## 9. 重复检查与查重（PRD 8.7、11.4）
 
-- [x] 重复检查严格以单个 Library 为边界，不跨 Library 归并或提示重复；
+- [x] 重复检查严格按来源边界执行：Git Library 以单个 Library 为边界，Upload 以整个 Upload 为边界，不跨来源混合；
 - [x] 候选定义：同一 Library 内完整文件名、格式、`content_hash` 三项均相同，且只针对 `user_status='alive'` 对象实时推导，不新增候选表；
-- [x] 候选只出现在 Git Library；Upload 不存在重复候选；
-- [x] 候选不自动产生，由用户主动触发“手动检查”时实时推导并直接返回结果，不进待处理入口；
+- [x] Upload 候选定义：同一 Upload 内 `content_hash` 相同、格式相同、文件名不同，且 `user_status='alive'`；每组选择一个保留并删除其余，不提供“保持独立”；
+- [x] 候选不自动产生，由用户主动触发“查重”时实时推导并直接返回结果，不进待处理入口；
 - [x] 保持独立写入 `duplicate_ignore`（绑定共同 `content_hash`），后续检查不再提示；任一方内容变化后记录失效并清理、候选重新出现；
-- [x] 已保留入口：手动检查结果可查看当前保持独立的组并撤销；任一图标删除后记录随外键级联自动消失；
-- [x] 提供唯一“手动检查”入口 `POST /api/checks`，`target` 指定 `upload` 或 `library`；同步执行并直接返回结果，不创建后台任务；
+- [x] 已保留入口：查重结果可查看当前保持独立的组并撤销；任一图标删除后记录随外键级联自动消失；
+- [x] 提供唯一“查重”入口 `POST /api/checks`，`target` 指定 `upload` 或 `library`；同步执行并直接返回结果，不创建后台任务；
 - [x] Location 始终依附 Icon Object 且只能归属同一 `library_id`；主键为 `(library_id, local_path)`；
 - [x] 一对一正确路径迁移（旧路径消失且恰有一个新路径完整文件名、格式、Blob 相同）原地更新 Location 并保留 `icon_id`；不满足条件的新路径作为新 Icon Object。
 

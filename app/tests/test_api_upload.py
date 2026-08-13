@@ -100,9 +100,25 @@ def test_checks_endpoint_scan_only(tmp_path):
         "new": ["new.png"], "modified": [], "missing": [],
         "invalid_format": [], "subdirectories": [], "unreadable": [],
     }
+    assert body["candidates"] == []
     assert body["applied"] is None
     with db.connect(paths) as conn:
         assert conn.execute("SELECT 1 FROM icon").fetchone() is None
+
+
+def test_checks_endpoint_returns_upload_duplicates(tmp_path):
+    client, paths = make_client(tmp_path)
+    client.post(
+        "/api/upload",
+        data=multipart([("a.png", png_bytes()), ("b.png", png_bytes())]),
+        content_type="multipart/form-data",
+    )
+    resp = client.post("/api/checks", json={"target": "upload"})
+    assert resp.status_code == 200
+    candidates = resp.get_json()["candidates"]
+    assert len(candidates) == 1
+    assert candidates[0]["format"] == "png"
+    assert [icon["display_name"] for icon in candidates[0]["icons"]] == ["a.png", "b.png"]
 
 
 def test_checks_endpoint_apply(tmp_path):

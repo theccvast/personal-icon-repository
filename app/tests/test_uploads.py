@@ -260,6 +260,30 @@ def test_scan_reports_missing_file(tmp_path):
     assert uploads.get_icon(paths, icon_id) is not None
 
 
+def test_find_upload_duplicates_groups_hash_and_format(tmp_path):
+    paths = make_paths(tmp_path)
+    uploads.process_upload(
+        paths, [storage(png_bytes(), "a.png"), storage(png_bytes(), "b.png")]
+    )
+    candidates = uploads.find_upload_duplicates(paths)
+    assert len(candidates) == 1
+    assert candidates[0]["format"] == "png"
+    assert [icon["display_name"] for icon in candidates[0]["icons"]] == ["a.png", "b.png"]
+
+
+def test_find_upload_duplicates_requires_same_hash_and_format(tmp_path):
+    paths = make_paths(tmp_path)
+    uploads.process_upload(
+        paths,
+        [
+            storage(png_bytes(color=(1, 1, 1, 255)), "a.png"),
+            storage(png_bytes(color=(2, 2, 2, 255)), "b.png"),
+            storage(svg_bytes(), "c.svg"),
+        ],
+    )
+    assert uploads.find_upload_duplicates(paths) == []
+
+
 def test_apply_creates_modifies_deletes(tmp_path):
     paths = make_paths(tmp_path)
     uploads.process_upload(paths, [storage(png_bytes(color=(1, 1, 1, 255)), "old.png")])

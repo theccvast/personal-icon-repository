@@ -19,10 +19,13 @@ def run_check():
     target = body.get("target")
     if target == "upload":
         report = uploads.scan_upload_dir(paths)
+        candidates = uploads.find_upload_duplicates(paths)
         applied = None
         if body.get("apply"):
             applied = uploads.apply_upload_dir_check(paths, report)
-        return jsonify({"report": report, "applied": applied})
+        return jsonify(
+            {"report": report, "candidates": candidates, "applied": applied}
+        )
     if target == "library":
         library_id = _normalize_library_id(body.get("library_id"))
         _ensure_library_exists(paths, library_id)
