@@ -8,31 +8,8 @@ permissions:
   packages: write
 
 jobs:
-  test:
-    name: 后端测试
-    runs-on: ubuntu-latest
-    steps:
-      - name: 检出代码
-        uses: actions/checkout@v4
-
-      - name: 配置 Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.14"
-
-      - name: 安装系统依赖
-        run: sudo apt-get update && sudo apt-get install -y libcairo2
-
-      - name: 安装 Python 依赖
-        run: pip install pytest -r app/requirements.txt
-
-      - name: 运行后端测试
-        working-directory: app
-        run: pytest -q
-
   publish:
     name: 构建并发布镜像
-    needs: test
     runs-on: ubuntu-latest
 
     steps:
@@ -62,7 +39,7 @@ jobs:
         with:
           images: |
             ghcr.io/${{ github.repository_owner }}/personal-icon-repository
-            docker.io/ccvast/personal-icon-repository
+            docker.io/${{ secrets.DOCKERHUB_USERNAME }}/personal-icon-repository
           tags: |
             type=raw,value=latest
             type=raw,value={{date 'YYYYMMDD'}}

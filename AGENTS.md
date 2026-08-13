@@ -56,7 +56,7 @@ PRD 定义产品目标；迁移记录和历史方案仅作参考。若相应决�
 同步到 `main` 时，只允许选择以下文件：
 
 - 仓库根目录的 `README*` 文件。
-- 根目录的 `LICENSE` 和 `preview/`（README 引用的赞助图）。
+- 根目录的 `LICENSE`、`THIRD_PARTY_NOTICES.md` 和 `preview/`（README 引用的赞助图）。
 - 发布 CI 工作流：`.github/workflows/publish-ghcr.yml`。
 - Docker 构建和部署文件：`app/Dockerfile`、`app/docker-compose.yml`、`app/.dockerignore` 及运行依赖文件（如 `app/requirements.txt`）。
 - 容器运行必需的应用文件：Dockerfile 的 `COPY . .` 所复制、且为应用启动或运行所需的 `app/app.py`、`app/reset-password`、`app/reset_password.py`、`app/icon_library/**` 及其依赖资源。

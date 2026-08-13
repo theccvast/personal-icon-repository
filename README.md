@@ -76,7 +76,7 @@ services:
 
 - 首次启动：全新数据卷首次访问管理页面时，会引导设置访问密码（可跳过）；之后可在设置页随时补设、修改或清除；
 - 忘记密码：进入容器后执行 `reset-password`，即可将登录密码重置为默认值 `password`，重置后请尽快在设置页修改；
-- 图标管理：`/icons` 为默认落地页，可浏览、搜索、筛选（全部 / Upload / 各 Library）图标；
+- 图标管理：`/icons` 为默认页，可浏览、搜索、筛选（全部 / Upload / 各 Library）图标；
 - 上传：在图标管理页内上传单文件或批量上传，重名时按提示进行二次确认；
 - 添加 Library：填写公开 HTTPS Git 仓库地址，首次同步成功后即可浏览与引用；同一仓库不能重复添加；
 - 待处理与通知：待处理事项（远端先删、路径冲突、重复候选）需要用户决定；通知中心保留同步失败等已发生事实。
@@ -99,7 +99,7 @@ services:
 
 备份即备份映射的两个目录：`/app/config`（SQLite 数据库与配置）与 `/app/icons`（图标资源与缩略图）。备份前建议先停止容器，或先对 SQLite 执行 WAL checkpoint 再复制，避免复制到不一致的数据库文件。
 
-## 赞助（请我喝咖啡🎉）
+## 赞助（请我喝奶茶🧋）
 
 <img src="preview/wechat.jpg" alt="微信赞助二维码" width="400" height="600"><img src="preview/alipay.jpg" alt="支付宝赞助二维码" width="400" height="600">
 
@@ -107,9 +107,10 @@ services:
 
 - 上游项目：[xushier/HD-Icons-docker](https://github.com/xushier/HD-Icons-docker)
 - HD-Icons 图标库：[xushier/HD-Icons](https://github.com/xushier/HD-Icons)
-- 本项目遵循 [MIT 许可证](LICENSE)。
+- 本项目代码遵循 [MIT 许可证](LICENSE)。
+- 上游版权声明与许可证文本见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
 
-本项目为基于上述上游的本地图标库重构（设计文档见 `docs/PRD/`）。上游项目的版权声明和许可证文本保留在本仓库中。本项目的改动记录从本仓库后续提交开始维护。
+本项目为独立实现，架构上不依赖上游仓库；HD-Icons 仅作为预配置的远程图标库来源。
 
 ## 免责声明
 
