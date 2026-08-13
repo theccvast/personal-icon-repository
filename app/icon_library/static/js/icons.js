@@ -562,6 +562,11 @@
         if (confirmed) doUpload(true);
         return;
       }
+      if (error.code === "upload_validation_failed") {
+        const errors = (error.details && error.details.errors) || [];
+        toast(errors.map((item) => item.message).join("；"), "error");
+        return;
+      }
       toast(error.message, "error");
     }
   }

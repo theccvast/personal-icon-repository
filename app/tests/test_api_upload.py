@@ -35,17 +35,22 @@ def test_upload_endpoint_creates_icons(tmp_path):
     assert (paths.upload_dir / "b.png").is_file()
 
 
-def test_upload_endpoint_error_body_shape(tmp_path):
+def test_upload_endpoint_aggregates_validation_errors(tmp_path):
     client, _paths = make_client(tmp_path)
     resp = client.post(
         "/api/upload",
-        data=multipart([("fake.png", b"plain text")]),
+        data=multipart(
+            [("note.txt", b"hello"), ("big.png", b"\x00" * (10 * 1024 * 1024 + 1))]
+        ),
         content_type="multipart/form-data",
     )
     assert resp.status_code == 400
-    assert resp.get_json() == {
-        "error": {"code": "content_mismatch", "message": "文件内容与扩展名不符：fake.png", "details": {}}
-    }
+    body = resp.get_json()["error"]
+    assert body["code"] == "upload_validation_failed"
+    assert [item["code"] for item in body["details"]["errors"]] == [
+        "invalid_format",
+        "file_too_large",
+    ]
 
 
 def test_upload_endpoint_conflict_and_overwrite_flow(tmp_path):

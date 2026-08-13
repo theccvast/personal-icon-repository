@@ -14,8 +14,7 @@ from urllib.parse import unquote, urljoin, urlparse
 
 from .. import errors
 from ..config import AppPaths
-from ..content import CONTENT_CHECK_BYTES, validate_content
-from ..names import derived_format, is_allowed_format
+from ..names import is_allowed_format
 from .common import unlink_quiet
 from .upload import MAX_FILE_BYTES, check_upload_name_conflicts, commit_upload_files
 
@@ -83,12 +82,6 @@ def import_remote_icon(
     temporary_path, content_hash = _download_remote(paths, url)
     staged = []
     try:
-        with open(temporary_path, "rb") as reader:
-            head = reader.read(CONTENT_CHECK_BYTES)
-        if not validate_content(derived_format(name), head):
-            raise errors.ApiError(
-                400, "content_mismatch", f"链接内容与扩展名不符：{name}"
-            )
         staged = [(name, temporary_path, content_hash)]
         results = commit_upload_files(paths, staged, confirm_overwrite=confirm_overwrite)
         return results[0]

@@ -158,16 +158,19 @@ def test_import_remote_icon_success(tmp_path, icon_server, monkeypatch):
     assert (paths.upload_dir / "logo.png").is_file()
 
 
-def test_import_remote_icon_content_mismatch(tmp_path, icon_server, monkeypatch):
+def test_import_remote_icon_content_mismatch_no_longer_rejected(
+    tmp_path, icon_server, monkeypatch
+):
     _allow_localhost(monkeypatch)
     _IconServer.routes["/fake.png"] = (b"plain text", 200, "image/png", {})
-    client, _paths = make_client(tmp_path)
+    client, paths = make_client(tmp_path)
     resp = client.post(
         "/api/upload/from-url",
         json={"url": _url(icon_server, "/fake.png"), "filename": "fake.png"},
     )
-    assert resp.status_code == 400
-    assert resp.get_json()["error"]["code"] == "content_mismatch"
+    assert resp.status_code == 200
+    assert resp.get_json()["display_name"] == "fake.png"
+    assert (paths.upload_dir / "fake.png").is_file()
 
 
 def test_import_remote_icon_too_large(tmp_path, icon_server, monkeypatch):

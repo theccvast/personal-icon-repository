@@ -8,9 +8,8 @@ from pathlib import Path
 
 from .. import errors, thumbnails
 from ..config import AppPaths
-from ..content import CONTENT_CHECK_BYTES, validate_content
 from ..ids import generate_icon_id
-from ..names import derived_format, is_allowed_format
+from ..names import is_allowed_format
 from ..transactions import transaction
 from .common import read_upload_path_hashes, refresh_thumbnail, unlink_quiet
 
@@ -23,7 +22,8 @@ logger = logging.getLogger(__name__)
 def process_upload(paths: AppPaths, files, confirm_overwrite=False) -> list[dict]:
     """处理一批上传文件，返回 [{icon_id, display_name, overwritten}]。
 
-    校验顺序：同名预检（批内同名 / 与已有图标同名）→ 格式/大小/内容 → 提交阶段同名终检（PRD 8.2.1）。
+    校验顺序：同名预检（批内同名 / 与已有图标同名）→ 格式/大小 → 提交阶段同名终检（PRD 8.2.1）。
+    格式或大小校验失败会汇总本批全部错误后整批拒绝。
     """
     files = list(files or ())
     if not files:
@@ -34,15 +34,50 @@ def process_upload(paths: AppPaths, files, confirm_overwrite=False) -> list[dict
         )
 
     staged = []
+    validation_errors = []
     try:
         names = [_upload_filename(source) for source in files]
         check_upload_name_conflicts(paths, names, confirm_overwrite=confirm_overwrite)
         for name, source in zip(names, files):
             if not is_allowed_format(name):
-                raise errors.ApiError(400, "invalid_format", f"不支持的文件格式：{name}")
-            temporary_path, content_hash = _stage_upload_file(paths, name, source)
+                validation_errors.append(
+                    {
+                        "status_code": 400,
+                        "code": "invalid_format",
+                        "name": name,
+                        "message": f"不支持的文件格式：{name}",
+                    }
+                )
+                continue
+            try:
+                temporary_path, content_hash = _stage_upload_file(paths, name, source)
+            except errors.ApiError as error:
+                validation_errors.append(
+                    {
+                        "status_code": error.status_code,
+                        "code": error.code,
+                        "name": name,
+                        "message": error.message,
+                    }
+                )
+                continue
             staged.append((name, temporary_path, content_hash))
 
+        if validation_errors:
+            if len(files) == 1 and len(validation_errors) == 1:
+                item = validation_errors[0]
+                raise errors.ApiError(
+                    item["status_code"],
+                    item["code"],
+                    item["message"],
+                    {"errors": validation_errors},
+                )
+            raise errors.ApiError(
+                400,
+                "upload_validation_failed",
+                "部分文件未通过校验",
+                {"errors": validation_errors},
+            )
         results = commit_upload_files(paths, staged, confirm_overwrite=confirm_overwrite)
     finally:
         for _name, temporary_path, _content_hash in staged:
@@ -161,7 +196,7 @@ def _upload_filename(source) -> str:
 
 
 def _stage_upload_file(paths: AppPaths, name: str, source) -> tuple[str, str]:
-    """流式写入临时文件：大小校验 + 内容校验（PRD 8.2.1 阶段 1）。"""
+    """流式写入临时文件并做大小校验（PRD 8.2.1 阶段 1）。"""
     paths.upload_dir.mkdir(parents=True, exist_ok=True)
     fd, temporary = tempfile.mkstemp(prefix=".upload-", suffix=".tmp", dir=paths.upload_dir)
     temporary_path = Path(temporary)
@@ -182,10 +217,6 @@ def _stage_upload_file(paths: AppPaths, name: str, source) -> tuple[str, str]:
                 target.write(chunk)
             target.flush()
             os.fsync(target.fileno())
-        with open(temporary_path, "rb") as reader:
-            head = reader.read(CONTENT_CHECK_BYTES)
-        if not validate_content(derived_format(name), head):
-            raise errors.ApiError(400, "content_mismatch", f"文件内容与扩展名不符：{name}")
         return str(temporary_path), digest.hexdigest()
     except Exception:
         unlink_quiet(temporary_path)

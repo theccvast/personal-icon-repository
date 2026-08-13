@@ -140,12 +140,28 @@ def test_invalid_format_rejected(tmp_path):
     assert excinfo.value.code == "invalid_format"
 
 
-def test_content_mismatch_rejected(tmp_path):
+def test_content_mismatch_no_longer_rejected(tmp_path):
     paths = make_paths(tmp_path)
+    results = uploads.process_upload(paths, [storage(b"plain text", "fake.png")])
+    assert results == [{"icon_id": results[0]["icon_id"], "display_name": "fake.png", "overwritten": False}]
+    assert (paths.upload_dir / "fake.png").is_file()
+
+
+def test_batch_validation_errors_are_aggregated(tmp_path):
+    paths = make_paths(tmp_path)
+    oversized = storage(b"\x00" * (10 * 1024 * 1024 + 1), "big.png")
     with pytest.raises(errors.ApiError) as excinfo:
-        uploads.process_upload(paths, [storage(b"plain text", "fake.png")])
+        uploads.process_upload(
+            paths,
+            [storage(b"hello", "note.txt"), oversized, storage(png_bytes(), "ok.png")],
+        )
     assert excinfo.value.status_code == 400
-    assert excinfo.value.code == "content_mismatch"
+    assert excinfo.value.code == "upload_validation_failed"
+    assert [item["code"] for item in excinfo.value.details["errors"]] == [
+        "invalid_format",
+        "file_too_large",
+    ]
+    assert list(paths.upload_dir.iterdir()) == []
 
 
 def test_name_conflict_prechecked_before_content(tmp_path):
@@ -226,10 +242,10 @@ def test_scan_reports_differences(tmp_path):
     secret.chmod(0)
 
     report = uploads.scan_upload_dir(paths)
-    assert report["new"] == ["new.png"]
     assert report["modified"] == ["old.png"]
     assert report["missing"] == []
-    assert report["invalid_format"] == ["bad.txt", "fake.png"]
+    assert report["invalid_format"] == ["bad.txt"]
+    assert report["new"] == ["fake.png", "new.png"]
     assert report["subdirectories"] == ["subdir"]
     assert report["unreadable"] == ["secret.png"]
 

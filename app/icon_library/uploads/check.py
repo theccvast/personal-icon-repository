@@ -4,8 +4,8 @@ import logging
 
 from .. import thumbnails
 from ..config import AppPaths
-from ..content import CONTENT_CHECK_BYTES, sha256_file, validate_content
-from ..names import derived_format, is_allowed_format
+from ..content import sha256_file
+from ..names import is_allowed_format
 from ..transactions import transaction
 from .common import read_upload_path_hashes, refresh_thumbnail
 from .upload import _insert_upload_icon
@@ -36,9 +36,6 @@ def scan_upload_dir(paths: AppPaths) -> dict:
             report["invalid_format"].append(name)
             continue
         try:
-            if not _file_content_ok(entry, name):
-                report["invalid_format"].append(name)
-                continue
             content_hash = sha256_file(entry)
         except OSError:
             report["unreadable"].append(name)
@@ -61,9 +58,6 @@ def apply_upload_dir_check(paths: AppPaths, report: dict) -> dict:
         for name in report["new"]:
             source = paths.upload_dir / name
             try:
-                if not _file_content_ok(source, name):
-                    logger.warning("对账跳过非法内容文件：%s", name)
-                    continue
                 content_hash = sha256_file(source)
             except OSError as error:
                 logger.warning("对账跳过不可读文件 %s: %s", name, error)
@@ -105,9 +99,3 @@ def _upload_icon_row(conn, name: str):
         " WHERE l.library_id = 'upload' AND l.local_path = ?",
         (name,),
     ).fetchone()
-
-
-def _file_content_ok(path, name: str) -> bool:
-    with open(path, "rb") as reader:
-        head = reader.read(CONTENT_CHECK_BYTES)
-    return validate_content(derived_format(name), head)
