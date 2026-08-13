@@ -7,7 +7,7 @@
 [![GitHub stars](https://img.shields.io/github/stars/theccvast/personal-icon-repository)](https://github.com/theccvast/personal-icon-repository/stargazers)
 [![GitHub forks](https://img.shields.io/github/forks/theccvast/personal-icon-repository)](https://github.com/theccvast/personal-icon-repository/network)
 [![GitHub issues](https://img.shields.io/github/issues/theccvast/personal-icon-repository)](https://github.com/theccvast/personal-icon-repository/issues)
-[![许可证](https://img.shields.io/github/license/theccvast/personal-icon-repository)](https://github.com/theccvast/personal-icon-repository/blob/main/LICENSE)
+[![许可证](https://img.shields.io/badge/license-MIT-blue)](https://github.com/theccvast/personal-icon-repository/blob/main/LICENSE)
 
 </div>
 
