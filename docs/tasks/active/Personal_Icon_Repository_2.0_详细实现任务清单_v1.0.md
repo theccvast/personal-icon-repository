@@ -367,7 +367,7 @@ cleanup before delete journal
 
 # 4. Phase B — 2.0 路径和 SQLite 基线
 
-## [ ] B-001 重构 `AppPaths`
+## [x] B-001 重构 `AppPaths`
 
 **当前问题**
 

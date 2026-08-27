@@ -4,11 +4,7 @@ from flask import Flask, jsonify
 
 from . import db, schema
 from .config import AppPaths, build_paths, read_site_name
-from .libraries import identity as identity_mod
-from .libraries import registry
 from .settings import read_settings
-from .sync.manager import SyncManager
-from .sync.publish import recover_pending_jobs
 
 
 class SuccessfulAssetRequestFilter(logging.Filter):
@@ -34,21 +30,12 @@ def create_app(paths: AppPaths | None = None) -> Flask:
     paths.ensure_dirs()
     site_name = read_site_name()
     fresh_database = schema.initialize(paths)
-    # 系统自动预分配 HD-Icons（PRD 8.1.5）；删除后由 API 层重建，此处兜底
-    registry.ensure_preset_hd_icons(paths)
-    # 启动前先检查未清理的发布日志并恢复（PRD 8.5.3、8.8.5）
-    unavailable = recover_pending_jobs(paths)
-    # 基础文件一致性检查：identity 识别扫描，异常写入通知（PRD 8.8.5）
-    identity_status = identity_mod.scan_identity_statuses(paths)
 
     app = Flask(__name__)
     app.logger.setLevel(logging.INFO)
-    manager = SyncManager(paths)
     app.extensions["icon_library"] = {
         "paths": paths,
-        "manager": manager,
-        "unavailable": unavailable,
-        "identity_status": identity_status,
+        "unavailable": {},
         "setup_guide_pending": fresh_database,
     }
 
@@ -84,5 +71,4 @@ def create_app(paths: AppPaths | None = None) -> Flask:
 
 def run_app(app: Flask) -> None:
     logging.getLogger("werkzeug").addFilter(SuccessfulAssetRequestFilter())
-    app.extensions["icon_library"]["manager"].start()
     app.run(host="0.0.0.0", port=50560)

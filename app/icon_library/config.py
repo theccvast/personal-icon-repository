@@ -5,7 +5,7 @@ from pathlib import Path
 
 @dataclass(frozen=True)
 class AppPaths:
-    """新架构运行目录模型（PRD 9 章）。"""
+    """2.0 运行目录模型（PRD 9 章、B-001）。"""
 
     config_dir: Path
     icons_dir: Path
@@ -15,28 +15,24 @@ class AppPaths:
         return self.config_dir / "icon-library.sqlite3"
 
     @property
-    def upload_dir(self) -> Path:
-        return self.icons_dir / "upload"
-
-    @property
-    def libraries_dir(self) -> Path:
-        return self.icons_dir / "libraries"
+    def objects_dir(self) -> Path:
+        return self.icons_dir / "objects"
 
     @property
     def thumbnails_dir(self) -> Path:
         return self.icons_dir / "thumbnails"
 
     @property
-    def sync_publish_dir(self) -> Path:
-        return self.icons_dir / ".sync-publish"
+    def publish_dir(self) -> Path:
+        return self.icons_dir / ".publish"
 
     def ensure_dirs(self) -> None:
         for directory in (
             self.config_dir,
-            self.upload_dir,
-            self.libraries_dir,
+            self.icons_dir,
+            self.objects_dir,
             self.thumbnails_dir,
-            self.sync_publish_dir,
+            self.publish_dir,
         ):
             directory.mkdir(parents=True, exist_ok=True)
 
