@@ -585,7 +585,7 @@ actions
 
 ---
 
-## [ ] B-006 实现 `notification`
+## [x] B-006 实现 `notification`
 
 字段：
 
@@ -622,7 +622,7 @@ library_name
 
 ---
 
-## [ ] B-007 实现 `source` 公共主体
+## [x] B-007 实现 `source` 公共主体
 
 第一版公共字段概念：
 
@@ -660,7 +660,7 @@ json.loads(source["config"])
 
 ---
 
-## [ ] B-008 Settings 清理
+## [x] B-008 Settings 清理
 
 **任务**
 

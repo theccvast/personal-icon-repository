@@ -105,6 +105,8 @@ V1_STATEMENTS = (
         default_copy_link_mode TEXT NOT NULL DEFAULT 'id' CHECK (default_copy_link_mode IN ('id', 'path')),
         default_id_link_include_extension INTEGER NOT NULL DEFAULT 0
             CHECK (default_id_link_include_extension IN (0, 1)),
+        trash_retention_days INTEGER NOT NULL DEFAULT 30
+            CHECK (trash_retention_days BETWEEN 1 AND 365),
         custom_copy_url TEXT,
         notification_retention_limit INTEGER NOT NULL DEFAULT 100
             CHECK (notification_retention_limit BETWEEN 10 AND 100000)

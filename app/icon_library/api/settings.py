@@ -1,6 +1,6 @@
 """普通设置 API（PRD 13.2、批次 12）。
 
-`GET /api/settings` 返回普通七列（不含密码哈希）；`PATCH /api/settings`
+`GET /api/settings` 返回普通六列（不含密码哈希）；`PATCH /api/settings`
 部分更新、白名单校验、直接生效；密码属于访问认证区（见 api/auth.py）。
 """
 

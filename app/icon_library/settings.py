@@ -1,7 +1,6 @@
 """settings 读写（PRD 11.9、13.2）。"""
 
 import re
-from urllib.parse import urlsplit
 
 from . import db, errors
 from .config import AppPaths
@@ -11,18 +10,13 @@ _SERVICE_URL_PATTERN = re.compile(
     r"^https?://[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?(?::[0-9]{1,5})?/?$"
 )
 
-_PROXY_SCHEMES = ("http", "https", "socks5", "socks5h")
-
 _FIELDS = {
-    "sync_record_retention_limit",
     "notification_retention_limit",
-    "auto_sync_interval_hours",
-    "max_concurrent_syncs",
     "default_copy_link_mode",
     "default_id_link_include_extension",
     "theme_mode",
     "custom_copy_url",
-    "sync_proxy_url",
+    "trash_retention_days",
 }
 
 
@@ -43,7 +37,6 @@ def to_public(row: dict) -> dict:
     item = dict(row)
     item.pop("id", None)
     item.pop("auth_password_hash", None)
-    item.pop("hd_icons_preset_auto_sync", None)
     item["default_id_link_include_extension"] = bool(
         item["default_id_link_include_extension"]
     )
@@ -53,18 +46,6 @@ def to_public(row: dict) -> dict:
 def public_settings(paths: AppPaths) -> dict:
     return to_public(read_settings(paths))
 
-
-def set_preset_auto_sync(paths: AppPaths, enabled: bool) -> None:
-    """预配置 HD-Icons 占位卡片的自动同步开关值（PRD 8.1.5、8.5.4）。
-
-    属于单个 Library 的定制设置，持久化于 settings 表但不进入设置页
-    （不出现在 public_settings / update_settings 白名单）。
-    """
-    with transaction(paths) as conn:
-        conn.execute(
-            "UPDATE settings SET hd_icons_preset_auto_sync = ? WHERE id = 1",
-            (1 if enabled else 0,),
-        )
 
 def normalize_service_url(value) -> str | None:
     """校验完整服务地址（PRD 8.4.4、11.9）；合法规范化（去末尾 /），
@@ -81,37 +62,10 @@ def normalize_service_url(value) -> str | None:
     return value.rstrip("/")
 
 
-def normalize_proxy_url(value) -> str | None:
-    """校验同步代理地址（决策记录第 7 节）；合法原样返回，空或非法返回 None。
-
-    支持 http/https/socks5/socks5h，凭据内嵌 URL（user:pass@host:port）。
-    """
-    if value is None:
-        return None
-    if not isinstance(value, str):
-        return None
-    value = value.strip()
-    if not value:
-        return None
-    parsed = urlsplit(value)
-    if (
-        parsed.scheme not in _PROXY_SCHEMES
-        or not parsed.netloc
-        or not parsed.hostname
-    ):
-        return None
-    try:
-        if parsed.port is not None and not (1 <= parsed.port <= 65535):
-            return None
-    except ValueError:
-        return None
-    return value
-
-
 def update_settings(paths: AppPaths, changes: dict) -> dict:
     """部分更新普通设置（单事务原子）；校验失败抛 400 不落库。
 
-    只接受白名单七列；未知字段 400 `unknown_field`；字段值非法
+    只接受白名单六列；未知字段 400 `unknown_field`；字段值非法
     400 `invalid_setting`，`details` 携带字段名与合法范围。
     """
     if not isinstance(changes, dict) or not changes:
@@ -153,11 +107,6 @@ def _normalize_field(field: str, value):
         if value in (0, 1):
             return value
         _invalid(field, rule["hint"])
-    if rule["type"] == "proxy_url":
-        normalized = normalize_proxy_url(value)
-        if normalized is None and value not in (None, ""):
-            _invalid(field, rule["hint"])
-        return normalized
     # custom_copy_url
     normalized = normalize_service_url(value)
     if normalized is None and value not in (None, ""):
@@ -173,17 +122,8 @@ def _invalid(field: str, hint: str) -> None:
 
 
 _RULES = {
-    "sync_record_retention_limit": {
-        "type": "int", "min": 10, "max": 1000, "hint": "10–1000",
-    },
     "notification_retention_limit": {
         "type": "int", "min": 10, "max": 100000, "hint": "10–100000",
-    },
-    "auto_sync_interval_hours": {
-        "type": "int", "min": 1, "max": 168, "hint": "1–168",
-    },
-    "max_concurrent_syncs": {
-        "type": "int", "min": 1, "max": 10 ** 9, "hint": "≥1",
     },
     "default_copy_link_mode": {
         "type": "enum", "choices": ("id", "path"), "hint": "id 或 path",
@@ -198,8 +138,7 @@ _RULES = {
     "custom_copy_url": {
         "type": "url", "hint": "完整服务地址（http/https，可含端口，不含路径）",
     },
-    "sync_proxy_url": {
-        "type": "proxy_url",
-        "hint": "http/https/socks5/socks5h://host:port（可含 user:pass@），留空表示使用容器环境变量",
+    "trash_retention_days": {
+        "type": "int", "min": 1, "max": 365, "hint": "1–365",
     },
 }
