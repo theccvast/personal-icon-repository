@@ -15,6 +15,7 @@ from icon_library import schema
 from icon_library.bootstrap import create_app
 from icon_library.config import build_paths
 
+from tests.crash_injection import CrashInjector
 from tests.fake_remote import FakeRemote
 
 
@@ -55,3 +56,11 @@ def fake_remote():
     """A-004 共享的本地 HTTP 测试服务器（绑定 127.0.0.1 随机端口）。"""
     with FakeRemote() as server:
         yield server
+
+
+@pytest.fixture
+def crash():
+    """A-005 共享的 Local Publish 崩溃点注入器（测试结束自动解除）。"""
+    injector = CrashInjector()
+    yield injector
+    injector.clear()

@@ -345,7 +345,7 @@ Content-Length 超过 10MB
 
 ---
 
-## [ ] A-005 增加 Crash Injection 测试辅助
+## [x] A-005 增加 Crash Injection 测试辅助
 
 **目标**
 
