@@ -89,3 +89,120 @@ def test_validate_svg_no_dimensions(tmp_path):
 def test_validate_missing_file_rejected(tmp_path):
     with pytest.raises(ContentValidationError):
         validate_content(tmp_path / "nope.png", "nope.png")
+
+
+def test_validate_svg_allows_internal_refs(tmp_path):
+    path = tmp_path / "icon.svg"
+    path.write_text(
+        '<svg xmlns="http://www.w3.org/2000/svg"'
+        ' xmlns:xlink="http://www.w3.org/1999/xlink" width="10" height="10">'
+        '<defs><linearGradient id="g"/></defs>'
+        '<use xlink:href="#a"/>'
+        '<rect fill="url(#g)"/></svg>',
+        encoding="utf-8",
+    )
+    result = validate_content(path, "icon.svg")
+    assert result.actual_format == "svg"
+    assert result.width is None and result.height is None
+
+
+def test_validate_svg_script_rejected(tmp_path):
+    path = tmp_path / "x.svg"
+    path.write_text(
+        '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>',
+        encoding="utf-8",
+    )
+    with pytest.raises(ContentValidationError):
+        validate_content(path, "x.svg")
+
+
+def test_validate_svg_foreign_object_rejected(tmp_path):
+    path = tmp_path / "x.svg"
+    path.write_text(
+        '<svg xmlns="http://www.w3.org/2000/svg"><foreignObject/></svg>',
+        encoding="utf-8",
+    )
+    with pytest.raises(ContentValidationError):
+        validate_content(path, "x.svg")
+
+
+def test_validate_svg_event_attribute_rejected(tmp_path):
+    path = tmp_path / "x.svg"
+    path.write_text(
+        '<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"/>',
+        encoding="utf-8",
+    )
+    with pytest.raises(ContentValidationError):
+        validate_content(path, "x.svg")
+
+
+def test_validate_svg_external_href_rejected(tmp_path):
+    path = tmp_path / "x.svg"
+    path.write_text(
+        '<svg xmlns="http://www.w3.org/2000/svg"'
+        ' xmlns:xlink="http://www.w3.org/1999/xlink">'
+        '<use xlink:href="http://evil.example/x.svg"/></svg>',
+        encoding="utf-8",
+    )
+    with pytest.raises(ContentValidationError):
+        validate_content(path, "x.svg")
+
+
+def test_validate_svg_file_url_rejected(tmp_path):
+    path = tmp_path / "x.svg"
+    path.write_text(
+        '<svg xmlns="http://www.w3.org/2000/svg">'
+        '<image href="file:///etc/passwd"/></svg>',
+        encoding="utf-8",
+    )
+    with pytest.raises(ContentValidationError):
+        validate_content(path, "x.svg")
+
+
+def test_validate_svg_javascript_scheme_rejected(tmp_path):
+    path = tmp_path / "x.svg"
+    path.write_text(
+        '<svg xmlns="http://www.w3.org/2000/svg">'
+        '<a href="javascript:alert(1)"/></svg>',
+        encoding="utf-8",
+    )
+    with pytest.raises(ContentValidationError):
+        validate_content(path, "x.svg")
+
+
+def test_validate_svg_doctype_rejected(tmp_path):
+    path = tmp_path / "x.svg"
+    path.write_text(
+        '<!DOCTYPE svg><svg xmlns="http://www.w3.org/2000/svg"/>',
+        encoding="utf-8",
+    )
+    with pytest.raises(ContentValidationError):
+        validate_content(path, "x.svg")
+
+
+def test_validate_svg_entity_rejected(tmp_path):
+    path = tmp_path / "x.svg"
+    path.write_text(
+        '<!DOCTYPE svg [<!ENTITY a "x">]>'
+        '<svg xmlns="http://www.w3.org/2000/svg">&a;</svg>',
+        encoding="utf-8",
+    )
+    with pytest.raises(ContentValidationError):
+        validate_content(path, "x.svg")
+
+
+def test_validate_svg_root_not_svg_rejected(tmp_path):
+    path = tmp_path / "x.svg"
+    path.write_text(
+        '<html xmlns="http://www.w3.org/1999/xhtml"/>',
+        encoding="utf-8",
+    )
+    with pytest.raises(ContentValidationError):
+        validate_content(path, "x.svg")
+
+
+def test_validate_svg_not_xml_rejected(tmp_path):
+    path = tmp_path / "x.svg"
+    path.write_text("not xml at all", encoding="utf-8")
+    with pytest.raises(ContentValidationError):
+        validate_content(path, "x.svg")
