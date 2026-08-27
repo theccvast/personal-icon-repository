@@ -544,7 +544,7 @@ committed
 
 ---
 
-## [ ] B-005 实现 `pending_issue`
+## [x] B-005 实现 `pending_issue`
 
 字段：
 
