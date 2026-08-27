@@ -732,7 +732,7 @@ wal_autocheckpoint
 
 # 5. Phase C — Filename、Storage 与内容验证
 
-## [ ] C-001 实现统一 Filename Normalizer
+## [x] C-001 实现统一 Filename Normalizer
 
 **输入**
 
@@ -759,7 +759,7 @@ wal_autocheckpoint
 
 ---
 
-## [ ] C-002 完善 `names.py` 格式支持
+## [x] C-002 完善 `names.py` 格式支持
 
 支持：
 
