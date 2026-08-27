@@ -279,7 +279,7 @@ pytest
 
 ---
 
-## [ ] A-002 建立测试门槛（本地提交钩子 + GitHub Actions）
+## [x] A-002 建立测试门槛（本地提交钩子 + GitHub Actions）
 
 **目标**
 
