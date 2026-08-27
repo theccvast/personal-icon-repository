@@ -1428,7 +1428,7 @@ MAX_ATTEMPTS = 5
 
 # 9. Phase G — Local Icon 生命周期 API
 
-## [ ] G-001 重写 Local Upload
+## [x] G-001 重写 Local Upload
 
 当前 `uploads/upload.py` 不得继续直接把文件放进 `/upload`。
 
@@ -1458,7 +1458,7 @@ source_url = NULL
 
 ---
 
-## [ ] G-002 实现 URL Import
+## [x] G-002 实现 URL Import
 
 ```text
 user URL
@@ -1482,7 +1482,7 @@ source_url = 最终实际取得内容的 URL
 
 ---
 
-## [ ] G-003 统一 Authoritative Filename Conflict API
+## [x] G-003 统一 Authoritative Filename Conflict API
 
 Local Upload、URL Import、Candidate Save、Rename 都调用同一个服务。
 
@@ -1496,7 +1496,7 @@ rename 冲突一套
 
 ---
 
-## [ ] G-004 Force Overwrite
+## [x] G-004 Force Overwrite
 
 只有请求明确：
 
@@ -1516,7 +1516,7 @@ force_overwrite = true
 
 ---
 
-## [ ] G-005 Trash API
+## [x] G-005 Trash API
 
 Delete 默认行为改为：
 
@@ -1530,7 +1530,7 @@ active
 
 ---
 
-## [ ] G-006 Restore API
+## [x] G-006 Restore API
 
 ```text
 trashed
@@ -1550,7 +1550,7 @@ trashed
 
 ---
 
-## [ ] G-007 Permanent Delete API
+## [x] G-007 Permanent Delete API
 
 只允许：
 
@@ -1564,7 +1564,7 @@ trashed
 
 ---
 
-## [ ] G-008 Trash Cleaner
+## [x] G-008 Trash Cleaner
 
 周期扫描：
 
@@ -1593,7 +1593,7 @@ Worker 执行前必须重新查询：
 
 ---
 
-## [ ] G-009 Stable Icon URL 重写
+## [x] G-009 Stable Icon URL 重写
 
 当前 `assets.py` 对：
 
@@ -1625,7 +1625,7 @@ core DB failure
 
 ---
 
-## [ ] G-010 Stable URL ETag / Cache
+## [x] G-010 Stable URL ETag / Cache
 
 正常：
 
@@ -1644,7 +1644,7 @@ ETag: content_hash
 
 ---
 
-## [ ] G-011 实现 HEAD
+## [x] G-011 实现 HEAD
 
 HEAD 使用与 GET 完全同一状态解析。
 
@@ -1662,7 +1662,7 @@ Body 必须为空。
 
 ---
 
-## [ ] G-012 删除旧 `/u/*`、`/l/*` 业务依赖
+## [x] G-012 删除旧 `/u/*`、`/l/*` 业务依赖
 
 等新的 Stable ID route 完整通过测试后：
 

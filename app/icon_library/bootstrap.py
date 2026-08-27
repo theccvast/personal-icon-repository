@@ -37,6 +37,12 @@ def create_app(paths: AppPaths | None = None) -> Flask:
         recover_pending_jobs(paths)
     except Exception:
         logger.warning("启动时发布恢复扫描失败", exc_info=True)
+    try:
+        from .trash import start_trash_cleaner
+
+        start_trash_cleaner(paths)
+    except Exception:
+        logger.warning("启动 Trash Cleaner 失败", exc_info=True)
 
     app = Flask(__name__)
     app.logger.setLevel(logging.INFO)

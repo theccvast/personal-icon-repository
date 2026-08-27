@@ -24,7 +24,7 @@ Personal Icon Repository 是一个本地 Docker 部署的轻量图标仓库，�
 
 - 上传：支持 SVG、PNG、JPG/JPEG、WebP、GIF、ICO、AVIF 七种格式，单文件最大 10 MB；批量上传以文件夹为单位，同名覆盖需二次确认；
 - Library：添加公开 HTTPS Git 仓库作为图标库，使用 partial clone 增量同步，自动生成缩略图与同步记录；
-- 外链：`/I_<icon_id>` ID 链接与 `/u/<filename>`、`/l/<library_id>/<path>` 路径链接，无需认证即可被 Homepage、书签页等外部服务直接引用；
+- 外链：`/I_<icon_id>` 稳定 ID 链接（可带扩展名 `/I_<icon_id>.<ext>`），无需认证即可被 Homepage、书签页等外部服务直接引用；
 - 管理：管理页面受密码保护，提供图标浏览、搜索、复制链接、放大预览、删除，以及待处理事项与通知中心；
 - 数据：SQLite 单文件索引 + 图标资源目录，轻量、可备份。
 

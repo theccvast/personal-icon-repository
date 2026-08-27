@@ -1,16 +1,22 @@
-"""链接上传（URL 导入）与名称建议（PRD 8.2.1.1）。"""
+"""链接上传（URL 导入）与名称建议（G-002）。
+
+`user URL → Remote Fetch(EXPLICIT_USER_URL) → validate → final filename →
+Local Publish`；`source_url` 记录最终实际取得内容的 URL（含 redirect 后）。
+"""
 
 import ipaddress
 from pathlib import Path
 from urllib.parse import unquote
 
-from .. import errors
+from .. import errors, filenames
 from ..config import AppPaths
-from ..names import is_allowed_format
+from ..ids import generate_icon_id
+from ..names import is_allowed_format, normalize_filename
+from ..publish import publish_create, publish_overwrite
 from ..remote_fetch import DOMAIN_EXTRACTOR, FetchContext, _parse_url, fetch_remote_asset
 from ..validation import ContentValidationError, validate_content
 from .common import unlink_quiet
-from .upload import check_upload_name_conflicts, commit_upload_files
+
 
 def suggested_icon_filename(url: str, source: str) -> str:
     """按来源推导保存名称（PRD 8.2.1.1）。
@@ -48,34 +54,79 @@ def suggested_icon_filename(url: str, source: str) -> str:
 
 
 def import_remote_icon(
-    paths: AppPaths, url: str, filename: str = "", confirm_overwrite=False
+    paths: AppPaths, url: str, filename: str = "", force_overwrite=False
 ) -> dict:
-    """下载链接图标并登记为 Upload（校验链与本地一致，一次一个 URL）。
+    """下载链接图标并经 Local Publish 登记，一次一个 URL。
 
-    返回 {icon_id, display_name, overwritten}。
+    返回 {icon_id, display_name, overwritten}；`source_url` 记录最终 URL。
     """
     url = (url or "").strip()
     if not url:
         raise errors.ApiError(400, "invalid_url", "请输入链接地址")
     _parse_url(url)
 
-    name = Path((filename or "")).name
-    if not name:
-        name = suggested_icon_filename(url, "filename")
+    name = normalize_filename(filename or "") or suggested_icon_filename(url, "filename")
     if not is_allowed_format(name):
         raise errors.ApiError(400, "invalid_format", f"不支持的文件格式：{name}")
-    check_upload_name_conflicts(paths, [name], confirm_overwrite=confirm_overwrite)
+    existing_icon_id = filenames.find_icon_id_by_filename(paths, name)
+    if existing_icon_id is not None and not force_overwrite:
+        raise errors.ApiError(
+            409, "conflict_name_exists", "存在同名图标", {"names": [name]}
+        )
 
     asset = fetch_remote_asset(url, context=FetchContext.EXPLICIT_USER_URL)
     temporary_path = Path(asset.temp_path)
-    staged = []
     try:
         try:
             validation = validate_content(temporary_path, name)
         except ContentValidationError as error:
             raise errors.ApiError(400, "invalid_content", str(error))
-        staged = [(name, str(temporary_path), validation.content_hash)]
-        results = commit_upload_files(paths, staged, confirm_overwrite=confirm_overwrite)
-        return results[0]
+        content_hash = validation.content_hash
+        try:
+            if existing_icon_id is not None:
+                icon_id = publish_overwrite(
+                    paths,
+                    icon_id=existing_icon_id,
+                    content_hash=content_hash,
+                    source_url=asset.final_url,
+                    staged_source=temporary_path,
+                )
+                overwritten = True
+            else:
+                icon_id = generate_icon_id(_all_icon_ids(paths))
+                icon_id = publish_create(
+                    paths,
+                    icon_id=icon_id,
+                    filename=name,
+                    content_hash=content_hash,
+                    source_url=asset.final_url,
+                    staged_source=temporary_path,
+                )
+                overwritten = False
+        except ValueError as error:
+            raise errors.ApiError(409, "conflict_name_exists", str(error))
+        _refresh_thumbnail(paths, icon_id, name)
+        return {"icon_id": icon_id, "display_name": name, "overwritten": overwritten}
     finally:
         unlink_quiet(str(temporary_path))
+
+
+def _all_icon_ids(paths: AppPaths) -> set[str]:
+    from .. import db
+
+    conn = db.connect(paths)
+    try:
+        return {row["icon_id"] for row in conn.execute("SELECT icon_id FROM icon")}
+    finally:
+        conn.close()
+
+
+def _refresh_thumbnail(paths: AppPaths, icon_id: str, name: str) -> None:
+    from .. import thumbnails
+    from ..icons.storage import formal_path
+
+    source = formal_path(paths, {"icon_id": icon_id, "filename": name})
+    if source.is_file() and not thumbnails.generate_thumbnail(
+        paths, icon_id, str(source)
+    ):
+        thumbnails.request_rebuild(paths, icon_id, str(source))

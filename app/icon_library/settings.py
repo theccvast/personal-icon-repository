@@ -86,6 +86,10 @@ def update_settings(paths: AppPaths, changes: dict) -> dict:
             f"UPDATE settings SET {assignments} WHERE id = 1",
             list(normalized.values()),
         )
+    if "trash_retention_days" in changes:
+        from .trash import wake_cleaner
+
+        wake_cleaner()
     return read_settings(paths)
 
 

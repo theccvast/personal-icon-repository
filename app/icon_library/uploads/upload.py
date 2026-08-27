@@ -1,17 +1,22 @@
-"""Upload 上传处理与删除（PRD 8.2.1、8.2.3）。"""
+"""Local 生命周期上传处理（G-001~G-004）。
+
+新流程：stream→temp→normalize→size→validate→hash→authoritative filename
+conflict→Local Publish(create / overwrite)；`source_url=NULL`，不直接放 /
+upload。多文件校验失败仍整批拒绝；同名冲突无 `force_overwrite` 一律 409。
+"""
 
 import logging
 import os
 import tempfile
 from pathlib import Path
 
-from .. import errors, thumbnails
+from .. import errors, filenames
 from ..config import AppPaths
-from ..content import HashingWriter
 from ..ids import generate_icon_id
-from ..names import is_allowed_format
-from ..transactions import transaction
-from .common import read_upload_path_hashes, refresh_thumbnail, unlink_quiet
+from ..names import is_allowed_format, normalize_filename
+from ..publish import publish_create, publish_overwrite
+from ..validation import ContentValidationError, validate_content
+from .common import unlink_quiet
 
 MAX_FILE_BYTES = 10 * 1024 * 1024  # 单文件 10 MB（PRD 8.2.1）
 MAX_FILES_PER_BATCH = 100  # 单批 100 个（PRD 8.2.1）
@@ -19,12 +24,8 @@ MAX_FILES_PER_BATCH = 100  # 单批 100 个（PRD 8.2.1）
 logger = logging.getLogger(__name__)
 
 
-def process_upload(paths: AppPaths, files, confirm_overwrite=False) -> list[dict]:
-    """处理一批上传文件，返回 [{icon_id, display_name, overwritten}]。
-
-    校验顺序：同名预检（批内同名 / 与已有图标同名）→ 格式/大小 → 提交阶段同名终检（PRD 8.2.1）。
-    格式或大小校验失败会汇总本批全部错误后整批拒绝。
-    """
+def process_upload(paths: AppPaths, files, force_overwrite=False) -> list[dict]:
+    """处理一批本地上传，走 Local Publish，返回 [{icon_id, display_name, overwritten}]。"""
     files = list(files or ())
     if not files:
         raise errors.ApiError(400, "empty_upload", "未选择文件")
@@ -36,9 +37,24 @@ def process_upload(paths: AppPaths, files, confirm_overwrite=False) -> list[dict
     staged = []
     validation_errors = []
     try:
-        names = [_upload_filename(source) for source in files]
-        check_upload_name_conflicts(paths, names, confirm_overwrite=confirm_overwrite)
-        for name, source in zip(names, files):
+        for source in files:
+            raw_name = getattr(source, "filename", "")
+            name = normalize_filename(raw_name)
+            if name is None:
+                improper = bool(Path(str(raw_name or "")).suffix)
+                validation_errors.append(
+                    {
+                        "status_code": 400,
+                        "code": "invalid_format" if improper else "invalid_filename",
+                        "name": raw_name,
+                        "message": (
+                            f"不支持的文件格式：{raw_name}"
+                            if improper
+                            else f"无法识别的文件名：{raw_name}"
+                        ),
+                    }
+                )
+                continue
             if not is_allowed_format(name):
                 validation_errors.append(
                     {
@@ -78,7 +94,7 @@ def process_upload(paths: AppPaths, files, confirm_overwrite=False) -> list[dict
                 "部分文件未通过校验",
                 {"errors": validation_errors},
             )
-        results = commit_upload_files(paths, staged, confirm_overwrite=confirm_overwrite)
+        results = commit_upload_files(paths, staged, force_overwrite=force_overwrite)
     finally:
         for _name, temporary_path, _content_hash in staged:
             unlink_quiet(temporary_path)
@@ -87,90 +103,73 @@ def process_upload(paths: AppPaths, files, confirm_overwrite=False) -> list[dict
 
 
 def commit_upload_files(
-    paths: AppPaths, staged: list[tuple[str, str, str]], confirm_overwrite=False
+    paths: AppPaths, staged: list[tuple[str, str, str]], force_overwrite=False
 ) -> list[dict]:
-    """将已通过格式/大小/内容校验的暂存文件落盘并登记（本地上传与链接上传共用）。
+    """将已通过校验的暂存文件经 Local Publish 落盘并登记。
 
-    staged: [(name, temporary_path, content_hash)]。校验顺序：
-    批内同名 → 与已有图标同名（PRD 8.2.1）。
+    staged: [(name, temporary_path, content_hash)]。批内同名永远整批拒绝；
+    与已有图标同名且 `force_overwrite=False` 时整批/单文件 409。
     """
     names = [item[0] for item in staged]
-    existing_names = check_upload_name_conflicts(
-        paths, names, confirm_overwrite=confirm_overwrite
-    )
-
-    # 文件先行落盘（Icon ID 只在实际文件存在后生成），再以数据库记录事实。
-    committed = []
-    for name, temporary_path, content_hash in staged:
-        os.replace(temporary_path, paths.upload_dir / name)
-        committed.append((name, content_hash))
-
-    with transaction(paths) as conn:
-        existing_ids = {
-            row["icon_id"] for row in conn.execute("SELECT icon_id FROM icon")
-        }
-        results = []
-        for name, content_hash in committed:
-            overwritten = name in existing_names
-            if overwritten:
-                icon_id = conn.execute(
-                    "SELECT icon_id FROM icon_location"
-                    " WHERE library_id = 'upload' AND local_path = ?",
-                    (name,),
-                ).fetchone()["icon_id"]
-                conn.execute(
-                    "UPDATE icon SET content_hash = ? WHERE icon_id = ?",
-                    (content_hash, icon_id),
-                )
-            else:
-                icon_id = _insert_upload_icon(conn, existing_ids, name, content_hash)
-            results.append(
-                {"icon_id": icon_id, "display_name": name, "overwritten": overwritten}
-            )
-
-    for item in results:
-        refresh_thumbnail(paths, item["icon_id"], paths.upload_dir / item["display_name"])
-    return results
-
-
-def read_upload_existing_names(paths: AppPaths) -> set[str]:
-    """Upload 目录已存在的文件名（同名判定统一入口，PRD 8.2.1）。"""
-    return set(read_upload_path_hashes(paths))
-
-
-def check_upload_name_conflicts(
-    paths: AppPaths, names: list[str], confirm_overwrite=False
-) -> set[str]:
-    """同名冲突统一判定（本地上传与链接上传共用，PRD 8.2.1）。
-
-    批内同名永远整批拒绝；与已有图标同名时批量整批拒绝、单文件按确认标记处理。
-    返回 Upload 目录已存在的文件名集合，供提交阶段判断覆盖。
-    """
     if len(set(names)) != len(names):
         raise errors.ApiError(409, "duplicate_name_in_batch", "批内存在同名文件，整批拒绝")
-    existing_names = read_upload_existing_names(paths)
-    conflicts = [name for name in names if name in existing_names]
-    if conflicts:
-        if len(names) > 1:
+
+    conflicts = [name for name in names if filenames.find_icon_id_by_filename(paths, name)]
+    if conflicts and not force_overwrite:
+        if len(staged) > 1:
             raise errors.ApiError(
                 409,
                 "conflict_name_exists",
                 "批量上传与已有图标同名，整批拒绝",
                 {"names": conflicts},
             )
-        if not confirm_overwrite:
-            raise errors.ApiError(
-                409,
-                "conflict_name_exists",
-                "存在同名图标，确认覆盖后重发",
-                {"names": conflicts},
-            )
-    return existing_names
+        raise errors.ApiError(
+            409,
+            "conflict_name_exists",
+            "存在同名图标，确认覆盖后重发",
+            {"names": conflicts},
+        )
+
+    existing_ids = _all_icon_ids(paths)
+    results = []
+    for name, temporary_path, content_hash in staged:
+        existing_icon_id = filenames.find_icon_id_by_filename(paths, name)
+        try:
+            if existing_icon_id is not None:
+                icon_id = publish_overwrite(
+                    paths,
+                    icon_id=existing_icon_id,
+                    content_hash=content_hash,
+                    source_url=None,
+                    staged_source=Path(temporary_path),
+                )
+                overwritten = True
+            else:
+                icon_id = generate_icon_id(existing_ids)
+                existing_ids.add(icon_id)
+                icon_id = publish_create(
+                    paths,
+                    icon_id=icon_id,
+                    filename=name,
+                    content_hash=content_hash,
+                    source_url=None,
+                    staged_source=Path(temporary_path),
+                )
+                overwritten = False
+        except ValueError as error:
+            raise errors.ApiError(409, "conflict_name_exists", str(error))
+        results.append(
+            {"icon_id": icon_id, "display_name": name, "overwritten": overwritten}
+        )
+
+    for item in results:
+        _refresh_thumbnail(paths, item["icon_id"], item["display_name"])
+    return results
 
 
 def delete_upload_icon(paths: AppPaths, icon_id: str) -> None:
-    """物理删除 Upload 图标：文件、缩略图、Icon、Location 及关联记录（PRD 8.2.3）。"""
-    with transaction(paths) as conn:
+    """旧模型删除入口（移交 G-005 Trash API 前暂保留）。"""
+    with _legacy_write_conn(paths) as conn:
         row = conn.execute(
             "SELECT i.icon_id, i.library_id, l.local_path"
             " FROM icon i JOIN icon_location l"
@@ -184,26 +183,34 @@ def delete_upload_icon(paths: AppPaths, icon_id: str) -> None:
             raise errors.ApiError(400, "unsupported_icon_source", "仅支持删除 Upload 图标")
         conn.execute("DELETE FROM icon WHERE icon_id = ?", (icon_id,))
 
+    from .. import thumbnails
+
     thumbnails.remove_thumbnail(paths, icon_id)
     try:
-        (paths.upload_dir / row["local_path"]).unlink(missing_ok=True)
+        (paths.icons_dir / "upload" / row["local_path"]).unlink(missing_ok=True)
     except OSError as error:
         logger.warning("删除 Upload 文件失败 %s: %s", row["local_path"], error)
 
 
-def _upload_filename(source) -> str:
-    return Path((getattr(source, "filename", "") or "")).name
+def _all_icon_ids(paths: AppPaths) -> set[str]:
+    from .. import db
+
+    conn = db.connect(paths)
+    try:
+        return {row["icon_id"] for row in conn.execute("SELECT icon_id FROM icon")}
+    finally:
+        conn.close()
 
 
 def _stage_upload_file(paths: AppPaths, name: str, source) -> tuple[str, str]:
-    """流式写入临时文件并做大小校验（PRD 8.2.1 阶段 1）。"""
-    paths.upload_dir.mkdir(parents=True, exist_ok=True)
-    fd, temporary = tempfile.mkstemp(prefix=".upload-", suffix=".tmp", dir=paths.upload_dir)
+    """流式写入临时文件并做大小校验，再经正式内容校验取得哈希（PRD 8.2.1、C-008）。"""
+    temp_root = paths.publish_dir / ".upload-tmp"
+    temp_root.mkdir(parents=True, exist_ok=True)
+    fd, temporary = tempfile.mkstemp(prefix=".upload-", suffix=".tmp", dir=temp_root)
     temporary_path = Path(temporary)
     total = 0
     try:
         with os.fdopen(fd, "wb") as raw:
-            target = HashingWriter(raw)
             while True:
                 chunk = source.read(64 * 1024)
                 if not chunk:
@@ -213,16 +220,40 @@ def _stage_upload_file(paths: AppPaths, name: str, source) -> tuple[str, str]:
                     raise errors.ApiError(
                         413, "file_too_large", f"文件超过 10 MB：{name}"
                     )
-                target.write(chunk)
-            target.flush()
-            os.fsync(target.fileno())
-        return str(temporary_path), target.hexdigest()
+                raw.write(chunk)
+            raw.flush()
+            os.fsync(raw.fileno())
+        try:
+            validation = validate_content(temporary_path, name)
+        except ContentValidationError as error:
+            raise errors.ApiError(400, "invalid_content", str(error))
+        return str(temporary_path), validation.content_hash
     except Exception:
         unlink_quiet(temporary_path)
         raise
 
 
+def _refresh_thumbnail(paths: AppPaths, icon_id: str, display_name: str) -> None:
+    from .. import thumbnails
+    from ..icons.storage import formal_path
+
+    source = formal_path(paths, {"icon_id": icon_id, "filename": display_name})
+    if source.is_file() and not thumbnails.generate_thumbnail(
+        paths, icon_id, str(source)
+    ):
+        thumbnails.request_rebuild(paths, icon_id, str(source))
+
+
+def _legacy_write_conn(paths: AppPaths):
+    """旧删除逻辑的写连接（G-005 替换前暂用）。"""
+    from .. import db
+    from ..transactions import transaction
+
+    return transaction(paths)
+
+
 def _insert_upload_icon(conn, existing_ids: set, name: str, content_hash: str) -> str:
+    """旧模型占位（G 期后续清理）：被 uploads.check 旧对账代码引用。"""
     icon_id = generate_icon_id(existing_ids)
     existing_ids.add(icon_id)
     conn.execute(

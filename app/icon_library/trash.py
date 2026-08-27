@@ -1,0 +1,154 @@
+"""Trash 生命周期后台回收（G-005~G-008）。
+
+- Trash：仅状态变更（status=trashed, trashed_at=now），不动物理文件；
+- Restore：状态还原，按正式文件是否实际存在重算 file_status，不生成文件；
+- Permanent Delete：仅显式请求 / 回收器调用 publish_permanent_delete；
+- Trash Cleaner：周期扫 trashed_at + retention 到期 → 内存队列，执行前重查。
+"""
+
+import logging
+import queue
+import threading
+import time
+
+from . import db
+from .config import AppPaths
+from .settings import read_settings
+
+logger = logging.getLogger(__name__)
+
+SCAN_INTERVAL_SECONDS = 60
+SECONDS_PER_DAY = 24 * 60 * 60
+
+
+def trash_icon(paths: AppPaths, icon_id: str) -> None:
+    """active → trashed + trashed_at=now；不删除物理文件（G-005）。"""
+    from .transactions import transaction
+
+    with transaction(paths) as conn:
+        row = conn.execute(
+            "SELECT status FROM icon WHERE icon_id = ?", (icon_id,)
+        ).fetchone()
+        if row is None:
+            raise KeyError(icon_id)
+        if row["status"] != "active":
+            return
+        conn.execute(
+            "UPDATE icon SET status = 'trashed', trashed_at = ? WHERE icon_id = ?",
+            (int(time.time()), icon_id),
+        )
+
+
+def restore_icon(paths: AppPaths, icon_id: str) -> str:
+    """trashed → active + trashed_at=NULL；file_status 按正式文件事实重算（G-006）。"""
+    from .icons.storage import formal_path
+    from .transactions import transaction
+
+    with transaction(paths) as conn:
+        row = conn.execute(
+            "SELECT status, filename FROM icon WHERE icon_id = ?", (icon_id,)
+        ).fetchone()
+        if row is None:
+            raise KeyError(icon_id)
+        if row["status"] != "trashed":
+            raise ValueError("图标未处于回收站")
+        source = formal_path(paths, {"icon_id": icon_id, "filename": row["filename"]})
+        file_status = "available" if source.is_file() else "missing"
+        conn.execute(
+            "UPDATE icon SET status = 'active', trashed_at = NULL,"
+            " file_status = ? WHERE icon_id = ?",
+            (file_status, icon_id),
+        )
+    return file_status
+
+
+class TrashCleaner:
+    """周期回收：扫描到期 trashed → 内存队列 → 执行前重查后永久删除（G-008）。"""
+
+    def __init__(self, paths: AppPaths):
+        self.paths = paths
+        self._queued: "queue.Queue[str]" = queue.Queue()
+        self._in_flight: set[str] = set()
+        self._wake = threading.Event()
+        self._thread = threading.Thread(
+            target=self._run, name="trash-cleaner", daemon=True
+        )
+        self._thread.start()
+
+    def notify_settings_changed(self) -> None:
+        self._wake.set()
+
+    def _run(self) -> None:
+        while True:
+            self._drain_and_delete()
+            self._scan_enqueue()
+            self._wake.wait(timeout=SCAN_INTERVAL_SECONDS)
+            self._wake.clear()
+
+    def _expired_trashed_ids(self) -> list[str]:
+        retention = read_settings(self.paths)["trash_retention_days"]
+        deadline = int(time.time()) - retention * SECONDS_PER_DAY
+        conn = db.connect(self.paths)
+        try:
+            rows = conn.execute(
+                "SELECT icon_id FROM icon WHERE status = 'trashed'"
+                " AND trashed_at IS NOT NULL AND trashed_at <= ?",
+                (deadline,),
+            ).fetchall()
+        finally:
+            conn.close()
+        return [row["icon_id"] for row in rows]
+
+    def _is_expired(self, icon_id: str) -> bool:
+        retention = read_settings(self.paths)["trash_retention_days"]
+        deadline = int(time.time()) - retention * SECONDS_PER_DAY
+        conn = db.connect(self.paths)
+        try:
+            row = conn.execute(
+                "SELECT status, trashed_at FROM icon WHERE icon_id = ?",
+                (icon_id,),
+            ).fetchone()
+        finally:
+            conn.close()
+        if row is None or row["status"] != "trashed" or row["trashed_at"] is None:
+            return False
+        return row["trashed_at"] <= deadline
+
+    def _scan_enqueue(self) -> None:
+        for icon_id in self._expired_trashed_ids():
+            if icon_id not in self._in_flight:
+                self._queued.put(icon_id)
+                self._in_flight.add(icon_id)
+
+    def _drain_and_delete(self) -> None:
+        while True:
+            try:
+                icon_id = self._queued.get_nowait()
+            except queue.Empty:
+                return
+            self._in_flight.discard(icon_id)
+            if self._is_expired(icon_id):
+                self._permanent_delete(icon_id)
+
+    def _permanent_delete(self, icon_id: str) -> None:
+        from .publish import publish_permanent_delete
+
+        try:
+            publish_permanent_delete(self.paths, icon_id=icon_id)
+        except Exception:
+            logger.exception("Trash Cleaner 永久删除失败 icon=%s", icon_id)
+
+
+_cleaner: TrashCleaner | None = None
+
+
+def start_trash_cleaner(paths: AppPaths) -> TrashCleaner:
+    global _cleaner
+    if _cleaner is None or _cleaner.paths != paths:
+        _cleaner = TrashCleaner(paths)
+    return _cleaner
+
+
+def wake_cleaner() -> None:
+    if _cleaner is not None:
+        _cleaner.notify_settings_changed()

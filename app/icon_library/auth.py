@@ -154,8 +154,6 @@ def register_auth_guard(app) -> None:
             path == "/login"
             or path.startswith("/static/")
             or path.startswith("/I_")
-            or path.startswith("/u/")
-            or path.startswith("/l/")
             or path in PUBLIC_API_PATHS
         ):
             return None

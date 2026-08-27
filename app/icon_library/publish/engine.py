@@ -10,6 +10,7 @@ from pathlib import Path
 
 from .. import db
 from ..config import AppPaths
+from ..filenames import find_icon_id_by_filename
 from ..icons.storage import formal_path
 from ..names import is_allowed_format
 from ..thumbnails import thumbnail_path
@@ -53,17 +54,6 @@ def _read_icon(paths: AppPaths, icon_id: str):
     if row is None:
         raise ValueError(f"图标不存在:{icon_id}")
     return row
-
-
-def _filename_taken(paths: AppPaths, filename: str, exclude_icon_id=None) -> bool:
-    conn = db.connect(paths)
-    try:
-        row = conn.execute(
-            "SELECT icon_id FROM icon WHERE filename = ?", (filename,)
-        ).fetchone()
-        return row is not None and row["icon_id"] != exclude_icon_id
-    finally:
-        conn.close()
 
 
 def _journal_phase(paths: AppPaths, job_id: int):
@@ -119,7 +109,7 @@ def publish_create(
     source_url=None,
     staged_source: Path,
 ) -> str:
-    if _filename_taken(paths, filename):
+    if find_icon_id_by_filename(paths, filename) is not None:
         raise ValueError(f"文件名已存在：{filename}")
     if not is_allowed_format(filename):
         raise ValueError(f"不支持的文件格式：{filename}")
@@ -228,7 +218,7 @@ def publish_rename(paths: AppPaths, *, icon_id: str, new_filename: str) -> str:
         return icon_id
     if not is_allowed_format(new_filename):
         raise ValueError(f"不支持的文件格式：{new_filename}")
-    if _filename_taken(paths, new_filename, exclude_icon_id=icon_id):
+    if find_icon_id_by_filename(paths, new_filename, exclude_icon_id=icon_id) is not None:
         raise ValueError(f"文件名已存在：{new_filename}")
     job_id = begin_publish(paths, operation="rename", target_icon_id=icon_id)
 

@@ -206,14 +206,8 @@
 
   function buildLink(item, kind) {
     const root = (COPY.root_url || "").replace(/\/+$/, "");
-    if (kind === "id") return root + "/" + item.icon_id;
+    if (kind === "id" || kind === "path") return root + "/" + item.icon_id;
     if (kind === "id_ext") return root + "/" + item.icon_id + "." + item.format;
-    if (kind === "path") {
-      if (item.library_id === "upload") {
-        return root + "/u/" + item.original_name;
-      }
-      return root + "/l/" + item.library_id + "/" + item.source_path;
-    }
     return "";
   }
 

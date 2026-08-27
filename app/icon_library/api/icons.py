@@ -8,6 +8,9 @@ from ..icons.storage import formal_path
 from ..ids import normalize_external_id
 from ..libraries import icons, icons_query
 from ..names import derived_format
+from ..publish import publish_permanent_delete
+from ..trash import restore_icon, trash_icon
+from ..transactions import transaction
 from . import api_bp, current_paths, current_unavailable
 
 
@@ -119,22 +122,45 @@ def icon_source(raw_id):
 
 @api_bp.delete("/icons/<raw_id>")
 def delete_icon(raw_id):
+    """默认删除改为 Trash：active → trashed + trashed_at（G-005），不删物理文件。"""
     paths = current_paths()
     icon_id = _normalize_icon_id(raw_id)
-    conn = db.connect(paths)
     try:
-        row = conn.execute(
-            "SELECT library_id FROM icon WHERE icon_id = ?", (icon_id,)
-        ).fetchone()
-    finally:
-        conn.close()
-    if row is None:
+        trash_icon(paths, icon_id)
+    except KeyError:
         raise errors.ApiError(404, "icon_not_found", "图标不存在")
-    _ensure_icon_available(row["library_id"])
-    if row["library_id"] == "upload":
-        uploads.delete_upload_icon(paths, icon_id)
-    else:
-        icons.delete_git_icon(paths, row["library_id"], icon_id)
+    return "", 204
+
+
+@api_bp.post("/icons/<raw_id>/restore")
+def restore_icon_endpoint(raw_id):
+    """Trash 恢复：trashed → active + trashed_at=NULL（G-006），不自造文件。"""
+    paths = current_paths()
+    icon_id = _normalize_icon_id(raw_id)
+    try:
+        file_status = restore_icon(paths, icon_id)
+    except KeyError:
+        raise errors.ApiError(404, "icon_not_found", "图标不存在")
+    except ValueError as error:
+        raise errors.ApiError(409, "icon_not_trashed", str(error))
+    return jsonify({"icon_id": icon_id, "status": "active", "file_status": file_status})
+
+
+@api_bp.post("/icons/<raw_id>/permanent-delete")
+def permanent_delete_endpoint(raw_id):
+    """显式永久删除（G-007）：仅此入口/回收器调用 publish_permanent_delete。"""
+    paths = current_paths()
+    icon_id = _normalize_icon_id(raw_id)
+    with transaction(paths) as conn:
+        row = conn.execute(
+            "SELECT 1 FROM icon WHERE icon_id = ?", (icon_id,)
+        ).fetchone()
+        if row is None:
+            raise errors.ApiError(404, "icon_not_found", "图标不存在")
+    try:
+        publish_permanent_delete(paths, icon_id=icon_id)
+    except ValueError as error:
+        raise errors.ApiError(404, "icon_not_found", str(error))
     return "", 204
 
 

@@ -9,9 +9,9 @@ from . import api_bp, current_paths
 @api_bp.post("/upload")
 def upload_files():
     files = request.files.getlist("files")
-    confirm_overwrite = request.form.get("confirm_overwrite", "") == "true"
+    force_overwrite = request.form.get("force_overwrite", "") == "true"
     results = uploads.process_upload(
-        current_paths(), files, confirm_overwrite=confirm_overwrite
+        current_paths(), files, force_overwrite=force_overwrite
     )
     return jsonify(results)
 
@@ -33,6 +33,6 @@ def upload_from_url():
         current_paths(),
         payload.get("url") or "",
         filename=payload.get("filename") or "",
-        confirm_overwrite=payload.get("overwrite") is True,
+        force_overwrite=payload.get("force_overwrite") is True,
     )
     return jsonify(result)
