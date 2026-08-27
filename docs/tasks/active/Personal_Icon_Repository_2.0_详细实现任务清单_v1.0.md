@@ -827,7 +827,7 @@ paths.icons_dir / ...
 
 ---
 
-## [ ] C-005 抽取统一 Content Validator
+## [x] C-005 抽取统一 Content Validator
 
 新增独立模块，统一被：
 
@@ -859,7 +859,7 @@ content_hash
 
 ---
 
-## [ ] C-006 Raster Image 真实解码验证
+## [x] C-006 Raster Image 真实解码验证
 
 使用 Pillow 或当前等价能力实际打开/verify。
 
