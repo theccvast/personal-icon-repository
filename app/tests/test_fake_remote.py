@@ -1,13 +1,12 @@
 """A-004：验证 Fake Remote HTTP Server 测试工具可构造 9 类远端响应。"""
 
-import hashlib
 import http.client
 import io
 
 import pytest
 from PIL import Image
 
-from icon_library import errors
+from icon_library import content, errors
 from icon_library.uploads import remote
 
 
@@ -39,9 +38,9 @@ def _get(server, path, read_body=True):
 
 def _fetch(server, path, max_bytes=remote.MAX_FILE_BYTES):
     target = io.BytesIO()
-    digest = hashlib.sha256()
-    remote._fetch_stream(server.url(path), target, digest, max_bytes)
-    return target.getvalue(), digest.hexdigest()
+    writer = content.HashingWriter(target)
+    remote._fetch_stream(server.url(path), writer, max_bytes)
+    return target.getvalue(), writer.hexdigest()
 
 
 @pytest.fixture

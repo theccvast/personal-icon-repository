@@ -924,7 +924,7 @@ image/png + HTML
 
 ---
 
-## [ ] C-009 Hash 统一由 Validator / Stream 结果产生
+## [x] C-009 Hash 统一由 Validator / Stream 结果产生
 
 最终写入 `content_hash`：
 

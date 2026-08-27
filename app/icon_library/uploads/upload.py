@@ -1,6 +1,5 @@
 """Upload 上传处理与删除（PRD 8.2.1、8.2.3）。"""
 
-import hashlib
 import logging
 import os
 import tempfile
@@ -8,6 +7,7 @@ from pathlib import Path
 
 from .. import errors, thumbnails
 from ..config import AppPaths
+from ..content import HashingWriter
 from ..ids import generate_icon_id
 from ..names import is_allowed_format
 from ..transactions import transaction
@@ -200,10 +200,10 @@ def _stage_upload_file(paths: AppPaths, name: str, source) -> tuple[str, str]:
     paths.upload_dir.mkdir(parents=True, exist_ok=True)
     fd, temporary = tempfile.mkstemp(prefix=".upload-", suffix=".tmp", dir=paths.upload_dir)
     temporary_path = Path(temporary)
-    digest = hashlib.sha256()
     total = 0
     try:
-        with os.fdopen(fd, "wb") as target:
+        with os.fdopen(fd, "wb") as raw:
+            target = HashingWriter(raw)
             while True:
                 chunk = source.read(64 * 1024)
                 if not chunk:
@@ -213,11 +213,10 @@ def _stage_upload_file(paths: AppPaths, name: str, source) -> tuple[str, str]:
                     raise errors.ApiError(
                         413, "file_too_large", f"文件超过 10 MB：{name}"
                     )
-                digest.update(chunk)
                 target.write(chunk)
             target.flush()
             os.fsync(target.fileno())
-        return str(temporary_path), digest.hexdigest()
+        return str(temporary_path), target.hexdigest()
     except Exception:
         unlink_quiet(temporary_path)
         raise

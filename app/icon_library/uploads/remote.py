@@ -1,6 +1,5 @@
 """链接上传（URL 导入）与名称建议（PRD 8.2.1.1）。"""
 
-import hashlib
 import http.client
 import ipaddress
 import logging
@@ -14,6 +13,7 @@ from urllib.parse import unquote, urljoin, urlparse
 
 from .. import errors
 from ..config import AppPaths
+from ..content import HashingWriter
 from ..names import is_allowed_format
 from .common import unlink_quiet
 from .upload import MAX_FILE_BYTES, check_upload_name_conflicts, commit_upload_files
@@ -172,7 +172,7 @@ def _open_pinned_connection(parsed, ip: str):
     )
 
 
-def _fetch_stream(url: str, target, digest, max_bytes: int) -> None:
+def _fetch_stream(url: str, target, max_bytes: int) -> None:
     """连接已校验 IP（携带 Host 头）流式下载，处理重定向；超限抛 413。"""
     current = url
     redirects_left = MAX_REDIRECTS
@@ -219,7 +219,6 @@ def _fetch_stream(url: str, target, digest, max_bytes: int) -> None:
                 total += len(chunk)
                 if total > max_bytes:
                     raise errors.ApiError(413, "file_too_large", "链接文件超过 10 MB")
-                digest.update(chunk)
                 target.write(chunk)
             return
         finally:
@@ -231,13 +230,13 @@ def _download_remote(paths: AppPaths, url: str) -> tuple[str, str]:
     paths.upload_dir.mkdir(parents=True, exist_ok=True)
     fd, temporary = tempfile.mkstemp(prefix=".remote-", suffix=".tmp", dir=paths.upload_dir)
     temporary_path = Path(temporary)
-    digest = hashlib.sha256()
     try:
-        with os.fdopen(fd, "wb") as target:
-            _fetch_stream(url, target, digest, MAX_FILE_BYTES)
+        with os.fdopen(fd, "wb") as raw:
+            target = HashingWriter(raw)
+            _fetch_stream(url, target, MAX_FILE_BYTES)
             target.flush()
             os.fsync(target.fileno())
-        return str(temporary_path), digest.hexdigest()
+        return str(temporary_path), target.hexdigest()
     except errors.ApiError:
         unlink_quiet(temporary_path)
         raise
