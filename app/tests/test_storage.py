@@ -2,7 +2,7 @@
 
 import pytest
 
-from icon_library.icons.storage import BUCKET_COUNT, bucket_for
+from icon_library.icons.storage import BUCKET_COUNT, bucket_for, formal_path
 from icon_library.ids import generate_icon_id
 
 
@@ -35,3 +35,20 @@ def test_bucket_distribution_not_single():
 def test_bucket_rejects_invalid(bad):
     with pytest.raises(ValueError):
         bucket_for(bad)
+
+
+def test_formal_path_builds_object_path(app_paths):
+    record = {"icon_id": "I_1a2b3c4d", "filename": "a.png"}
+    assert formal_path(app_paths, record) == app_paths.objects_dir / "1" / "a.png"
+
+
+def test_formal_path_deterministic(app_paths):
+    record = {"icon_id": "I_fedcba90", "filename": "logo.svg"}
+    assert formal_path(app_paths, record) == formal_path(app_paths, record)
+
+
+def test_formal_path_requires_icon_id_and_filename(app_paths):
+    with pytest.raises(KeyError):
+        formal_path(app_paths, {"filename": "a.png"})
+    with pytest.raises(KeyError):
+        formal_path(app_paths, {"icon_id": "I_1a2b3c4d"})

@@ -1,4 +1,8 @@
-"""Icon 正式资产存储定位（PRD 6.x、C-003）。"""
+"""Icon 正式资产存储定位（PRD 6.x、C-003、C-004）。"""
+
+from pathlib import Path
+
+from ..config import AppPaths
 
 _HEX_DIGITS = frozenset("0123456789abcdef")
 
@@ -16,3 +20,16 @@ def bucket_for(icon_id: str) -> str:
     if bucket not in _HEX_DIGITS:
         raise ValueError(f"无法为 icon_id 推导 Bucket：{icon_id!r}")
     return bucket
+
+
+def formal_path(paths: AppPaths, icon_record) -> Path:
+    """返回 Icon 正式资产绝对路径：objects/{bucket}/{filename}（PRD、C-004）。
+
+    作为正式资产定位的唯一入口，Stable URL / Rename / Delete / Integrity 共用；
+    业务代码不得自行拼接 `paths.icons_dir / ...`。
+    """
+    return (
+        paths.objects_dir
+        / bucket_for(icon_record["icon_id"])
+        / icon_record["filename"]
+    )

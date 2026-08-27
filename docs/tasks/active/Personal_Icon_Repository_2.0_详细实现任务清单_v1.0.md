@@ -809,7 +809,7 @@ foo.jpeg
 
 ---
 
-## [ ] C-004 实现 Formal Asset Locator
+## [x] C-004 实现 Formal Asset Locator
 
 统一接口：
 
