@@ -306,7 +306,7 @@ pytest
 
 ---
 
-## [ ] A-003 给可复用纯工具增加 Characterization Test
+## [x] A-003 给可复用纯工具增加 Characterization Test
 
 **覆盖现有代码**
 
