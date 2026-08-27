@@ -1,0 +1,48 @@
+"""PIR 2.0 测试基线共享夹具（A-001）。
+
+提供清单要求的五项 fixture：
+- 临时 config_dir / icons_dir
+- 全新 AppPaths
+- 全新已初始化 SQLite
+- Flask test client
+
+旧模型测试已整体迁入本目录 legacy/，不参与本基线的采集与覆盖。
+"""
+
+import pytest
+
+from icon_library import schema
+from icon_library.bootstrap import create_app
+from icon_library.config import build_paths
+
+
+@pytest.fixture
+def config_dir(tmp_path):
+    return tmp_path / "config"
+
+
+@pytest.fixture
+def icons_dir(tmp_path):
+    return tmp_path / "icons"
+
+
+@pytest.fixture
+def app_paths(config_dir, icons_dir):
+    return build_paths(config_dir=config_dir, icons_dir=icons_dir)
+
+
+@pytest.fixture
+def fresh_database(app_paths):
+    """返回已完成 Schema 初始化的全新 SQLite 文件路径。"""
+    schema.initialize(app_paths)
+    return app_paths.database
+
+
+@pytest.fixture
+def app(app_paths):
+    return create_app(paths=app_paths)
+
+
+@pytest.fixture
+def client(app):
+    return app.test_client()

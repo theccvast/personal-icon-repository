@@ -242,7 +242,7 @@ sync/engine.py
 
 # 3. Phase A — 建立测试与重构安全网
 
-## [ ] A-001 建立测试目录和 pytest 基线
+## [x] A-001 建立测试目录和 pytest 基线
 
 **目标**
 
