@@ -30,8 +30,6 @@ Personal Icon Repository 是一个本地 Docker 部署的轻量图标仓库，�
 
 ## 快速开始
 
-> 镜像名与端口为开发占位，正式发布前会更新。
-
 ### docker run
 
 ```bash
