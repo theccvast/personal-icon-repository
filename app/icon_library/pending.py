@@ -7,6 +7,28 @@ last_error / last_attempt_at / context，不重复 INSERT；解决后按同一�
 import time
 
 KIND_THUMBNAIL_FAILED = "thumbnail_failed"
+KIND_ICON_MISSING = "icon_missing"
+KIND_UNKNOWN_FILE = "unknown_file"
+
+
+def report_detection(
+    conn, *, kind: str, issue_key: str, context=None, last_error=None
+) -> None:
+    """确保 Pending 存在（Scanner 检测发现），不累加 attempt_count。
+
+    首次写入 attempt_count=0；重复发现只刷新 context/last_error，
+    保留既有 attempt_count 与 last_attempt_at。
+    """
+    now = int(time.time())
+    conn.execute(
+        "INSERT INTO pending_issue"
+        " (kind, issue_key, context, attempt_count, last_error, created_at, last_attempt_at)"
+        " VALUES (?, ?, ?, 0, ?, ?, NULL)"
+        " ON CONFLICT (kind, issue_key) DO UPDATE SET"
+        "   context = excluded.context,"
+        "   last_error = excluded.last_error",
+        (kind, issue_key, context, last_error, now),
+    )
 
 
 def record_failure(conn, *, kind: str, issue_key: str, context=None, last_error=None) -> None:

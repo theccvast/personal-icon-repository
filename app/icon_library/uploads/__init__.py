@@ -12,7 +12,7 @@
 from .check import apply_upload_dir_check, find_upload_duplicates, scan_upload_dir
 from .common import get_icon, get_location, resolve_icon_source_file
 from .remote import import_remote_icon, suggested_icon_filename
-from .upload import delete_upload_icon, process_upload
+from .upload import delete_upload_icon, process_upload, stage_upload_file
 
 __all__ = [
     "apply_upload_dir_check",
@@ -24,5 +24,6 @@ __all__ = [
     "process_upload",
     "resolve_icon_source_file",
     "scan_upload_dir",
+    "stage_upload_file",
     "suggested_icon_filename",
 ]

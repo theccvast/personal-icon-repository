@@ -43,6 +43,12 @@ def create_app(paths: AppPaths | None = None) -> Flask:
         start_trash_cleaner(paths)
     except Exception:
         logger.warning("启动 Trash Cleaner 失败", exc_info=True)
+    try:
+        from .integrity import start_integrity_scanner
+
+        start_integrity_scanner(paths)
+    except Exception:
+        logger.warning("启动 Integrity Scanner 失败", exc_info=True)
 
     app = Flask(__name__)
     app.logger.setLevel(logging.INFO)

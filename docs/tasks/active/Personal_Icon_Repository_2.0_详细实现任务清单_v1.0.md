@@ -1678,7 +1678,7 @@ Body 必须为空。
 
 # 10. Phase H — Integrity、Pending 与 Repair
 
-## [ ] H-001 实现 Formal Asset Integrity Scanner
+## [x] H-001 实现 Formal Asset Integrity Scanner
 
 扫描：
 
@@ -1702,7 +1702,7 @@ notification
 
 ---
 
-## [ ] H-002 实现 unknown_file Scanner
+## [x] H-002 实现 unknown_file Scanner
 
 扫描：
 
@@ -1728,7 +1728,7 @@ pending_issue(kind=unknown_file)
 
 ---
 
-## [ ] H-003 Scanner 默认不修改正式资产
+## [x] H-003 Scanner 默认不修改正式资产
 
 Integrity Scan 可以：
 
@@ -1745,7 +1745,7 @@ Integrity Scan 可以：
 
 ---
 
-## [ ] H-004 pending API 列表
+## [x] H-004 pending API 列表
 
 替换当前实时推导的：
 
@@ -1775,7 +1775,7 @@ pending_issue
 
 ---
 
-## [ ] H-005 thumbnail_failed resolve
+## [x] H-005 thumbnail_failed resolve
 
 动作：
 
@@ -1800,7 +1800,7 @@ Pending 保留
 
 ---
 
-## [ ] H-006 icon_missing — 原来源恢复
+## [x] H-006 icon_missing — 原来源恢复
 
 只有：
 
@@ -1829,7 +1829,7 @@ restore_from_source
 
 ---
 
-## [ ] H-007 icon_missing — 上传替换
+## [x] H-007 icon_missing — 上传替换
 
 用户上传新文件：
 
@@ -1855,9 +1855,15 @@ restore_from_source
 
 不要执行“Candidate Save create”。
 
+> **依赖**（在 `O-005` / Phase P 完成前保持未勾选）：本项依赖
+> `O-005 Candidate Group Store` 的 `candidate_ids / materialization state /
+> temporary assets` 与 `P-002 Temporary Original`。完成前述阶段后须回到此项，
+> 用 Candidate Temporary Original 修复原 Icon；不得在 Materialization 落地前
+> 用「保存时再 Remote Fetch」替代（违反 PRD 冻结规则）。
+
 ---
 
-## [ ] H-009 icon_missing — Trash
+## [x] H-009 icon_missing — Trash
 
 用户可以：
 
@@ -1869,7 +1875,7 @@ restore_from_source
 
 ---
 
-## [ ] H-010 unknown_file — import
+## [x] H-010 unknown_file — import
 
 用户选择 Import：
 
@@ -1887,7 +1893,7 @@ create new Icon Object
 
 ---
 
-## [ ] H-011 unknown_file — delete
+## [x] H-011 unknown_file — delete
 
 用户明确 Delete：
 
@@ -1906,7 +1912,7 @@ create new Icon Object
 
 ---
 
-## [ ] H-012 手动移除 Pending
+## [x] H-012 手动移除 Pending
 
 允许：
 
@@ -2731,6 +2737,11 @@ temporary assets
 ```
 
 属于正常。
+
+> **回填依赖**：`H-008 icon_missing — Search Candidate 修复` 依赖本项提供的
+> `candidate_ids / materialization state / temporary assets`，并复用 `P-002`
+> 的 Temporary Original。完成本阶段并确保 Temporary Original 可复用到最终
+> 保存后，须回到 `H-008` 接入其 Search Candidate 修复动作。
 
 ---
 

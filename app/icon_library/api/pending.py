@@ -1,19 +1,24 @@
-"""待处理入口 API（PRD 7.6、13.3、批次 11）。
+"""待处理入口 API（H-004、H-012）。
 
-`GET /api/pending` 实时推导三类事项：远端先删（source_status='deleted'
-且 user_status='alive' 且无 Ignore）、路径复用冲突（icon_sync_conflict
-表全量）、身份文件异常（可重建：missing / corrupt / mismatch）；
-`POST /api/pending/{id}/resolve` 只带 `action`，按 id 解码后包装批次 6
-的 `resolve_remote_deleted` / `resolve_conflict` 与批次 11 的
-`rebuild_identity_file`。
+`GET /api/pending` 正式读取 `pending_issue` 表；`POST /api/pending/{id}/resolve`
+按 id 定位并执行用户选择动作。allowed actions 由 kind + context 动态生成，
+不持久化到 DB。
 """
+
+import json
 
 from flask import jsonify, request
 
 from .. import db, errors
-from ..ids import normalize_external_id
-from ..libraries import icons, identity as identity_mod
-from . import api_bp, current_manager, current_paths
+from ..transactions import transaction
+from . import api_bp, current_paths
+
+_BASE_ACTIONS = {
+    "thumbnail_failed": ["regenerate_thumbnail"],
+    "icon_missing": ["upload_replace", "search_candidate", "trash"],
+    "unknown_file": ["import", "delete"],
+}
+_DISMISS = "dismiss"
 
 
 @api_bp.get("/pending")
@@ -21,140 +26,137 @@ def list_pending():
     paths = current_paths()
     conn = db.connect(paths)
     try:
-        remote_deleted = conn.execute(
-            "SELECT i.icon_id, i.display_name, l.source_path, l.source_blob_id,"
-            " lib.display_name AS library_name, lib.library_id"
-            " FROM icon i"
-            " JOIN icon_location l"
-            "   ON l.icon_id = i.icon_id AND l.library_id = i.library_id"
-            " JOIN library lib ON lib.library_id = i.library_id"
-            " LEFT JOIN icon_ignore ig"
-            "   ON ig.library_id = i.library_id AND ig.source_path = l.source_path"
-            " WHERE i.source_status = 'deleted' AND i.user_status = 'alive'"
-            " AND ig.reason IS NULL"
-            " ORDER BY lib.display_name COLLATE NOCASE, i.display_name COLLATE NOCASE,"
-            " i.icon_id"
-        ).fetchall()
-        conflicts = conn.execute(
-            "SELECT c.id, c.library_id, c.source_path, c.existing_icon_id,"
-            " c.existing_source_blob_id, c.remote_blob_id, c.detected_at,"
-            " c.last_seen_at, i.display_name, lib.display_name AS library_name"
-            " FROM icon_sync_conflict c"
-            " JOIN library lib ON lib.library_id = c.library_id"
-            " LEFT JOIN icon i"
-            "   ON i.icon_id = c.existing_icon_id AND i.library_id = c.library_id"
-            " ORDER BY lib.display_name COLLATE NOCASE, c.last_seen_at, c.id"
-        ).fetchall()
-        libraries = conn.execute(
-            "SELECT * FROM library WHERE source_type = 'git' AND sync_status = 'ready'"
-            " ORDER BY library_id"
+        rows = conn.execute(
+            "SELECT * FROM pending_issue ORDER BY kind, issue_key"
         ).fetchall()
     finally:
         conn.close()
-
-    identity_items = []
-    for row in libraries:
-        detail = identity_mod.compute_identity_status(paths, dict(row))
-        if detail["status"] in identity_mod.REBUILDABLE_STATUSES:
-            identity_items.append(
-                {
-                    "id": f"identity:{row['library_id']}",
-                    "type": "identity",
-                    "library_id": row["library_id"],
-                    "library_name": row["display_name"],
-                    "display_name": "Library 身份文件",
-                    "source_path": detail["target_path"],
-                    "status": detail["status"],
-                    "summary": detail["summary"],
-                    "detected_at": None,
-                }
-            )
-
-    items = [
-        {
-            "id": f"remote_deleted:{row['icon_id']}",
-            "type": "remote_deleted",
-            "library_id": row["library_id"],
-            "library_name": row["library_name"],
-            "icon_id": row["icon_id"],
-            "display_name": row["display_name"],
-            "source_path": row["source_path"],
-            "detected_at": None,
-        }
-        for row in remote_deleted
-    ]
-    items.extend(
-        {
-            "id": f"conflict:{row['id']}",
-            "type": "conflict",
-            "library_id": row["library_id"],
-            "library_name": row["library_name"],
-            "icon_id": row["existing_icon_id"],
-            "display_name": row["display_name"],
-            "source_path": row["source_path"],
-            "existing_source_blob_id": row["existing_source_blob_id"],
-            "remote_blob_id": row["remote_blob_id"],
-            "detected_at": row["detected_at"],
-            "last_seen_at": row["last_seen_at"],
-        }
-        for row in conflicts
-    )
-    items.extend(identity_items)
-    return jsonify({"items": items})
+    return jsonify({"items": [_item(row) for row in rows]})
 
 
-@api_bp.post("/pending/<path:raw_id>/resolve")
-def resolve_pending(raw_id):
+@api_bp.post("/pending/<int:row_id>/resolve")
+def resolve_pending(row_id):
     paths = current_paths()
-    kind, payload = _decode_pending_id(raw_id)
-    body = request.get_json(silent=True) or {}
+    row = _get_pending(paths, row_id)
+    body = _request_body()
     action = body.get("action")
-    if kind == "remote_deleted":
-        library_id = _icon_library_id(paths, payload)
-        icons.resolve_remote_deleted(paths, library_id, payload, action)
-    elif kind == "conflict":
-        icons.resolve_conflict(
-            paths, payload, action, sync_now=current_manager().sync_now
-        )
-    else:
-        if action != "repair":
-            raise errors.ApiError(400, "invalid_action", "动作无效")
-        identity_mod.rebuild_identity_file(paths, payload)
+    context = _parse_context(row["context"])
+    if action == _DISMISS:
+        _dismiss(paths, row_id)
+        return jsonify({"ok": True})
+    if action not in _allowed_actions(row["kind"], context):
+        raise errors.ApiError(400, "invalid_action", "动作无效")
+    _dispatch(paths, row, action, context, body)
     return jsonify({"ok": True})
 
 
-def _decode_pending_id(raw_id: str) -> tuple[str, object]:
-    """解码待处理 id：remote_deleted:{icon_id} / conflict:{整数} / identity:{library_id}。"""
-    if raw_id.startswith("remote_deleted:"):
-        icon_id = normalize_external_id(raw_id[len("remote_deleted:"):])
-        if icon_id is None or not icon_id.startswith("I_"):
-            raise errors.ApiError(404, "pending_not_found", "待处理事项不存在")
-        return "remote_deleted", icon_id
-    if raw_id.startswith("conflict:"):
-        value = raw_id[len("conflict:"):]
-        try:
-            conflict_id = int(value)
-        except (TypeError, ValueError):
-            conflict_id = -1
-        if conflict_id < 1:
-            raise errors.ApiError(404, "pending_not_found", "待处理事项不存在")
-        return "conflict", conflict_id
-    if raw_id.startswith("identity:"):
-        library_id = normalize_external_id(raw_id[len("identity:"):])
-        if library_id is None or not library_id.startswith("L_"):
-            raise errors.ApiError(404, "pending_not_found", "待处理事项不存在")
-        return "identity", library_id
-    raise errors.ApiError(404, "pending_not_found", "待处理事项不存在")
+def _request_body() -> dict:
+    """同时支持 JSON 与 multipart（H-007 upload_replace 需上传文件）。"""
+    if request.content_type and request.content_type.startswith("multipart/form-data"):
+        return {**request.form}
+    return request.get_json(silent=True) or {}
 
 
-def _icon_library_id(paths, icon_id: str) -> str:
+def _truthy(value) -> bool:
+    if value is None:
+        return False
+    if isinstance(value, str):
+        return value.lower() in ("1", "true", "yes", "on")
+    return bool(value)
+
+
+def _dispatch(paths, row, action, context, body) -> None:
+    from .. import repair
+
+    icon_id = context.get("icon_id")
+    issue_key = row["issue_key"]
+    if action == "search_candidate":
+        raise errors.ApiError(400, "action_not_implemented", "该动作尚未接入")
+    if action == "regenerate_thumbnail":
+        repair.regenerate_thumbnail(paths, icon_id)
+    elif action == "restore_from_source":
+        repair.restore_from_source(paths, icon_id, context.get("source_url"))
+    elif action == "upload_replace":
+        _upload_replace(paths, icon_id, context, body, repair)
+    elif action == "trash":
+        repair.trash_icon_missing(paths, icon_id)
+    elif action == "import":
+        repair.import_unknown_file(
+            paths, issue_key, force_overwrite=_truthy(body.get("force_overwrite"))
+        )
+    elif action == "delete":
+        repair.delete_unknown_file(paths, issue_key)
+
+
+def _upload_replace(paths, icon_id, context, body, repair) -> None:
+    from .. import uploads
+    from ..names import normalize_filename
+    from ..uploads.common import unlink_quiet
+
+    file = request.files.get("file")
+    if file is None:
+        raise errors.ApiError(400, "missing_file", "未提供替换文件")
+    target_name = normalize_filename(body.get("filename") or "")
+    if not target_name:
+        target_name = normalize_filename(file.filename or "") or context.get("filename")
+    if not target_name:
+        raise errors.ApiError(400, "invalid_filename", "无法识别替换文件名")
+    temporary_path, content_hash = uploads.stage_upload_file(paths, target_name, file)
+    try:
+        repair.upload_replace(paths, icon_id, temporary_path, content_hash, target_name)
+    finally:
+        unlink_quiet(temporary_path)
+
+
+def _item(row) -> dict:
+    context = _parse_context(row["context"])
+    return {
+        "id": row["id"],
+        "kind": row["kind"],
+        "issue_key": row["issue_key"],
+        "context": context,
+        "attempt_count": row["attempt_count"],
+        "last_error": row["last_error"],
+        "created_at": row["created_at"],
+        "last_attempt_at": row["last_attempt_at"],
+        "actions": _allowed_actions(row["kind"], context) + [_DISMISS],
+    }
+
+
+def _allowed_actions(kind: str, context: dict) -> list[str]:
+    actions = list(_BASE_ACTIONS.get(kind, []))
+    if kind == "icon_missing" and context.get("source_url"):
+        actions.insert(0, "restore_from_source")
+    return actions
+
+
+def _get_pending(paths, row_id):
     conn = db.connect(paths)
     try:
         row = conn.execute(
-            "SELECT library_id FROM icon WHERE icon_id = ?", (icon_id,)
+            "SELECT * FROM pending_issue WHERE id = ?", (row_id,)
         ).fetchone()
     finally:
         conn.close()
     if row is None:
         raise errors.ApiError(404, "pending_not_found", "待处理事项不存在")
-    return row["library_id"]
+    return row
+
+
+def _dismiss(paths, row_id) -> None:
+    with transaction(paths) as conn:
+        cursor = conn.execute(
+            "DELETE FROM pending_issue WHERE id = ?", (row_id,)
+        )
+        if cursor.rowcount == 0:
+            raise errors.ApiError(404, "pending_not_found", "待处理事项不存在")
+
+
+def _parse_context(value) -> dict:
+    if not value:
+        return {}
+    try:
+        parsed = json.loads(value)
+        return parsed if isinstance(parsed, dict) else {}
+    except (TypeError, ValueError):
+        return {}

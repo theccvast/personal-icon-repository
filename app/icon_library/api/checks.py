@@ -55,3 +55,12 @@ def _ensure_library_exists(paths, library_id: str) -> None:
         conn.close()
     if existing is None:
         raise errors.ApiError(404, "library_not_found", "Library 不存在")
+
+
+@api_bp.post("/scans")
+def run_integrity_scan():
+    """手动触发一次 Formal Asset / unknown_file 完整性扫描（H-001~H-003）。"""
+    from ..integrity import scan
+
+    result = scan(current_paths())
+    return jsonify(result)

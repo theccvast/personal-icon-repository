@@ -233,6 +233,14 @@ def _stage_upload_file(paths: AppPaths, name: str, source) -> tuple[str, str]:
         raise
 
 
+def stage_upload_file(paths: AppPaths, name: str, source) -> tuple[str, str]:
+    """公开 staging：流式写入 + 大小/内容校验，返回 (temporary_path, content_hash)。
+
+    供 H-007 upload_replace 等复用，与 process_upload 共用同一校验入口。
+    """
+    return _stage_upload_file(paths, name, source)
+
+
 def _refresh_thumbnail(paths: AppPaths, icon_id: str, display_name: str) -> None:
     from .. import thumbnails
     from ..icons.storage import formal_path
