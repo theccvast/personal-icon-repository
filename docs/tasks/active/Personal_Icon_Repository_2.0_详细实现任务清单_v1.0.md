@@ -415,7 +415,7 @@ Candidate Temporary Original 使用系统 temp / tmpfs，不要求加入持久 A
 
 ---
 
-## [ ] B-002 替换 `schema.py` 为 2.0 Fresh Schema
+## [x] B-002 替换 `schema.py` 为 2.0 Fresh Schema
 
 **当前问题**
 
