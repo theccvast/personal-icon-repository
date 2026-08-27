@@ -946,7 +946,7 @@ remote_hash
 
 # 6. Phase D — Remote Fetch 通用化
 
-## [ ] D-001 把 `uploads/remote.py` 抽成 `remote_fetch.py`
+## [x] D-001 把 `uploads/remote.py` 抽成 `remote_fetch.py`
 
 **复用现有优点**
 
@@ -979,7 +979,7 @@ Hash / 内容真实性继续由统一 Validator 处理。
 
 ---
 
-## [ ] D-002 设计 Fetch Context
+## [x] D-002 设计 Fetch Context
 
 Remote Fetch 调用必须显式告诉底层当前来源类型，例如概念：
 
@@ -995,7 +995,7 @@ URL_RESOLVER_RESULT
 
 ---
 
-## [ ] D-003 实现普通 LAN 放行策略
+## [x] D-003 实现普通 LAN 放行策略
 
 用户明确输入 URL：
 
@@ -1014,7 +1014,7 @@ URL_RESOLVER_RESULT
 
 ---
 
-## [ ] D-004 实现 Browser Auto Hint LAN 限制
+## [x] D-004 实现 Browser Auto Hint LAN 限制
 
 只有：
 
@@ -1040,7 +1040,7 @@ public page → 192.168.1.2
 
 ---
 
-## [ ] D-005 危险 IP 阻止
+## [x] D-005 危险 IP 阻止
 
 继续阻止：
 
@@ -1058,7 +1058,7 @@ cloud metadata obvious endpoints
 
 ---
 
-## [ ] D-006 Redirect 每跳重新校验
+## [x] D-006 Redirect 每跳重新校验
 
 测试：
 
@@ -1073,7 +1073,7 @@ public URL
 
 ---
 
-## [ ] D-007 Remote Fetch 临时文件清理
+## [x] D-007 Remote Fetch 临时文件清理
 
 任何：
 

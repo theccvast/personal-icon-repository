@@ -2,12 +2,14 @@
 
 import http.client
 import io
+import tempfile
+from pathlib import Path
 
 import pytest
 from PIL import Image
 
-from icon_library import content, errors
-from icon_library.uploads import remote
+from icon_library import errors, remote_fetch
+from icon_library.remote_fetch import FetchContext
 
 
 def _png():
@@ -36,16 +38,26 @@ def _get(server, path, read_body=True):
         conn.close()
 
 
-def _fetch(server, path, max_bytes=remote.MAX_FILE_BYTES):
-    target = io.BytesIO()
-    writer = content.HashingWriter(target)
-    remote._fetch_stream(server.url(path), writer, max_bytes)
-    return target.getvalue(), writer.hexdigest()
+def _fetch(server, path, max_bytes=None, context=None, page_url=None):
+    with tempfile.TemporaryDirectory() as temp_dir:
+        asset = remote_fetch.fetch_remote_asset(
+            server.url(path),
+            temp_root=Path(temp_dir),
+            context=context or FetchContext.EXPLICIT_USER_URL,
+            page_url=page_url,
+            max_bytes=max_bytes if max_bytes is not None else remote_fetch.MAX_FILE_BYTES,
+        )
+        body = Path(asset.temp_path).read_bytes()
+        return body, asset.byte_size
 
 
 @pytest.fixture
 def allow_loopback(monkeypatch):
-    monkeypatch.setattr(remote, "_validate_remote_host", lambda hostname: {"127.0.0.1"})
+    monkeypatch.setattr(
+        remote_fetch,
+        "_validate_remote_host",
+        lambda hostname, *, context, page_url=None: {"127.0.0.1"},
+    )
 
 
 def test_scenario_200_normal_image(fake_remote):
@@ -114,7 +126,7 @@ def test_scenario_wrong_mime_correct_png(fake_remote):
 
 
 def test_scenario_content_length_over_limit(fake_remote, allow_loopback):
-    too_big = remote.MAX_FILE_BYTES + 1
+    too_big = remote_fetch.MAX_FILE_BYTES + 1
     fake_remote.route(
         "/big.png",
         status=200,
@@ -157,7 +169,7 @@ def test_scenario_streaming_over_limit_rejected(fake_remote, allow_loopback):
 
 
 def test_scenario_timeout(fake_remote, allow_loopback, monkeypatch):
-    monkeypatch.setattr(remote, "DOWNLOAD_TIMEOUT_SECONDS", 0.2)
+    monkeypatch.setattr(remote_fetch, "DOWNLOAD_TIMEOUT_SECONDS", 0.2)
     fake_remote.route("/hang", status=200, headers={"Content-Type": "image/png"}, hang=True)
     with pytest.raises(TimeoutError):
         _fetch(fake_remote, "/hang")
