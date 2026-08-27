@@ -279,23 +279,30 @@ pytest
 
 ---
 
-## [ ] A-002 建立 GitHub Actions 测试工作流
+## [ ] A-002 建立测试门槛（本地提交钩子 + GitHub Actions）
 
 **目标**
 
 当前仓库只有镜像发布工作流，必须增加代码测试门槛。
 
+**触发方式（已定：本地提交触发 + 远端 push/PR 到 dev 触发）**
+
+- 本地：安装 `scripts/install-hooks.sh` 后，每次 `git commit` 运行 `scripts/test.sh`；
+  - **只提示、不阻断**，避免分步提交因中间态测试失败而被卡住。
+- 远端：新增 `.github/workflows/test.yml`，push/PR 到 `dev` 分支时在 GitHub Actions 运行；
+  - 测试失败时该 Job 标红，不得标绿。
+
 **要求**
 
-- Push / PR 执行；
-- 使用与生产接近的 Python 版本；
-- 安装 Pillow/CairoSVG 所需系统依赖；
-- 运行完整的 2.0 再基化后 pytest（不含旧模型测试）；
-- 测试失败时不得继续把该 Job 标绿。
+- Push / PR 到 `dev` 执行；
+- 使用与生产接近的 Python 版本（`3.14`）；
+- 安装 Pillow/CairoSVG 所需系统依赖（`libcairo2`）；
+- 运行完整的 2.0 再基化后 pytest（不含旧模型测试）。
 
 **验收**
 
-最小 PR 修改可以在 GitHub Actions 自动跑测试。
+- 本地：`git commit` 会运行 `scripts/test.sh` 并提示结果，不阻断提交；
+- 远端：push/PR 到 `dev` 时 GitHub Actions 自动运行新基线 pytest。
 
 ---
 
