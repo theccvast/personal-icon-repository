@@ -323,7 +323,7 @@ pytest
 
 ---
 
-## [ ] A-004 增加 Fake Remote HTTP Server 测试工具
+## [x] A-004 增加 Fake Remote HTTP Server 测试工具
 
 **必须能构造**
 

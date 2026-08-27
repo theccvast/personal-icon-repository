@@ -15,6 +15,8 @@ from icon_library import schema
 from icon_library.bootstrap import create_app
 from icon_library.config import build_paths
 
+from tests.fake_remote import FakeRemote
+
 
 @pytest.fixture
 def config_dir(tmp_path):
@@ -46,3 +48,10 @@ def app(app_paths):
 @pytest.fixture
 def client(app):
     return app.test_client()
+
+
+@pytest.fixture
+def fake_remote():
+    """A-004 共享的本地 HTTP 测试服务器（绑定 127.0.0.1 随机端口）。"""
+    with FakeRemote() as server:
+        yield server
