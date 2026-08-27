@@ -41,22 +41,30 @@ _FORBIDDEN_SVG_ELEMENTS = {"script", "foreignobject"}
 _EXTERNAL_MARKERS = ("http://", "https://", "file://", "javascript:")
 
 
-def validate_content(path, filename) -> ContentValidation:
-    """验证输入文件，返回实际格式/尺寸/哈希（PRD 8.2.1、C-005/C-006）。
+def validate_content(
+    path, filename, *, content_type: str | None = None
+) -> ContentValidation:
+    """验证输入文件，返回实际格式/尺寸/哈希（PRD 8.2.1、C-005/C-006/C-008）。
 
     扩展名不在白名单、内容无法解码（HTML/JSON/text/损坏/不支持）时抛
     `ContentValidationError`。部分格式拿不到尺寸时 `width/height = None`。
+    `content_type` 仅用于辅助错误信息，不参与通过/拒绝判定。
     """
     if not isinstance(filename, str) or not is_allowed_format(filename):
         raise ContentValidationError("文件名扩展名不在支持列表")
     source = Path(path)
     if not source.is_file():
         raise ContentValidationError("输入文件不存在")
-    if derived_format(filename) == "svg":
-        _validate_svg(source)
-        actual_format, width, height = "svg", None, None
-    else:
-        actual_format, width, height = _decode_raster(source)
+    try:
+        if derived_format(filename) == "svg":
+            _validate_svg(source)
+            actual_format, width, height = "svg", None, None
+        else:
+            actual_format, width, height = _decode_raster(source)
+    except ContentValidationError as error:
+        if content_type:
+            raise ContentValidationError(f"{error}（MIME：{content_type}）") from error
+        raise
     content_hash = sha256_file(source)
     return ContentValidation(actual_format, width, height, content_hash)
 

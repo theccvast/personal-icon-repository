@@ -47,6 +47,21 @@ def test_validate_html_rejected(tmp_path):
         validate_content(path, "x.png")
 
 
+def test_validate_octet_stream_png_passes(tmp_path):
+    path = tmp_path / "logo.png"
+    _make_image(path, "PNG")
+    result = validate_content(path, "logo.png", content_type="application/octet-stream")
+    assert result.actual_format == "png"
+
+
+def test_validate_mime_only_auxiliary_for_html(tmp_path):
+    path = tmp_path / "x.png"
+    path.write_text("<html><body>hi</body></html>", encoding="utf-8")
+    with pytest.raises(ContentValidationError) as error:
+        validate_content(path, "x.png", content_type="image/png")
+    assert "image/png" in str(error.value)
+
+
 def test_validate_json_rejected(tmp_path):
     path = tmp_path / "x.png"
     path.write_text('{"a": 1}', encoding="utf-8")

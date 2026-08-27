@@ -910,7 +910,7 @@ use/symbol/path/gradient
 
 ---
 
-## [ ] C-008 校验 MIME 非权威行为
+## [x] C-008 校验 MIME 非权威行为
 
 自动测试：
 
