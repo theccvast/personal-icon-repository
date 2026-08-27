@@ -4,12 +4,15 @@
 检测到旧架构数据库时明确失败并提示使用全新的 2.0 数据目录。
 """
 
+import logging
 import sqlite3
 
 from . import db
 from .config import AppPaths
 
 SCHEMA_VERSION = 1
+
+logger = logging.getLogger(__name__)
 
 _HEX8 = "[0-9a-f]" * 8
 _HEX64 = "[0-9a-f]" * 64
@@ -125,6 +128,10 @@ def _ensure_empty(conn: sqlite3.Connection) -> None:
         "SELECT 1 FROM sqlite_master WHERE type IN ('table', 'index', 'trigger') LIMIT 1"
     ).fetchone()
     if row is not None:
+        logger.warning(
+            "检测到非空的未版本化数据库（可能为旧版 Library Schema）；"
+            "2.0 需要全新数据目录，请删除开发期数据库后重新初始化"
+        )
         raise SchemaError("数据库非空但未记录 Schema 版本，拒绝初始化")
 
 
@@ -155,6 +162,11 @@ def initialize(paths: AppPaths) -> bool:
             _run_in_transaction(conn, V1_STATEMENTS + ("PRAGMA user_version = 1",))
             version = 1
         if version > SCHEMA_VERSION:
+            logger.warning(
+                "检测到旧版 Library Schema（数据库版本 %s，2.0 基线为 %s）；"
+                "2.0 需要全新数据目录，请删除开发期数据库后重新初始化",
+                version, SCHEMA_VERSION,
+            )
             raise SchemaError(
                 f"检测到不兼容的数据库 Schema 版本 {version}；2.0 需要全新数据目录"
             )

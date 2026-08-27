@@ -689,7 +689,7 @@ sync_proxy_url（如果只服务旧 Sync）
 
 ---
 
-## [ ] B-009 Fresh Schema 启动策略
+## [x] B-009 Fresh Schema 启动策略
 
 **要求**
 
