@@ -5,6 +5,7 @@ SVG 栅格化依赖 cairosvg（生产镜像内置 libcairo2）；宿主缺失
 libcairo 时该路径生成失败并返回 False，由重建器重试。
 """
 
+import json
 import logging
 import os
 import queue
@@ -16,13 +17,15 @@ from pathlib import Path
 
 from PIL import Image
 
+from . import pending
 from .config import AppPaths
 from .names import derived_format
+from .transactions import transaction
 
 THUMBNAIL_MAX_EDGE = 256
 SVG_RENDER_CAP = 1024
 RETRY_INTERVAL_SECONDS = 60
-MAX_ATTEMPTS = 5
+MAX_ATTEMPTS = 2
 
 PLACEHOLDER_SVG = (
     b'<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256">'
@@ -36,10 +39,13 @@ def thumbnail_path(paths: AppPaths, icon_id: str) -> Path:
     return paths.thumbnails_dir / f"{icon_id}.webp"
 
 
-def generate_thumbnail(paths: AppPaths, icon_id: str, source_path, target=None) -> bool:
+def generate_thumbnail(
+    paths: AppPaths, icon_id: str, source_path, target=None, error_sink=None
+) -> bool:
     """生成缩略图到全局目录；失败返回 False，不抛出（PRD 6.5）。
 
     target 可选：发布阶段用于把缩略图写入 staged/ 暂存路径。
+    error_sink 可选 list：失败时捕获异常文本，供重建器落 Pending。
     """
     source = Path(source_path)
     target = Path(target) if target is not None else thumbnail_path(paths, icon_id)
@@ -61,6 +67,8 @@ def generate_thumbnail(paths: AppPaths, icon_id: str, source_path, target=None) 
         return True
     except Exception as error:
         logger.warning("生成缩略图失败 %s: %s", icon_id, error)
+        if error_sink is not None:
+            error_sink.append(str(error))
         return False
 
 
@@ -151,7 +159,10 @@ def cairosvg_available() -> bool:
 
 
 class ThumbnailWorker:
-    """低优先级缩略图重建线程：队列 + 失败间隔重试（PRD 6.5）。"""
+    """低优先级缩略图重建线程：首次失败后仅额外重试 1 次（PRD 6.5）。
+
+    仍失败则写入 thumbnail_failed Pending 并产生通知，不再长时间后台重试。
+    """
 
     def __init__(self, paths: AppPaths):
         self.paths = paths
@@ -168,12 +179,66 @@ class ThumbnailWorker:
         while True:
             icon_id, source_path, attempt = self._jobs.get()
             try:
-                ok = generate_thumbnail(self.paths, icon_id, source_path)
+                self._process(icon_id, source_path, attempt)
             except Exception:
-                ok = False
-            if not ok and attempt < MAX_ATTEMPTS:
-                time.sleep(RETRY_INTERVAL_SECONDS)
-                self._jobs.put((icon_id, source_path, attempt + 1))
+                logger.exception("缩略图重建任务异常 icon=%s", icon_id)
+
+    def _process(self, icon_id: str, source_path, attempt: int) -> None:
+        errors = []
+        try:
+            ok = generate_thumbnail(
+                self.paths, icon_id, source_path, error_sink=errors
+            )
+        except Exception as error:
+            errors.append(str(error))
+            ok = False
+        if ok:
+            _clear_pending(self.paths, icon_id)
+            return
+        if attempt < MAX_ATTEMPTS:
+            time.sleep(RETRY_INTERVAL_SECONDS)
+            self._jobs.put((icon_id, source_path, attempt + 1))
+            return
+        _record_thumbnail_failure(
+            self.paths, icon_id, errors[-1] if errors else None
+        )
+
+
+def _clear_pending(paths: AppPaths, icon_id: str) -> None:
+    """缩略图重建成功：清除对应 thumbnail_failed Pending（PRD 6）。"""
+    try:
+        with transaction(paths) as conn:
+            pending.clear(
+                conn, kind=pending.KIND_THUMBNAIL_FAILED, issue_key=icon_id
+            )
+    except Exception:
+        logger.exception("清除缩略图失败 Pending 失败 icon=%s", icon_id)
+
+
+def _record_thumbnail_failure(
+    paths: AppPaths, icon_id: str, error: str | None
+) -> None:
+    """尽力重试仍失败：写入 thumbnail_failed Pending 并产生通知（PRD 6.5、9）。"""
+    now = int(time.time())
+    context = json.dumps({"icon_id": icon_id})
+    try:
+        with transaction(paths) as conn:
+            pending.record_failure(
+                conn,
+                kind=pending.KIND_THUMBNAIL_FAILED,
+                issue_key=icon_id,
+                context=context,
+                last_error=error,
+            )
+            conn.execute(
+                "INSERT INTO notification"
+                " (category, event_type, result_code, context, technical_detail,"
+                "  is_read, created_at)"
+                " VALUES ('thumbnail', 'generate_failed', 'error', ?, ?, 0, ?)",
+                (context, error, now),
+            )
+    except Exception:
+        logger.exception("记录缩略图失败 Pending/通知失败 icon=%s", icon_id)
 
 
 _rebuild_worker: ThumbnailWorker | None = None

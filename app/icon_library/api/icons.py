@@ -4,6 +4,7 @@ from flask import Response, jsonify, request, send_file
 
 from .. import db, errors, thumbnails, uploads
 from ..content import content_type
+from ..icons.storage import formal_path
 from ..ids import normalize_external_id
 from ..libraries import icons, icons_query
 from ..names import derived_format
@@ -70,39 +71,15 @@ def rename_icon(raw_id):
 def icon_thumbnail(raw_id):
     paths = current_paths()
     icon_id = _normalize_icon_id(raw_id)
-    if uploads.get_icon(paths, icon_id) is None:
+    icon = _get_icon(paths, icon_id)
+    if icon is None:
         raise errors.ApiError(404, "icon_not_found", "图标不存在")
-    _ensure_icon_available_by_id(icon_id)
     thumbnail = thumbnails.thumbnail_path(paths, icon_id)
     if thumbnail.is_file():
         return send_file(thumbnail, mimetype="image/webp")
-    location = uploads.get_location(paths, icon_id)
-    if location is not None:
-        directory_name = None
-        if location["library_id"] != "upload":
-            conn = db.connect(paths)
-            try:
-                lib = conn.execute(
-                    "SELECT directory_name FROM library WHERE library_id = ?",
-                    (location["library_id"],),
-                ).fetchone()
-            finally:
-                conn.close()
-            if lib is None:
-                return Response(
-                    thumbnails.PLACEHOLDER_SVG, mimetype="image/svg+xml"
-                )
-            directory_name = lib["directory_name"]
-        source = uploads.resolve_icon_source_file(
-            paths,
-            {
-                "library_id": location["library_id"],
-                "local_path": location["local_path"],
-                "directory_name": directory_name,
-            },
-        )
-        if source.is_file():
-            thumbnails.request_rebuild(paths, icon_id, str(source))
+    source = formal_path(paths, icon)
+    if source.is_file():
+        thumbnails.request_rebuild(paths, icon_id, str(source))
     return Response(thumbnails.PLACEHOLDER_SVG, mimetype="image/svg+xml")
 
 
@@ -166,6 +143,16 @@ def _normalize_icon_id(raw_id) -> str:
     if icon_id is None or not icon_id.startswith("I_"):
         raise errors.ApiError(400, "invalid_icon_id", "图标 ID 无效")
     return icon_id
+
+
+def _get_icon(paths, icon_id: str):
+    conn = db.connect(paths)
+    try:
+        return conn.execute(
+            "SELECT * FROM icon WHERE icon_id = ?", (icon_id,)
+        ).fetchone()
+    finally:
+        conn.close()
 
 
 def _ensure_icon_available_by_id(icon_id: str) -> None:

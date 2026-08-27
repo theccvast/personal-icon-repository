@@ -1354,7 +1354,7 @@ Icon Location / Library
 
 # 8. Phase F — Thumbnail
 
-## [ ] F-001 保留 WebP/256 生成核心
+## [x] F-001 保留 WebP/256 生成核心
 
 复用现有：
 
@@ -1376,7 +1376,7 @@ WebP
 
 ---
 
-## [ ] F-002 修正 Thumbnail Retry
+## [x] F-002 修正 Thumbnail Retry
 
 当前：
 
@@ -1399,7 +1399,7 @@ MAX_ATTEMPTS = 5
 
 ---
 
-## [ ] F-003 Thumbnail Pending 去重
+## [x] F-003 Thumbnail Pending 去重
 
 `issue_key = icon_id`
 
@@ -1413,7 +1413,7 @@ MAX_ATTEMPTS = 5
 
 ---
 
-## [ ] F-004 Thumbnail API
+## [x] F-004 Thumbnail API
 
 `GET /api/icons/{id}/thumbnail`
 
