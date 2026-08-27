@@ -37,9 +37,8 @@ def _checkpoint_wal_if_large(paths: AppPaths) -> None:
 def transaction(paths: AppPaths) -> Iterator[sqlite3.Connection]:
     """统一写事务入口。
 
-    Icon 创建/更新/删除、Location 维护与 Library 变更等业务写操作必须
-    经由此入口执行，保证提交原子性与“每个现存 Icon 至少一条 Location”
-    的下限（PRD 6.4）。具体业务函数随 Schema（批次 2）落地。
+    Icon 创建/更新/删除、Local Icon Publish 等业务写操作必须经由此入口
+    执行，保证提交原子性（PRD 6.4）。
     """
     conn = db.connect(paths)
     try:

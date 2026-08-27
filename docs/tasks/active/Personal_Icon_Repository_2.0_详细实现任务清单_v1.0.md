@@ -1090,7 +1090,7 @@ public URL
 
 # 7. Phase E — Local Icon Publish 与 Single Writer
 
-## [ ] E-001 从 `sync/publish.py` 抽取通用 Manifest 思路
+## [x] E-001 从 `sync/publish.py` 抽取通用 Manifest 思路
 
 **可以复用**
 
@@ -1114,7 +1114,7 @@ library_lock
 
 ---
 
-## [ ] E-002 实现 Local Publish Job 目录
+## [x] E-002 实现 Local Publish Job 目录
 
 结构：
 
@@ -1131,7 +1131,7 @@ library_lock
 
 ---
 
-## [ ] E-003 实现 `begin_publish()`
+## [x] E-003 实现 `begin_publish()`
 
 进入：
 
@@ -1149,7 +1149,7 @@ Job 尚未触碰 live 正式资产。
 
 ---
 
-## [ ] E-004 实现 Manifest 原子写入与 SHA 校验
+## [x] E-004 实现 Manifest 原子写入与 SHA 校验
 
 必须：
 
@@ -1169,7 +1169,7 @@ publishing
 
 ---
 
-## [ ] E-005 实现 create Publish
+## [x] E-005 实现 create Publish
 
 流程必须严格：
 
@@ -1203,7 +1203,7 @@ live file first
 
 ---
 
-## [ ] E-006 实现 overwrite Publish
+## [x] E-006 实现 overwrite Publish
 
 流程：
 
@@ -1226,7 +1226,7 @@ cleanup
 
 ---
 
-## [ ] E-007 实现 permanent_delete Publish
+## [x] E-007 实现 permanent_delete Publish
 
 流程：
 
@@ -1251,7 +1251,7 @@ FileNotFound：
 
 ---
 
-## [ ] E-008 实现 Rename Publish
+## [x] E-008 实现 Rename Publish
 
 Rename：
 
@@ -1276,7 +1276,7 @@ Rename：
 
 ---
 
-## [ ] E-009 实现启动恢复扫描
+## [x] E-009 实现启动恢复扫描
 
 `bootstrap.create_app()` 启动时：
 
@@ -1306,7 +1306,7 @@ committed
 
 ---
 
-## [ ] E-010 实现 Icon Asset Single Writer
+## [x] E-010 实现 Icon Asset Single Writer
 
 为：
 
@@ -1338,7 +1338,7 @@ repair replacement
 
 ---
 
-## [ ] E-011 保留 WAL checkpoint 机制
+## [x] E-011 保留 WAL checkpoint 机制
 
 `transactions.py` 的 WAL 大小兜底可以保留。
 

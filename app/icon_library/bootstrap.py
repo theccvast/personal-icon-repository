@@ -4,7 +4,10 @@ from flask import Flask, jsonify
 
 from . import db, schema
 from .config import AppPaths, build_paths, read_site_name
+from .publish import recover_pending_jobs
 from .settings import read_settings
+
+logger = logging.getLogger(__name__)
 
 
 class SuccessfulAssetRequestFilter(logging.Filter):
@@ -30,6 +33,10 @@ def create_app(paths: AppPaths | None = None) -> Flask:
     paths.ensure_dirs()
     site_name = read_site_name()
     fresh_database = schema.initialize(paths)
+    try:
+        recover_pending_jobs(paths)
+    except Exception:
+        logger.warning("启动时发布恢复扫描失败", exc_info=True)
 
     app = Flask(__name__)
     app.logger.setLevel(logging.INFO)

@@ -1,0 +1,353 @@
+"""E-001~E-011：Local Icon Publish 与 Single Writer。"""
+
+import sqlite3
+
+import pytest
+
+from icon_library import db, schema, transactions
+from icon_library.config import build_paths
+from icon_library.publish import (
+    begin_publish,
+    publish_create,
+    publish_overwrite,
+    publish_permanent_delete,
+    publish_rename,
+    recover_pending_jobs,
+)
+from icon_library.publish import manifest as manifest_mod
+
+
+@pytest.fixture
+def indexed_paths(app_paths):
+    schema.initialize(app_paths)
+    return app_paths
+
+
+@pytest.fixture
+def icon_a(tmp_path):
+    return tmp_path / "a.png"
+
+
+@pytest.fixture
+def icon_b(tmp_path):
+    return tmp_path / "b.png"
+
+
+def _icon_id(letter="a"):
+    return "I_" + letter * 8
+
+
+def _write(tmp_path, name, data):
+    path = tmp_path / name
+    path.write_bytes(data)
+    return path
+
+
+def _icon_rows(app_paths):
+    conn = db.connect(app_paths)
+    try:
+        return conn.execute(
+            "SELECT icon_id, filename, content_hash, source_url, status, file_status"
+            " FROM icon ORDER BY icon_id"
+        ).fetchall()
+    finally:
+        conn.close()
+
+
+def _journal_rows(app_paths):
+    conn = db.connect(app_paths)
+    try:
+        return conn.execute("SELECT * FROM local_publish_journal ORDER BY id").fetchall()
+    finally:
+        conn.close()
+
+
+def _set_phase(app_paths, job_id, phase, manifest_sha=None):
+    with transactions.transaction(app_paths) as conn:
+        conn.execute(
+            "UPDATE local_publish_journal SET phase = ?, manifest_sha256 = ?"
+            " WHERE id = ?",
+            (phase, manifest_sha, job_id),
+        )
+
+
+def test_write_and_load_manifest(tmp_path):
+    job_dir = tmp_path / "job"
+    manifest = {"version": 1, "operation": "create", "live": "objects/a/a.png"}
+    sha1 = manifest_mod.write_manifest(job_dir, manifest)
+    assert manifest_mod.load_manifest(job_dir) == manifest
+    assert len(sha1) == 64
+    sha2 = manifest_mod.write_manifest(job_dir, {"version": 1, "other": True})
+    assert sha1 != sha2
+
+
+def test_cleanup_job(tmp_path):
+    job_dir = tmp_path / "job"
+    job_dir.mkdir()
+    (job_dir / "staged").mkdir()
+    manifest_mod.cleanup_job(job_dir)
+    assert not job_dir.exists()
+
+
+def test_begin_publish_creates_preparing(indexed_paths):
+    job_id = begin_publish(
+        indexed_paths, operation="create", target_icon_id=_icon_id()
+    )
+    rows = _journal_rows(indexed_paths)
+    assert len(rows) == 1
+    assert rows[0]["id"] == job_id
+    assert rows[0]["phase"] == "preparing"
+    assert rows[0]["manifest_sha256"] is None
+
+
+def test_create_publish(indexed_paths, tmp_path):
+    src = _write(tmp_path, "src.png", b"new-content")
+    icon_id = _icon_id()
+    publish_create(
+        indexed_paths,
+        icon_id=icon_id,
+        filename="a.png",
+        content_hash="a" * 64,
+        source_url="https://example.com/a.png",
+        staged_source=src,
+    )
+    rows = _icon_rows(indexed_paths)
+    assert len(rows) == 1
+    assert rows[0]["icon_id"] == icon_id
+    assert rows[0]["filename"] == "a.png"
+    assert rows[0]["content_hash"] == "a" * 64
+    assert rows[0]["status"] == "active"
+    live = indexed_paths.objects_dir / "a" / "a.png"
+    assert live.read_bytes() == b"new-content"
+    assert not (indexed_paths.publish_dir / "1").exists()
+    assert _journal_rows(indexed_paths) == []
+
+
+def test_overwrite_publish(indexed_paths, tmp_path):
+    icon_id = _icon_id()
+    first = _write(tmp_path, "first.png", b"first")
+    publish_create(
+        indexed_paths, icon_id=icon_id, filename="a.png", content_hash="a" * 64,
+        staged_source=first,
+    )
+    second = _write(tmp_path, "second.png", b"second")
+    publish_overwrite(
+        indexed_paths, icon_id=icon_id, content_hash="b" * 64,
+        source_url="https://example.com/new", staged_source=second,
+    )
+    rows = _icon_rows(indexed_paths)
+    assert len(rows) == 1
+    assert rows[0]["icon_id"] == icon_id
+    assert rows[0]["filename"] == "a.png"
+    assert rows[0]["content_hash"] == "b" * 64
+    live = indexed_paths.objects_dir / "a" / "a.png"
+    assert live.read_bytes() == b"second"
+    assert _journal_rows(indexed_paths) == []
+
+
+def test_permanent_delete_publish(indexed_paths, tmp_path):
+    icon_id = _icon_id()
+    src = _write(tmp_path, "src.png", b"dead")
+    publish_create(
+        indexed_paths, icon_id=icon_id, filename="a.png", content_hash="a" * 64,
+        staged_source=src,
+    )
+    thumbnail = indexed_paths.thumbnails_dir / f"{icon_id}.webp"
+    thumbnail.parent.mkdir(parents=True, exist_ok=True)
+    thumbnail.write_bytes(b"thumb")
+    publish_permanent_delete(indexed_paths, icon_id=icon_id)
+    assert _icon_rows(indexed_paths) == []
+    assert not (indexed_paths.objects_dir / "a" / "a.png").exists()
+    assert not thumbnail.exists()
+    assert _journal_rows(indexed_paths) == []
+
+
+def test_permanent_delete_ignores_missing_live(indexed_paths, tmp_path):
+    icon_id = _icon_id()
+    src = _write(tmp_path, "src.png", b"x")
+    publish_create(
+        indexed_paths, icon_id=icon_id, filename="a.png", content_hash="a" * 64,
+        staged_source=src,
+    )
+    (indexed_paths.objects_dir / "a" / "a.png").unlink()
+    publish_permanent_delete(indexed_paths, icon_id=icon_id)
+    assert _icon_rows(indexed_paths) == []
+
+
+def test_rename_publish(indexed_paths, tmp_path):
+    icon_id = _icon_id()
+    src = _write(tmp_path, "src.png", b"rename-me")
+    publish_create(
+        indexed_paths, icon_id=icon_id, filename="a.png", content_hash="a" * 64,
+        staged_source=src,
+    )
+    publish_rename(indexed_paths, icon_id=icon_id, new_filename="b.png")
+    rows = _icon_rows(indexed_paths)
+    assert rows[0]["filename"] == "b.png"
+    assert not (indexed_paths.objects_dir / "a" / "a.png").exists()
+    assert (indexed_paths.objects_dir / "a" / "b.png").read_bytes() == b"rename-me"
+
+
+def test_rename_conflict_raises_without_moving(indexed_paths, tmp_path):
+    icon_a = _icon_id()
+    icon_b = "I_" + "b" * 8
+    first = _write(tmp_path, "f1.png", b"one")
+    publish_create(
+        indexed_paths, icon_id=icon_a, filename="a.png", content_hash="a" * 64,
+        staged_source=first,
+    )
+    second = _write(tmp_path, "f2.png", b"two")
+    publish_create(
+        indexed_paths, icon_id=icon_b, filename="b.png", content_hash="b" * 64,
+        staged_source=second,
+    )
+    with pytest.raises(ValueError):
+        publish_rename(indexed_paths, icon_id=icon_a, new_filename="b.png")
+    rows = _icon_rows(indexed_paths)
+    assert rows[0]["filename"] == "a.png"
+    assert (indexed_paths.objects_dir / "a" / "a.png").read_bytes() == b"one"
+
+
+def test_create_conflict_raises(indexed_paths, tmp_path):
+    icon_a = _icon_id()
+    first = _write(tmp_path, "f1.png", b"one")
+    publish_create(
+        indexed_paths, icon_id=icon_a, filename="a.png", content_hash="a" * 64,
+        staged_source=first,
+    )
+    icon_b = "I_" + "b" * 8
+    second = _write(tmp_path, "f2.png", b"two")
+    with pytest.raises(ValueError):
+        publish_create(
+            indexed_paths, icon_id=icon_b, filename="a.png", content_hash="b" * 64,
+            staged_source=second,
+        )
+
+
+def test_recovery_discards_preparing(indexed_paths):
+    job_id = begin_publish(indexed_paths, operation="create", target_icon_id=_icon_id())
+    job_dir = indexed_paths.publish_dir / str(job_id)
+    (job_dir / "staged").mkdir(parents=True)
+    (job_dir / "staged" / "a.png").write_bytes(b"x")
+    recover_pending_jobs(indexed_paths)
+    assert not job_dir.exists()
+    assert _journal_rows(indexed_paths) == []
+
+
+def test_recovery_restores_publishing_overwrite(indexed_paths, tmp_path):
+    icon_id = _icon_id()
+    src = _write(tmp_path, "src.png", b"old")
+    publish_create(
+        indexed_paths, icon_id=icon_id, filename="a.png", content_hash="a" * 64,
+        staged_source=src,
+    )
+    # 模拟中断：journal 停在 publishing，live 已是新内容，backup 存旧内容
+    job_id = begin_publish(indexed_paths, operation="overwrite", target_icon_id=icon_id)
+    job_dir = indexed_paths.publish_dir / str(job_id)
+    (job_dir / "backup").mkdir(parents=True)
+    live = indexed_paths.objects_dir / "a" / "a.png"
+    (job_dir / "backup" / "a.png").write_bytes(b"old")
+    live.write_bytes(b"new")
+    manifest = {
+        "version": 1,
+        "operation": "overwrite",
+        "target_icon_id": icon_id,
+        "filename": "a.png",
+        "live": "objects/a/a.png",
+        "backup": "backup/a.png",
+    }
+    sha = manifest_mod.write_manifest(job_dir, manifest)
+    _set_phase(indexed_paths, job_id, "publishing", sha)
+    recover_pending_jobs(indexed_paths)
+    assert live.read_bytes() == b"old"
+    assert _journal_rows(indexed_paths) == []
+
+
+def test_recovery_keeps_committed_and_cleans(indexed_paths, tmp_path):
+    icon_id = _icon_id()
+    src = _write(tmp_path, "src.png", b"keep")
+    publish_create(
+        indexed_paths, icon_id=icon_id, filename="a.png", content_hash="a" * 64,
+        staged_source=src,
+    )
+    job_id = begin_publish(indexed_paths, operation="overwrite", target_icon_id=icon_id)
+    job_dir = indexed_paths.publish_dir / str(job_id)
+    (job_dir / "staged").mkdir(parents=True)
+    (job_dir / "staged" / "a.png").write_bytes(b"junk")
+    sha = "a" * 64
+    _set_phase(indexed_paths, job_id, "committed", sha)
+    recover_pending_jobs(indexed_paths)
+    assert not job_dir.exists()
+    assert _journal_rows(indexed_paths) == []
+    rows = _icon_rows(indexed_paths)
+    assert rows[0]["filename"] == "a.png"
+    assert (indexed_paths.objects_dir / "a" / "a.png").read_bytes() == b"keep"
+
+
+def test_recovery_records_core_failure_on_missing_manifest(indexed_paths):
+    job_id = begin_publish(indexed_paths, operation="create", target_icon_id=_icon_id())
+    _set_phase(indexed_paths, job_id, "publishing", "a" * 64)
+    recover_pending_jobs(indexed_paths)
+    rows = _journal_rows(indexed_paths)
+    assert len(rows) == 1
+    assert rows[0]["phase"] == "publishing"
+    conn = db.connect(indexed_paths)
+    try:
+        count = conn.execute(
+            "SELECT count(*) FROM notification WHERE event_type = 'publish_recovery_failed'"
+        ).fetchone()[0]
+    finally:
+        conn.close()
+    assert count == 1
+
+
+def test_single_writer_serializes_overwrite(indexed_paths, tmp_path):
+    icon_id = _icon_id()
+    first = _write(tmp_path, "first.png", b"first")
+    publish_create(
+        indexed_paths, icon_id=icon_id, filename="a.png", content_hash="a" * 64,
+        staged_source=first,
+    )
+    second = _write(tmp_path, "second.png", b"second")
+    third = _write(tmp_path, "third.png", b"third")
+
+    import threading
+
+    errors = []
+
+    def run(source, content_hash):
+        try:
+            publish_overwrite(
+                indexed_paths, icon_id=icon_id, content_hash=content_hash,
+                staged_source=source,
+            )
+        except Exception as exc:  # noqa: BLE001
+            errors.append(exc)
+
+    threads = [
+        threading.Thread(target=run, args=(second, "b" * 64)),
+        threading.Thread(target=run, args=(third, "c" * 64)),
+    ]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+
+    assert errors == []
+    rows = _icon_rows(indexed_paths)
+    assert len(rows) == 1
+    live = indexed_paths.objects_dir / "a" / "a.png"
+    assert live.exists()
+    assert _journal_rows(indexed_paths) == []
+    # 最终内容为二者之一，不允许同时出现两份 live 文件
+    assert live.read_bytes() in (b"second", b"third")
+
+
+def test_transactions_retain_wal(indexed_paths):
+    conn = db.connect(indexed_paths)
+    try:
+        mode = conn.execute("PRAGMA journal_mode").fetchone()[0]
+    finally:
+        conn.close()
+    assert mode == "wal"
+    assert transactions._WAL_CHECKPOINT_THRESHOLD == 64 * 1024 * 1024

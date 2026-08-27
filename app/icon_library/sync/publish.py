@@ -6,23 +6,18 @@
 `/app/icons/`，`staged`/`backup` 均相对 Job 目录。
 """
 
-import hashlib
-import json
 import logging
 import os
 import shutil
-import tempfile
 import time
 from pathlib import Path
 
 from .. import db
 from ..config import AppPaths
 from ..notifications import insert_notification
+from ..publish.manifest import load_manifest, write_manifest
 from ..transactions import transaction
 from .rwlock import library_lock
-
-MANIFEST_NAME = "manifest.json"
-MANIFEST_VERSION = 1
 
 logger = logging.getLogger(__name__)
 
@@ -50,36 +45,6 @@ def begin_journal(
         ),
     )
     return cursor.lastrowid
-
-
-def write_manifest(job_dir: Path, manifest: dict) -> str:
-    """原子写入 manifest.json 并返回其 SHA-256（PRD 11.8 manifest_sha256）。"""
-    job_dir.mkdir(parents=True, exist_ok=True)
-    fd, temporary_path = tempfile.mkstemp(
-        prefix=".manifest-", suffix=".tmp", dir=job_dir
-    )
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8") as target:
-            json.dump(manifest, target, ensure_ascii=False, indent=2)
-            target.flush()
-            os.fsync(target.fileno())
-        os.replace(temporary_path, job_dir / MANIFEST_NAME)
-    finally:
-        if os.path.exists(temporary_path):
-            os.unlink(temporary_path)
-    digest = hashlib.sha256()
-    with open(job_dir / MANIFEST_NAME, "rb") as source:
-        for chunk in iter(lambda: source.read(64 * 1024), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
-
-
-def load_manifest(job_dir: Path) -> dict | None:
-    manifest_path = job_dir / MANIFEST_NAME
-    if not manifest_path.is_file():
-        return None
-    with open(manifest_path, "r", encoding="utf-8") as source:
-        return json.load(source)
 
 
 def apply_manifest(
