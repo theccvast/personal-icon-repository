@@ -710,7 +710,7 @@ sync_proxy_url（如果只服务旧 Sync）
 
 ---
 
-## [ ] B-010 SQLite PRAGMA 回归测试
+## [x] B-010 SQLite PRAGMA 回归测试
 
 复用 `db.py`：
 

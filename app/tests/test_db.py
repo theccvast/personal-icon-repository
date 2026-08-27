@@ -2,7 +2,9 @@
 
 import sqlite3
 
-from icon_library import db
+import pytest
+
+from icon_library import db, schema
 
 
 def test_connect_configures_connection(app_paths):
@@ -30,3 +32,30 @@ def test_check_idempotent(app_paths):
 
 def test_database_unavailable_error_is_runtime_error():
     assert issubclass(db.DatabaseUnavailableError, RuntimeError)
+
+
+def test_wal_mode_enabled_after_schema_init(app_paths):
+    schema.initialize(app_paths)
+    conn = db.connect(app_paths)
+    try:
+        assert conn.execute("PRAGMA journal_mode").fetchone()[0] == "wal"
+    finally:
+        conn.close()
+
+
+def test_foreign_keys_actually_enforced(app_paths):
+    conn = db.connect(app_paths)
+    try:
+        conn.execute("CREATE TABLE parent (id INTEGER PRIMARY KEY)")
+        conn.execute(
+            "CREATE TABLE child (id INTEGER PRIMARY KEY,"
+            " parent_id INTEGER NOT NULL REFERENCES parent(id))"
+        )
+        conn.execute("INSERT INTO parent (id) VALUES (1)")
+        conn.execute("INSERT INTO child (id, parent_id) VALUES (1, 1)")
+        conn.commit()
+        with pytest.raises(sqlite3.IntegrityError):
+            conn.execute("INSERT INTO child (id, parent_id) VALUES (2, 999)")
+        conn.rollback()
+    finally:
+        conn.close()
