@@ -503,7 +503,7 @@ SHA-256 lowercase hex
 
 ---
 
-## [ ] B-004 实现 `local_publish_journal`
+## [x] B-004 实现 `local_publish_journal`
 
 至少：
 
