@@ -23,7 +23,13 @@ def _icon_row(app_paths, icon_id):
 
 def test_enqueue_writes_created_at_ms(app_paths):
     schema.initialize(app_paths)
-    notifications.enqueue(app_paths, category="sync", event_type="ok", context={"a": 1})
+    notifications.enqueue(
+        app_paths,
+        category="core",
+        event_type="publish_recovery_failed",
+        result_code="error",
+        context={"a": 1},
+    )
     notifications.flush(app_paths)
     conn = db.connect(app_paths)
     try:
@@ -31,8 +37,8 @@ def test_enqueue_writes_created_at_ms(app_paths):
     finally:
         conn.close()
     assert row is not None
-    assert row["category"] == "sync"
-    assert row["event_type"] == "ok"
+    assert row["category"] == "core"
+    assert row["event_type"] == "publish_recovery_failed"
     assert row["is_read"] == 0
     assert row["created_at"] > 1_000_000_000_000  # UTC Unix ms
 
@@ -40,8 +46,13 @@ def test_enqueue_writes_created_at_ms(app_paths):
 def test_enqueue_trims_to_retention_limit(app_paths):
     schema.initialize(app_paths)
     settings.update_settings(app_paths, {"notification_retention_limit": 10})
-    for i in range(12):
-        notifications.enqueue(app_paths, category="sync", event_type=f"e{i}")
+    for _ in range(12):
+        notifications.enqueue(
+            app_paths,
+            category="core",
+            event_type="publish_recovery_failed",
+            result_code="error",
+        )
     notifications.flush(app_paths)
     assert _icon_count(app_paths) == 10
     conn = db.connect(app_paths)
@@ -92,17 +103,35 @@ def test_notification_failure_does_not_rollback_business(app_paths, monkeypatch)
     assert pend is not None
 
 
+def test_enqueue_ignores_invalid_cross_field_combination(app_paths):
+    schema.initialize(app_paths)
+    notifications.enqueue(app_paths, category="sync", event_type="ok", context={})
+    notifications.flush(app_paths)
+    assert _icon_count(app_paths) == 0
+
+
 def test_notification_read_api(app_paths, client):
     # create_app 已初始化 schema 并启动 writer
-    notifications.enqueue(app_paths, category="sync", event_type="a", context={"i": 1})
-    notifications.enqueue(app_paths, category="sync", event_type="b")
+    notifications.enqueue(
+        app_paths,
+        category="integrity",
+        event_type="icon_missing",
+        result_code="error",
+        context={"i": 1},
+    )
+    notifications.enqueue(
+        app_paths,
+        category="thumbnail",
+        event_type="generate_failed",
+        result_code="error",
+    )
     notifications.flush(app_paths)
 
     resp = client.get("/api/notifications")
     assert resp.status_code == 200
     body = resp.get_json()
     assert body["total"] == 2
-    assert body["items"][0]["event_type"] == "b"  # 倒序
+    assert body["items"][0]["event_type"] == "generate_failed"  # 倒序
     assert all(item["is_read"] == 0 for item in body["items"])
 
     first_id = body["items"][0]["id"]

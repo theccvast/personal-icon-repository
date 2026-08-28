@@ -114,3 +114,22 @@ def test_api_error_contract_uniform(initialized, client):
     assert set(body.keys()) == {"error"}
     assert set(body["error"].keys()) == {"code", "message", "details"}
     assert body["error"]["code"] == "unknown_field"
+
+
+# ---- Phase W 前置：旧 API 在 2.0 注册表下线前不得再注册 ----
+
+
+@pytest.mark.parametrize(
+    ("method", "path"),
+    [
+        ("get", "/api/libraries"),
+        ("post", "/api/libraries"),
+        ("post", "/api/checks"),
+        ("post", "/api/duplicate-ignore"),
+        ("get", "/api/sync/status"),
+        ("get", "/api/sync/stream"),
+    ],
+)
+def test_legacy_api_surface_not_registered(client, method, path):
+    response = getattr(client, method)(path)
+    assert response.status_code == 404

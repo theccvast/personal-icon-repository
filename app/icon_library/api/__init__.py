@@ -1,8 +1,7 @@
 """管理 API（PRD 13 章）。
 
-批次 4：POST /api/upload、POST /api/checks、DELETE /api/icons/{id}、
-GET /api/icons/{id}/thumbnail、GET /api/icons/{id}/source。
-批次 5：Libraries 增删查、手动同步/取消、GET /api/sync/status。
+2.0 仅注册当前 API 模块；旧 libraries / sync / checks / duplicate-ignore
+接口在 Phase W 删除旧主链前不再注册。
 """
 
 from flask import Blueprint, current_app, jsonify
@@ -16,18 +15,9 @@ def current_paths():
     return current_app.extensions["icon_library"]["paths"]
 
 
-def current_manager():
-    return current_app.extensions["icon_library"]["manager"]
-
-
-def current_unavailable() -> dict:
-    """发布恢复失败（core_error）的 Library 摘要字典（进程内只读）。"""
-    return current_app.extensions["icon_library"].get("unavailable") or {}
-
-
 from . import (  # noqa: E402  （依赖上方已定义的 api_bp）
-    auth, browser, checks, duplicate_ignore, icons, libraries, notifications,
-    pending, search, settings, sources, sync, uploads,
+    auth, browser, checks, icons, notifications, pending, search, settings,
+    sources, uploads,
 )
 
 

@@ -21,6 +21,13 @@ from .transactions import transaction
 logger = logging.getLogger(__name__)
 
 
+ALLOWED_NOTIFICATION_EVENTS = frozenset({
+    ("thumbnail", "generate_failed", "error"),
+    ("integrity", "icon_missing", "error"),
+    ("core", "publish_recovery_failed", "error"),
+})
+
+
 def _now_ms() -> int:
     """UTC Unix 毫秒（PRD 时间字段统一约定）。"""
     return int(time.time() * 1000)
@@ -30,7 +37,8 @@ def _now_ms() -> int:
 class NotificationEvent:
     """业务层通知快照 DTO（I-001）。
 
-    跨字段合法组合由业务层维护，不在表级加跨字段 CHECK。
+    跨字段合法组合由 `ALLOWED_NOTIFICATION_EVENTS` 在业务层维护，
+    不在表级加跨字段 CHECK。
     """
 
     category: str
@@ -39,6 +47,17 @@ class NotificationEvent:
     context: dict | None = None
     technical_detail: str | None = None
     created_at: int = field(default_factory=_now_ms)
+
+    def __post_init__(self) -> None:
+        if (
+            self.category,
+            self.event_type,
+            self.result_code,
+        ) not in ALLOWED_NOTIFICATION_EVENTS:
+            raise ValueError(
+                "非法通知事件组合 category=%r event_type=%r result_code=%r"
+                % (self.category, self.event_type, self.result_code)
+            )
 
     def as_row(self) -> tuple:
         return (

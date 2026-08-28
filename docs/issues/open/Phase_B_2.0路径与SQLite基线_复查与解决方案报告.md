@@ -3,18 +3,18 @@
 > 文档角色：复查报告 / 风险报告 / 后续设计方案（issues/open）
 > 关联执行清单：`docs/tasks/active/Personal_Icon_Repository_2.0_详细实现任务清单_v1.0.md`（Phase B，B-001~B-010）
 > 事实来源：PRD v0.5 正式实现基线 + 任务清单 v1.0 + 当前 `dev` 工作树代码
-> 状态：已审阅；B-007 已按方案 A 实施，B-006 不纳入，问题 3 暂缓至 Phase W
+> 状态：已审阅；B-007 已按方案 A 实施；B-006 已补业务层组合校验；问题 3 已完成短期旧路由下线，旧代码删除仍待 Phase W
 
 ---
 
 ## 1. 结论
 
-Phase B 十项任务的功能实现与验收测试均已就位，当前 2.0 基线全量 407 项测试通过，
+Phase B 十项任务的功能实现与验收测试均已就位，当前 2.0 基线全量 416 项测试通过，
 没有像 A-005 那样“勾了盒子但目标未落地”的硬缺口。复查中检出一处 B-007 的**实现
 偏差**（Search Dispatcher 绕过 SourceStore 自行 `json.loads` config），以及两处较轻的
 设计 / 遗留问题（B-006 跨字段校验未落地、旧 `insert_notification` 写旧列）。本报告
 重点给出确认要修的问题 1 的解决方案。经审阅确认：问题 1 已按方案 A 实施；问题 2（B-006）
-属 Phase I 范畴、本次不纳入；问题 3 属 Phase W 范畴、本次暂缓，仅保留风险记录与更稳妥建议。
+已按业务层白名单补校验；问题 3 已完成短期旧路由下线，旧代码删除仍按 Phase W 推进。
 
 ## 2. 逐项完成度
 
@@ -25,7 +25,7 @@ Phase B 十项任务的功能实现与验收测试均已就位，当前 2.0 基�
 | B-003 icon 七字段表 | 字段 / UNIQUE / CHECK 齐全 | `test_icon.py` 8 条 | 完成 |
 | B-004 local_publish_journal | 字段 / operation / phase / 无强 FK | `test_local_publish_journal.py` | 完成 |
 | B-005 pending_issue | 字段 / UNIQUE(kind, issue_key) | `test_pending_issue.py` | 完成 |
-| B-006 notification | 字段与约束正确，旧列未进新表 | `test_notification.py` | 完成（见问题 2） |
+| B-006 notification | 字段与约束正确，旧列未进新表 | `test_notification.py` / `test_notification_center.py` | 完成 |
 | B-007 source 公共主体 | source 表 + SourceStore | `test_source.py` / `test_source_store.py` | **见问题 1** |
 | B-008 Settings 清理 | 旧 sync 字段已移除、白名单校验 | `test_settings.py` | 完成 |
 | B-009 Fresh Schema 启动策略 | 旧库明确失败 + 日志提示 | `test_schema.py` | 完成 |
@@ -85,36 +85,38 @@ Phase B 十项任务的功能实现与验收测试均已就位，当前 2.0 基�
   “dispatcher 经 SourceStore 传给 provider 的 config 是 dict” 的回归测试。
 - 验证：相关 source/dispatcher/search 测试 64 项通过；全量基线 409 项通过。
 
-## 4. 问题 2（轻）：B-006 跨字段组合校验未落地
+## 4. 问题 2（已处理）：B-006 跨字段组合校验未落地
 
 - 现象：`notification` 表结构正确，但 `NotificationEvent` / `enqueue`
   （[notifications.py](app/icon_library/notifications.py)）未对 category / event_type /
   result_code 做业务层组合校验，注释却声称“跨字段合法组合由业务层维护”。
-- 影响：不阻塞业务、不入队即抛；严格按 B-006 字面要求尚未落地，但该块实际属于
-  Phase I（Notification Center）。
-- 建议：若确认需要，可在 `NotificationEvent.__post_init__` 增加白名单组合校验，并在
-  `enqueue` 捕获异常时记录日志。是否纳入由您决定。
+- 影响：严格按 B-006 字面要求尚未落地；非法组合仍可进入 Writer。
+- 处理：在 `NotificationEvent` 集中维护 `ALLOWED_NOTIFICATION_EVENTS`，由
+  `__post_init__` 校验；`enqueue` 捕获异常后只记 Application Log、不阻塞业务。
+- 实施结果（已完成）：
+  - `notifications.py`：新增白名单及 `__post_init__` 校验。
+  - `test_notification_center.py`：机制测试改用合法组合，并新增非法组合被忽略的回归测试。
+  - 验证：相关通知 / 完整性 / 缩略图 / 发布测试通过。
 
-## 5. 问题 3（遗留风险）：旧 `insert_notification` 写旧列
+## 5. 问题 3（部分处理，仍开放）：旧 `insert_notification` 写旧列
 
 - 现象：`notifications.py` 保留了 `insert_notification` / `_trim`，写的是
   `kind / library_id / library_name / ref_id / summary / detail`，但新 `notification`
   表已无这些列；仍被 `libraries/identity.py`、`sync/*` 调用。
-- 影响：这些属于 Phase W 待删的旧 Sync / Library 主链代码；若对应入口被触发，会
-  `no such column` 报错。当前 `bootstrap.py` 已不再启动 SyncManager，属于潜在风险而非
-  已发生故障。
-- 建议：不做为当前处理项；在 Phase W 删除旧 Sync / Library 主链前，确认旧入口在
-  后端不再注册、前端不再调用。
+- 影响：这些属于 Phase W 待删的旧 Sync / Library 主链代码。2.0 `create_app()` 既未注入
+  旧 `manager`，新 schema 也没有旧 `library` / `sync` 表，旧接口若可达会在进入
+  `insert_notification` 前先失败。
+- 短期处理（已完成）：`api/__init__.py` 已不再注册 `/api/libraries`、`/api/sync/*`、
+  `/api/checks`、`/api/duplicate-ignore`；`api/checks.py` 仅保留新 `/api/scans`。
+- 长期处理（待 Phase W）：删除旧 `sync/`、`libraries/` 主链后，再移除
+  `insert_notification` / `_trim` 及对应 legacy 测试。
 
 ## 6. 待确认事项
 
 - [x] 问题 1 方案 A（B-007 dispatcher 改走 SourceStore）——已实施并通过全量测试。
-- [x] B-006 跨字段组合校验——决定不纳入（属 Phase I）。
-- [ ] 问题 3（旧 `insert_notification` 写旧列）——暂缓至 Phase W；建议在删除旧
-  Sync / Library 主链前，先确认旧入口不可达。
+- [x] B-006 跨字段组合校验——已通过 `NotificationEvent` 白名单落地。
+- [ ] 问题 3（旧 `insert_notification` 写旧列）——短期已下线旧路由；待 Phase W
+  删除旧 Sync / Library 主链后再移除旧通知函数。
 
-> 问题 3 补充（更稳妥建议）：`api/__init__.py` 目前仍注册 `/api/libraries`、
-> `/api/sync/*`、`/api/checks`、`/api/duplicate-ignore`，因此相关旧代码路径在 HTTP 层
-> 仍可达，一旦触发会 `no such column`。建议在 Phase W 删除旧主链的同时（或之前）一并
-> 下线这些旧路由；若短期无法删除，可先把旧 `insert_notification` 改为“仅记录日志、不入库”
-> 的安全兜底，避免运行时崩溃。
+> 问题 3 补充：旧路由已在短期处理中下线，不再通过 HTTP 层暴露；旧
+> `insert_notification` / `_trim` 保留到 Phase W 删除旧 Sync / Library 主链时一并移除。
