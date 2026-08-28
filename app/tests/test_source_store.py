@@ -1,0 +1,134 @@
+"""K-001~K-006：Provider 注册表 / RawResult / Source Store / builtin / Dispatcher。"""
+
+import time
+
+import pytest
+
+from icon_library import dispatcher, errors, schema, source
+from icon_library.providers import RawResult, register_provider
+
+
+class _FakeProvider:
+    def __init__(self, provider_type, *, results=None, sleep=0.0):
+        self.provider_type = provider_type
+        self.results = results or []
+        self.sleep = sleep
+
+    def validate_config(self, config):
+        if config.get("bad"):
+            raise ValueError("bad config")
+        return {**config, "normalized": True}
+
+    def search(self, context, source):
+        if self.sleep:
+            time.sleep(self.sleep)
+        return list(self.results)
+
+
+@pytest.fixture
+def initialized(app_paths):
+    schema.initialize(app_paths)
+    return app_paths
+
+
+@pytest.fixture
+def fake_provider():
+    provider = _FakeProvider("fake", results=[RawResult(provider_type="fake", source_id="S_aaaaaaaa", display_name="x", fetch_locator={})])
+    register_provider(provider)
+    yield provider
+
+
+def test_create_source_with_registered_provider(initialized, fake_provider, tmp_path):
+    item = source.create_source(
+        initialized, name="GitHub", source_type="git", provider_type="fake", config={"repository_url": "https://github.com/a/b"}
+    )
+    assert item["source_id"].startswith("S_")
+    assert item["enabled"] == 1
+    assert item["builtin"] == 0
+    assert item["config"]["normalized"] is True
+
+
+def test_create_source_unknown_provider_rejected(initialized):
+    with pytest.raises(errors.ApiError) as exc:
+        source.create_source(initialized, name="x", source_type="git", provider_type="nope")
+    assert exc.value.code == "unknown_provider"
+
+
+def test_create_source_invalid_config_rejected(initialized, fake_provider):
+    with pytest.raises(errors.ApiError) as exc:
+        source.create_source(
+            initialized, name="x", source_type="git", provider_type="fake", config={"bad": True}
+        )
+    assert exc.value.code == "invalid_config"
+
+
+def test_update_enabled(initialized, fake_provider):
+    item = source.create_source(initialized, name="x", source_type="git", provider_type="fake")
+    updated = source.update_source(initialized, item["source_id"], enabled=False)
+    assert updated["enabled"] == 0
+
+
+def test_update_config_requires_provider(initialized, fake_provider):
+    item = source.create_source(initialized, name="x", source_type="git", provider_type="fake")
+    updated = source.update_source(
+        initialized, item["source_id"], config={"repository_url": "https://github.com/a/b"}
+    )
+    assert updated["config"]["normalized"] is True
+
+
+def test_delete_builtin_rejected(initialized, fake_provider):
+    item = source.create_source(
+        initialized, name="x", source_type="git", provider_type="fake", builtin=True
+    )
+    with pytest.raises(errors.ApiError) as exc:
+        source.delete_source(initialized, item["source_id"])
+    assert exc.value.code == "builtin_source"
+
+
+def test_delete_source(initialized, fake_provider):
+    item = source.create_source(initialized, name="x", source_type="git", provider_type="fake")
+    source.delete_source(initialized, item["source_id"])
+    with pytest.raises(errors.ApiError) as exc:
+        source.get_source(initialized, item["source_id"])
+    assert exc.value.code == "source_not_found"
+
+
+def test_dispatcher_parallel_local_and_remote(initialized, fake_provider, tmp_path):
+    source.create_source(initialized, name="x", source_type="git", provider_type="fake")
+    from icon_library.search import from_advanced
+
+    result = dispatcher.dispatch_search(initialized, from_advanced(name="nope"), deadline=1.0)
+    assert len(result["raw_results"]) == 1
+    assert result["raw_results"][0].provider_type == "fake"
+    assert result["diagnostics"]
+
+
+def test_dispatcher_timeout_isolated(initialized):
+    register_provider(_FakeProvider("fast", results=[RawResult(provider_type="fast", source_id="S_aaaaaaaa", display_name="fast", fetch_locator={})]))
+    register_provider(_FakeProvider("slow", sleep=0.5))
+    source.create_source(initialized, name="fast", source_type="api", provider_type="fast")
+    source.create_source(initialized, name="slow", source_type="api", provider_type="slow")
+    from icon_library.search import from_advanced
+
+    result = dispatcher.dispatch_search(initialized, from_advanced(name="nope"), deadline=0.1)
+    fast_diag = [v for v in result["diagnostics"].values() if v == "ok"]
+    slow_diag = [v for v in result["diagnostics"].values() if v == "timeout"]
+    assert fast_diag
+    assert slow_diag
+
+
+def test_sources_api(initialized, fake_provider, client):
+    resp = client.post("/api/sources", json={"name": "GitHub", "source_type": "git", "provider_type": "fake"})
+    assert resp.status_code == 201
+    item = resp.get_json()
+    assert item["source_id"].startswith("S_")
+
+    listed = client.get("/api/sources").get_json()["items"]
+    assert len(listed) == 1
+
+    patched = client.patch(f"/api/sources/{item['source_id']}", json={"enabled": False})
+    assert patched.status_code == 200
+    assert patched.get_json()["enabled"] == 0
+
+    assert client.delete(f"/api/sources/{item['source_id']}").status_code == 204
+    assert client.delete(f"/api/sources/{item['source_id']}").status_code == 404

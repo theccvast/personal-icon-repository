@@ -1,0 +1,134 @@
+"""Source Store（K-003、K-004）。
+
+管理 `source` 表：list/get/create/update enabled/update config/delete。
+Provider-specific config 由 Provider 自身 `validate_config` 校验；builtin 来源
+不可删除、仅可 toggle enabled。禁用不影响已保存 Local Icon。
+"""
+
+import json
+
+from . import db, errors
+from .config import AppPaths
+from .ids import generate_source_id
+from .providers import get_provider
+from .transactions import transaction
+
+
+def _parse_config(value) -> dict:
+    try:
+        parsed = json.loads(value or "{}")
+    except (TypeError, ValueError):
+        return {}
+    return parsed if isinstance(parsed, dict) else {}
+
+
+def _serialize_config(config: dict) -> str:
+    return json.dumps(config or {}, ensure_ascii=False)
+
+
+def _validate_config(provider, provider_type: str, config):
+    try:
+        normalized = provider.validate_config(config or {})
+    except errors.ApiError:
+        raise
+    except Exception as error:
+        raise errors.ApiError(
+            400, "invalid_config", f"Provider 配置无效：{error}"
+        ) from error
+    return normalized or {}
+
+
+def _row_to_dict(row) -> dict:
+    item = dict(row)
+    item["config"] = _parse_config(item.get("config"))
+    return item
+
+
+def list_sources(paths: AppPaths) -> list[dict]:
+    conn = db.connect(paths)
+    try:
+        rows = conn.execute("SELECT * FROM source ORDER BY name, source_id").fetchall()
+    finally:
+        conn.close()
+    return [_row_to_dict(row) for row in rows]
+
+
+def get_source(paths: AppPaths, source_id: str) -> dict:
+    conn = db.connect(paths)
+    try:
+        row = conn.execute(
+            "SELECT * FROM source WHERE source_id = ?", (source_id,)
+        ).fetchone()
+    finally:
+        conn.close()
+    if row is None:
+        raise errors.ApiError(404, "source_not_found", "来源不存在")
+    return _row_to_dict(row)
+
+
+def create_source(
+    paths: AppPaths,
+    *,
+    name: str,
+    source_type: str,
+    provider_type: str,
+    config: dict | None = None,
+    builtin: bool = False,
+) -> dict:
+    name = (name or "").strip()
+    if not name:
+        raise errors.ApiError(400, "invalid_name", "来源名称不能为空")
+    if source_type not in ("git", "api"):
+        raise errors.ApiError(
+            400, "invalid_source_type", "source_type 必须为 git 或 api"
+        )
+    provider = get_provider(provider_type)
+    if provider is None:
+        raise errors.ApiError(400, "unknown_provider", f"未知 Provider：{provider_type}")
+    normalized = _validate_config(provider, provider_type, config)
+    with transaction(paths) as conn:
+        existing = [row[0] for row in conn.execute("SELECT source_id FROM source")]
+        source_id = generate_source_id(existing)
+        conn.execute(
+            "INSERT INTO source"
+            " (source_id, name, source_type, provider_type, enabled, builtin, config)"
+            " VALUES (?, ?, ?, ?, 1, ?, ?)",
+            (source_id, name, source_type, provider_type, int(builtin), _serialize_config(normalized)),
+        )
+    return get_source(paths, source_id)
+
+
+def update_source(
+    paths: AppPaths, source_id: str, *, enabled: bool | None = None, config: dict | None = None
+) -> dict:
+    current = get_source(paths, source_id)
+    if enabled is not None and not isinstance(enabled, bool):
+        raise errors.ApiError(400, "invalid_enabled", "enabled 必须为布尔值")
+    normalized_config = None
+    if config is not None:
+        provider = get_provider(current["provider_type"])
+        if provider is None:
+            raise errors.ApiError(
+                400, "unknown_provider", f"未知 Provider：{current['provider_type']}"
+            )
+        normalized_config = _validate_config(provider, current["provider_type"], config)
+    with transaction(paths) as conn:
+        if enabled is not None:
+            conn.execute(
+                "UPDATE source SET enabled = ? WHERE source_id = ?",
+                (int(enabled), source_id),
+            )
+        if normalized_config is not None:
+            conn.execute(
+                "UPDATE source SET config = ? WHERE source_id = ?",
+                (_serialize_config(normalized_config), source_id),
+            )
+    return get_source(paths, source_id)
+
+
+def delete_source(paths: AppPaths, source_id: str) -> None:
+    current = get_source(paths, source_id)
+    if current["builtin"]:
+        raise errors.ApiError(403, "builtin_source", "内置来源不可删除")
+    with transaction(paths) as conn:
+        conn.execute("DELETE FROM source WHERE source_id = ?", (source_id,))

@@ -7,6 +7,7 @@ from typing import Collection
 
 _LIBRARY_ID_RE = re.compile(r"^L_[0-9a-f]{8}$")
 _ICON_ID_RE = re.compile(r"^I_[0-9a-f]{8}$")
+_SOURCE_ID_RE = re.compile(r"^S_[0-9a-f]{8}$")
 
 
 def _generate(prefix: str, existing: Collection[str]) -> str:
@@ -25,12 +26,20 @@ def generate_icon_id(existing: Collection[str] = ()) -> str:
     return _generate("I_", existing)
 
 
+def generate_source_id(existing: Collection[str] = ()) -> str:
+    return _generate("S_", existing)
+
+
 def is_valid_library_id(value) -> bool:
     return isinstance(value, str) and _LIBRARY_ID_RE.fullmatch(value) is not None
 
 
 def is_valid_icon_id(value) -> bool:
     return isinstance(value, str) and _ICON_ID_RE.fullmatch(value) is not None
+
+
+def is_valid_source_id(value) -> bool:
+    return isinstance(value, str) and _SOURCE_ID_RE.fullmatch(value) is not None
 
 
 def normalize_external_id(value) -> str | None:
@@ -41,6 +50,6 @@ def normalize_external_id(value) -> str | None:
     if not separator:
         return None
     candidate = prefix.upper() + "_" + body.lower()
-    if is_valid_library_id(candidate) or is_valid_icon_id(candidate):
+    if is_valid_library_id(candidate) or is_valid_icon_id(candidate) or is_valid_source_id(candidate):
         return candidate
     return None

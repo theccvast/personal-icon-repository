@@ -2176,7 +2176,7 @@ strongest-evidence-first
 
 # 13. Phase K — Source / Provider Core
 
-## [ ] K-001 定义 Provider 最小接口
+## [x] K-001 定义 Provider 最小接口
 
 至少表达：
 
@@ -2195,7 +2195,7 @@ materialize_locator(raw_result)
 
 ---
 
-## [ ] K-002 定义 Raw Result
+## [x] K-002 定义 Raw Result
 
 Raw Result 至少需要后端能知道：
 
@@ -2210,7 +2210,7 @@ Raw Result 至少需要后端能知道：
 
 ---
 
-## [ ] K-003 Source Store
+## [x] K-003 Source Store
 
 实现：
 
@@ -2231,7 +2231,7 @@ Provider-specific config：
 
 ---
 
-## [ ] K-004 builtin 行为
+## [x] K-004 builtin 行为
 
 ```text
 builtin = true
@@ -2246,7 +2246,7 @@ builtin = false
 
 ---
 
-## [ ] K-005 Search Dispatcher
+## [x] K-005 Search Dispatcher
 
 一次 Search：
 
@@ -2271,7 +2271,7 @@ applicable URL Resolver
 
 ---
 
-## [ ] K-006 Provider Context Projection
+## [x] K-006 Provider Context Projection
 
 每个 Provider 自己选择 Search Context。
 
