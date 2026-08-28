@@ -155,6 +155,7 @@ def register_auth_guard(app) -> None:
             or path.startswith("/static/")
             or path.startswith("/I_")
             or path in PUBLIC_API_PATHS
+            or path.startswith("/api/browser/")  # 该前缀由 Browser Extension 专用 guard 负责
         ):
             return None
         try:
@@ -172,10 +173,6 @@ def register_auth_guard(app) -> None:
             return None
         if session_valid(request.cookies.get(SESSION_COOKIE)):
             return None
-        if path.startswith("/api/browser/"):
-            password = request.headers.get("X-PIR-Password") or ""
-            if password and verify_password(password, settings["auth_password_hash"]):
-                return None
         if path.startswith("/api/"):
             return (
                 jsonify(

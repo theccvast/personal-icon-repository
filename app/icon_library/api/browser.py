@@ -10,6 +10,8 @@ from flask import jsonify, request
 
 from .. import candidates, db, dispatcher, errors, materialize
 from ..search import from_browser
+from ..integrations.homepage import adapter as homepage_adapter
+from ..integrations.homepage.safe_write import SafeWriteError
 from . import api_bp, current_paths
 
 
@@ -57,7 +59,9 @@ def browser_init():
             "position": position,
             "total": len(candidate_list),
         },
-        "homepage_data": {},
+        "homepage_data": homepage_adapter.homepage_init_data(
+            paths, url=body.get("url"), name=body.get("title"), href=body.get("url")
+        ),
         "filename_preflight": _filename_preflight(paths, context),
     })
 
@@ -86,8 +90,24 @@ def browser_submit():
     except materialize.SaveError as error:
         raise errors.ApiError(400, error.code, str(error)) from error
     icon_id = saved["icon_id"]
+    homepage_result = {"written": False}
+    try:
+        homepage_adapter.write_bookmark(
+            paths,
+            group=bookmark.get("group") or "",
+            name=bookmark.get("name") or "",
+            href=bookmark.get("href") or "",
+            icon_id=icon_id,
+            description=bookmark.get("description"),
+            abbr=bookmark.get("abbr"),
+        )
+        homepage_result = {"written": True}
+    except homepage_adapter.IntegrationNotReady:
+        homepage_result = {"written": False, "code": "integration_not_ready"}
+    except SafeWriteError as error:
+        homepage_result = {"written": False, "code": error.code}
     return jsonify({
         "icon_id": icon_id,
-        "stable_url": "/I_" + icon_id,
-        "homepage": {"written": False},  # Phase T 后接入
+        "stable_url": "/" + icon_id,
+        "homepage": homepage_result,
     })

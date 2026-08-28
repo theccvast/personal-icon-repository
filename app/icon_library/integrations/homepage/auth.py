@@ -1,0 +1,90 @@
+"""Browser Extension Access Auth（T-013）。
+
+专门面向 Browser Extension 的 API guard，使用与 PIR 登录密码**独立**的
+``browser_extension_password_hash``（存于 Homepage Adapter 独立配置）。
+
+范围：
+- 只作用于 ``/api/browser/`` 前缀，且仅允许 Extension 所需 endpoint；
+- 不引入 role / scope / OAuth / refresh token / device flow；
+- 通过 Extension 认证无法触及 PIR 管理面（删除 Source / Icon 等）。
+"""
+
+from flask import jsonify, request
+
+from ...auth import verify_password
+from .config import read_config
+
+# Extension 允许调用的固定 API surface（method, path 前缀幂等判断）
+ALLOWED_ENDPOINTS = {
+    ("POST", "/api/browser/init"),
+    ("POST", "/api/browser/submit"),
+}
+
+
+def _extension_config(paths) -> dict:
+    return read_config(paths)
+
+
+def extension_enabled(paths) -> bool:
+    """Browser Extension Access 是否已启用。"""
+    return bool(_extension_config(paths).get("browser_extension_enabled"))
+
+
+def check_extension_auth(paths) -> tuple[bool, str]:
+    """校验当前请求是否为合法 Browser Extension 访问。
+
+    返回 (ok, error_code)。仅处理 /api/browser/*；其他路径不受影响。
+    """
+    if not extension_enabled(paths):
+        return False, "extension_disabled"
+    password_hash = _extension_config(paths).get("browser_extension_password_hash")
+    if not password_hash:
+        return False, "extension_password_missing"
+    password = request.headers.get("X-PIR-Password") or ""
+    if not password:
+        return False, "unauthorized"
+    if not verify_password(password, password_hash):
+        return False, "unauthorized"
+    return True, ""
+
+
+def is_allowed_endpoint() -> bool:
+    key = (request.method, request.path)
+    return key in ALLOWED_ENDPOINTS
+
+
+def register_extension_guard(app) -> None:
+    """注册 Browser Extension 专用 guard（只拦 /api/browser/*）。"""
+
+    @app.before_request
+    def extension_guard():
+        path = request.path
+        if not path.startswith("/api/browser/"):
+            return None
+        paths = app.extensions["icon_library"]["paths"]
+        # 仅在 Enable 时才由本 guard 接管；否则回退原 auth guard（向后兼容）。
+        if not extension_enabled(paths):
+            return None
+        if not is_allowed_endpoint():
+            return (
+                jsonify(
+                    {
+                        "error": {
+                            "code": "forbidden",
+                            "message": "该接口不在 Browser Extension 允许范围内",
+                        }
+                    }
+                ),
+                403,
+            )
+        ok, code = check_extension_auth(paths)
+        if ok:
+            return None
+        message = {
+            "extension_password_missing": "Browser Extension 密码未配置",
+            "unauthorized": "未认证或密码错误",
+        }.get(code, "未认证")
+        return (
+            jsonify({"error": {"code": code, "message": message}}),
+            401 if code == "unauthorized" else 403,
+        )

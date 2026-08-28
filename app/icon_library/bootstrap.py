@@ -80,6 +80,11 @@ def create_app(paths: AppPaths | None = None) -> Flask:
     register_api(app)
     register_assets(app)
     register_auth_guard(app)
+    try:
+        from .integrations.homepage.auth import register_extension_guard
+        register_extension_guard(app)
+    except Exception:
+        logger.warning("注册 Browser Extension guard 失败", exc_info=True)
     register_pages(app)
 
     @app.context_processor
