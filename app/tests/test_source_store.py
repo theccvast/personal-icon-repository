@@ -93,6 +93,57 @@ def test_delete_source(initialized, fake_provider):
     assert exc.value.code == "source_not_found"
 
 
+def test_list_enabled_sources_returns_enabled_with_parsed_config(initialized, fake_provider):
+    on = source.create_source(
+        initialized, name="on", source_type="git", provider_type="fake",
+        config={"repository_url": "https://github.com/a/b"},
+    )
+    off = source.create_source(
+        initialized, name="of", source_type="git", provider_type="fake",
+        config={"repository_url": "https://github.com/c/d"},
+    )
+    source.update_source(initialized, off["source_id"], enabled=False)
+    enabled = source.list_enabled_sources(initialized)
+    ids = {item["source_id"] for item in enabled}
+    assert on["source_id"] in ids
+    assert off["source_id"] not in ids
+    for item in enabled:
+        assert isinstance(item["config"], dict)
+
+
+def test_dispatcher_config_route_through_sourcestore(initialized):
+    """B-007：dispatcher 经 SourceStore 取 config，传给 provider 的必须是 dict。"""
+    seen = {}
+
+    class _Recorder(_FakeProvider):
+        def search(self, context, source):
+            seen["config"] = source["config"]
+            return super().search(context, source)
+
+    register_provider(
+        _Recorder(
+            "rec",
+            results=[
+                RawResult(
+                    provider_type="rec",
+                    source_id="S_aaaaaaaa",
+                    display_name="r",
+                    fetch_locator={},
+                )
+            ],
+        )
+    )
+    source.create_source(
+        initialized, name="r", source_type="git", provider_type="rec",
+        config={"repository_url": "https://github.com/a/b"},
+    )
+    from icon_library.search import from_advanced
+
+    dispatcher.dispatch_search(initialized, from_advanced(name="nope"), deadline=1.0)
+    assert isinstance(seen["config"], dict)
+    assert seen["config"].get("repository_url") == "https://github.com/a/b"
+
+
 def test_dispatcher_parallel_local_and_remote(initialized, fake_provider, tmp_path):
     source.create_source(initialized, name="x", source_type="git", provider_type="fake")
     from icon_library.search import from_advanced

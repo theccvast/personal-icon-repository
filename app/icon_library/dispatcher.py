@@ -8,15 +8,14 @@ Phase O 承接。
 """
 
 import concurrent.futures
-import json
 import logging
 
-from . import db
 from . import resolvers
 from .config import AppPaths
 from .providers import get_provider
 from .search import search_local
 from .search.context import CanonicalSearchContext
+from .source import list_enabled_sources
 
 logger = logging.getLogger(__name__)
 
@@ -24,20 +23,7 @@ DEFAULT_DEADLINE_SECONDS = 5.0
 
 
 def _enabled_sources(paths: AppPaths) -> list[dict]:
-    conn = db.connect(paths)
-    try:
-        rows = conn.execute("SELECT * FROM source WHERE enabled = 1").fetchall()
-        result = []
-        for row in rows:
-            item = dict(row)
-            try:
-                item["config"] = json.loads(item["config"] or "{}")
-            except (TypeError, ValueError):
-                item["config"] = {}
-            result.append(item)
-        return result
-    finally:
-        conn.close()
+    return list_enabled_sources(paths)
 
 
 def _run_provider(provider, context: CanonicalSearchContext, source: dict):

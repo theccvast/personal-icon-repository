@@ -53,6 +53,18 @@ def list_sources(paths: AppPaths) -> list[dict]:
     return [_row_to_dict(row) for row in rows]
 
 
+def list_enabled_sources(paths: AppPaths) -> list[dict]:
+    """返回启用中的来源（B-007：Search 层统一经 SourceStore 访问 config）。"""
+    conn = db.connect(paths)
+    try:
+        rows = conn.execute(
+            "SELECT * FROM source WHERE enabled = 1 ORDER BY name, source_id"
+        ).fetchall()
+    finally:
+        conn.close()
+    return [_row_to_dict(row) for row in rows]
+
+
 def get_source(paths: AppPaths, source_id: str) -> dict:
     conn = db.connect(paths)
     try:
