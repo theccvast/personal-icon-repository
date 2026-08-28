@@ -163,5 +163,9 @@ def test_search_api(initialized, tmp_path, client):
     _create(initialized, tmp_path, "github.png")
     resp = client.post("/api/search", json={"origin": "simple", "input": "github"})
     assert resp.status_code == 200
-    items = resp.get_json()["items"]
-    assert items and items[0]["filename"] == "github.png"
+    body = resp.get_json()
+    assert body["group_id"].startswith("grp_")
+    assert body["total"] == 1
+    items = body["items"]
+    assert items and items[0]["display_name"] == "github.png"
+    assert items[0]["origin"] == "local"

@@ -2872,7 +2872,7 @@ Save 不产生第 2 次 GET
 
 # 19. Phase Q — Search API
 
-## [ ] Q-001 Simple Search Endpoint
+## [x] Q-001 Simple Search Endpoint
 
 输入：
 
@@ -2892,7 +2892,7 @@ pagination/group reference
 
 ---
 
-## [ ] Q-002 Advanced Search Endpoint
+## [x] Q-002 Advanced Search Endpoint
 
 使用同一 pipeline。
 
@@ -2907,7 +2907,7 @@ search_advanced()
 
 ---
 
-## [ ] Q-003 Candidate Next Page / Batch Endpoint
+## [x] Q-003 Candidate Next Page / Batch Endpoint
 
 请求：
 
@@ -2929,7 +2929,7 @@ Management UI 可以传较大 batch，但服务端应有合理上限。
 
 ---
 
-## [ ] Q-004 Candidate Resolve API
+## [x] Q-004 Candidate Resolve API
 
 输入：
 

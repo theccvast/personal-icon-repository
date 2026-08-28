@@ -1,0 +1,102 @@
+"""Q-001~Q-004：Search API / 分页补位 / Candidate Resolve。"""
+
+import hashlib
+import io
+
+import pytest
+from PIL import Image
+
+from icon_library import candidates, schema
+from icon_library.publish import publish_create
+
+
+def _png() -> bytes:
+    buf = io.BytesIO()
+    Image.new("RGBA", (8, 8), (0, 255, 0, 255)).save(buf, "PNG")
+    return buf.getvalue()
+
+
+@pytest.fixture
+def initialized(app_paths):
+    schema.initialize(app_paths)
+    return app_paths
+
+
+def _create(initialized, tmp_path, filename):
+    src = tmp_path / "staged.png"
+    src.write_bytes(_png())
+    icon_id = "I_" + hashlib.sha1(filename.encode()).hexdigest()[:8]
+    publish_create(
+        initialized,
+        icon_id=icon_id,
+        filename=filename,
+        content_hash="a" * 64,
+        staged_source=src,
+    )
+    return icon_id
+
+
+def test_simple_search_returns_group(initialized, tmp_path, client):
+    _create(initialized, tmp_path, "github.png")
+    resp = client.post("/api/search", json={"origin": "simple", "input": "github"})
+    assert resp.status_code == 200
+    body = resp.get_json()
+    assert body["group_id"].startswith("grp_")
+    assert body["total"] == 1
+    assert body["items"][0]["display_name"] == "github.png"
+    assert body["items"][0]["origin"] == "local"
+
+
+def test_advanced_search_same_pipeline(initialized, tmp_path, client):
+    _create(initialized, tmp_path, "gitlab.png")
+    resp = client.post("/api/search", json={"origin": "advanced", "name": "gitlab"})
+    assert resp.status_code == 200
+    body = resp.get_json()
+    assert body["items"][0]["display_name"] == "gitlab.png"
+
+
+def test_next_page_backfill(initialized, tmp_path, client):
+    for name in ("github.png", "github2.png", "github3.png"):
+        _create(initialized, tmp_path, name)
+    first = client.post("/api/search", json={"origin": "simple", "input": "github", "target": 1}).get_json()
+    assert len(first["items"]) == 1
+    assert first["position"] == 1
+    nxt = client.post("/api/search/next", json={"group_id": first["group_id"], "position": first["position"]}).get_json()
+    assert len(nxt["items"]) == 2
+    assert nxt["position"] == 3
+    assert nxt["total"] == 3
+
+
+def test_candidate_resolve_local(initialized, tmp_path, client):
+    icon_id = _create(initialized, tmp_path, "github.png")
+    body = client.post("/api/search", json={"origin": "simple", "input": "github"}).get_json()
+    item = body["items"][0]
+    resp = client.post("/api/candidate/resolve", json={"group_id": body["group_id"], "candidate_id": item["candidate_id"]})
+    assert resp.status_code == 200
+    resolved = resp.get_json()
+    assert resolved["resolved"] is True
+    assert resolved["origin"] == "local"
+    assert resolved["icon_id"] == icon_id
+
+
+def test_candidate_resolve_remote_unmaterialized(client):
+    store = candidates.get_store()
+    group_id = store.create_group()
+    store.add_candidate(group_id, candidates.Candidate(candidate_id="cand_rmt", origin="remote", display_name="x.png", fetch_locator={"url": "https://x/x.png"}))
+    resp = client.post("/api/candidate/resolve", json={"group_id": group_id, "candidate_id": "cand_rmt"})
+    assert resp.status_code == 400
+    assert resp.get_json()["error"]["code"] == "candidate_not_materialized"
+
+
+def test_candidate_resolve_group_missing(client):
+    resp = client.post("/api/candidate/resolve", json={"group_id": "grp_nonexist", "candidate_id": "cand_x"})
+    assert resp.status_code == 404
+    assert resp.get_json()["error"]["code"] == "group_not_found"
+
+
+def test_search_next_invalid_position(initialized, tmp_path, client):
+    _create(initialized, tmp_path, "github.png")
+    body = client.post("/api/search", json={"origin": "simple", "input": "github"}).get_json()
+    resp = client.post("/api/search/next", json={"group_id": body["group_id"], "position": -1})
+    assert resp.status_code == 400
+    assert resp.get_json()["error"]["code"] == "invalid_position"

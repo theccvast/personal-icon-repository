@@ -1,35 +1,138 @@
-"""Search 入口 API（Phase J、PRD Search 主线）。
+"""Search 入口 API（Phase Q、Q-001~Q-004）。
 
-接受三种 input_origin：simple / advanced / browser；J 阶段只返回 Local Search
-结果，Remote Source / Provider / Candidate 由后续 Phase K 接入。
+Simple / Advanced / Browser 共用同一 pipeline：dispatcher → Candidate Group →
+按需 Materialize。分页/补位由 `POST /api/search/next` 提供；`POST /api/candidate/resolve`
+只做候选有效性验证，不在本阶段 Save。
 """
 
 from flask import jsonify, request
 
-from ..search import from_advanced, from_browser, normalize_simple, search_local
+from .. import candidates, db, dispatcher, errors, materialize
+from ..search import from_advanced, from_browser, normalize_simple
 from . import api_bp, current_paths
 
+DEFAULT_BATCH = 10
+MAX_BATCH = 50
 
-@api_bp.post("/search")
-def search():
-    body = request.get_json(silent=True) or {}
+
+def _limit(value, maximum: int) -> int:
+    try:
+        val = int(value)
+    except (TypeError, ValueError):
+        val = DEFAULT_BATCH
+    return max(1, min(val, maximum))
+
+
+def _build_context(body):
     origin = (body.get("origin") or body.get("input_origin") or "simple").lower()
     if origin == "advanced":
-        context = from_advanced(
+        return from_advanced(
             name=body.get("name"),
             domain=body.get("domain"),
             keywords=body.get("keywords"),
             description=body.get("description"),
         )
-    elif origin == "browser":
-        context = from_browser(
+    if origin == "browser":
+        return from_browser(
             url=body.get("url"),
             domain=body.get("domain"),
             title=body.get("title"),
             description=body.get("description"),
             icon_hints=body.get("icon_hints"),
         )
-    else:
-        context = normalize_simple(body.get("input") or body.get("raw_input") or "")
-    items = search_local(current_paths(), context)
-    return jsonify({"items": items})
+    return normalize_simple(body.get("input") or body.get("raw_input") or "")
+
+
+def _group_candidates(group_id: str):
+    store = candidates.get_store()
+    group = store.get_group(group_id)
+    if group is None:
+        raise errors.ApiError(404, "group_not_found", "候选组不存在或已过期")
+    return store, group, group.candidates
+
+
+@api_bp.post("/search")
+def search():
+    paths = current_paths()
+    body = request.get_json(silent=True) or {}
+    context = _build_context(body)
+    dispatch_result = dispatcher.dispatch_search(paths, context)
+    group = candidates.build_candidate_group(context, dispatch_result)
+    group_id = group["group_id"]
+    store, _group, cand_list = _group_candidates(group_id)
+    target = _limit(body.get("target") or DEFAULT_BATCH, MAX_BATCH)
+    items, position = materialize.materialize_range_until(
+        paths, group_id, cand_list, store, target=target, start=0
+    )
+    return jsonify({
+        "group_id": group_id,
+        "items": items,
+        "position": position,
+        "total": len(cand_list),
+    })
+
+
+@api_bp.post("/search/next")
+def search_next():
+    paths = current_paths()
+    body = request.get_json(silent=True) or {}
+    group_id = body.get("group_id")
+    store, _group, cand_list = _group_candidates(group_id)
+    try:
+        start = int(body.get("position") or 0)
+    except (TypeError, ValueError):
+        raise errors.ApiError(400, "invalid_position", "position 必须为整数")
+    if start < 0:
+        raise errors.ApiError(400, "invalid_position", "position 必须为非负整数")
+    target = _limit(body.get("target") or DEFAULT_BATCH, MAX_BATCH)
+    items, position = materialize.materialize_range_until(
+        paths, group_id, cand_list, store, target=target, start=start
+    )
+    return jsonify({
+        "group_id": group_id,
+        "items": items,
+        "position": position,
+        "total": len(cand_list),
+    })
+
+
+@api_bp.post("/candidate/resolve")
+def candidate_resolve():
+    paths = current_paths()
+    body = request.get_json(silent=True) or {}
+    group_id = body.get("group_id")
+    candidate_id = body.get("candidate_id")
+    store, _group, cand_list = _group_candidates(group_id)
+    candidate = next((item for item in cand_list if item.candidate_id == candidate_id), None)
+    if candidate is None:
+        raise errors.ApiError(404, "candidate_not_found", "候选不存在")
+
+    if candidate.origin == "local":
+        conn = db.connect(paths)
+        try:
+            row = conn.execute(
+                "SELECT status, file_status FROM icon WHERE icon_id = ?",
+                (candidate.icon_id,),
+            ).fetchone()
+        finally:
+            conn.close()
+        if row is None or row["status"] != "active" or row["file_status"] != "available":
+            raise errors.ApiError(400, "candidate_unavailable", "本地图标不可用")
+        return jsonify({
+            "resolved": True,
+            "origin": "local",
+            "candidate_id": candidate_id,
+            "icon_id": candidate.icon_id,
+            "display_name": candidate.display_name,
+        })
+
+    asset = store.get_materialized(group_id, candidate_id)
+    if asset is None or not asset.temp_original:
+        raise errors.ApiError(400, "candidate_not_materialized", "候选尚未物化")
+    return jsonify({
+        "resolved": True,
+        "origin": "remote",
+        "candidate_id": candidate_id,
+        "display_name": candidate.display_name,
+        "fetch_locator": candidate.fetch_locator,
+    })

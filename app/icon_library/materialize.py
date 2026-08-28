@@ -145,6 +145,33 @@ def materialize_range(paths, group_id, candidate_list, store=None, target: int =
     return results
 
 
+def materialize_range_until(
+    paths,
+    group_id,
+    candidate_list,
+    store=None,
+    target: int = DEFAULT_TARGET,
+    start: int = 0,
+) -> tuple[list[dict], int]:
+    """Q-003：从 `start` 开始物化，返回 `(projections, next_position)`；
+    已物化复用，失败跳过补位直到达标或列表耗尽。"""
+    store = store or candidates.get_store()
+    results = []
+    index = start
+    while index < len(candidate_list) and len(results) < target:
+        candidate = candidate_list[index]
+        asset = store.get_materialized(group_id, candidate.candidate_id)
+        if asset is not None:
+            results.append(_projection(candidate, asset))
+        else:
+            try:
+                results.append(materialize_candidate(paths, candidate, group_id, store))
+            except Exception:
+                pass
+        index += 1
+    return results, index
+
+
 def _all_icon_ids(paths):
     conn = db.connect(paths)
     try:
