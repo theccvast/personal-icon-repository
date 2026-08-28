@@ -43,3 +43,15 @@ def register_pages(app) -> None:
         return render_template(
             "icons.html", active="icons", copy_config=config
         )
+
+    @app.get("/sources")
+    def sources_page():
+        return render_template("sources.html", active="sources")
+
+    @app.get("/pending")
+    def pending_page():
+        return render_template("pending.html", active="pending")
+
+    @app.get("/notifications")
+    def notifications_page():
+        return render_template("notifications.html", active="notifications")

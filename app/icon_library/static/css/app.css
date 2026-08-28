@@ -602,3 +602,22 @@ body.modal-lock { overflow: hidden; }
   max-height: 60vh;
   overflow-y: auto;
 }
+
+/* Phase R 顶部导航 */
+.topnav {
+  display: flex;
+  gap: 4px;
+  padding: 10px 20px;
+  border-bottom: 1px solid var(--border, #e3e5e8);
+  background: var(--surface, #ffffff);
+}
+.topnav-link {
+  padding: 6px 12px;
+  border-radius: 8px;
+  color: var(--text, #1f2328);
+  text-decoration: none;
+}
+.topnav-link.active {
+  background: var(--primary-soft, #eef2ff);
+  font-weight: 600;
+}

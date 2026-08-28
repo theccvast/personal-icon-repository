@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-header"><div><h1 class="page-title">来源管理</h1><p class="page-subtitle">管理搜索来源</p></div></div>
+<div class="card"><div class="card-pad">
+  <h2>添加 Git/API 来源</h2>
+  <div class="form-row">
+    <input id="source-url" class="input" placeholder="https://github.com/owner/repo" type="text">
+    <button id="preflight-btn" class="btn btn-primary" type="button">读取目录</button>
+  </div>
+  <div id="preflight-result" hidden>
+    <p>默认分支：<span id="preflight-branch"></span></p>
+    <div id="preflight-dirs" class="format-checks"></div>
+    <button id="create-source-btn" class="btn btn-primary" type="button">确认创建</button>
+  </div>
+</div></div>
+<div id="source-list"></div>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/sources.js') }}"></script>
+{% endblock %}

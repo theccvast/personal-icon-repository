@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-header"><div><h1 class="page-title">待处理</h1><p class="page-subtitle">当前仍未解决的问题</p></div></div>
+<div id="pending-list"></div>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/pending.js') }}"></script>
+{% endblock %}

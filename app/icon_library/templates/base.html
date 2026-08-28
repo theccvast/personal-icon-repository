@@ -11,6 +11,12 @@
 </head>
 <body>
   <div class="app-shell">
+    <nav class="topnav" aria-label="主导航">
+      <a class="topnav-link {% if request.path == '/icons' %}active{% endif %}" href="/icons">图标</a>
+      <a class="topnav-link {% if request.path == '/sources' %}active{% endif %}" href="/sources">来源</a>
+      <a class="topnav-link {% if request.path == '/pending' %}active{% endif %}" href="/pending">待处理</a>
+      <a class="topnav-link {% if request.path == '/notifications' %}active{% endif %}" href="/notifications">通知</a>
+    </nav>
     <main class="main">
       {% block content %}{% endblock %}
     </main>

@@ -1,73 +1,109 @@
-"""图标对象管理 API（PRD 13.2）。批次 4 覆盖 Upload；批次 6 扩展 Git 删除；批次 8 增加列表与改名。"""
+"""图标对象管理 API（PRD 13.2、Phase R R-002）。
+
+2.0 新模型：`GET /api/icons` 列出 Local Icon Object（新 `icon` 表），支持
+status=active/trashed/all、按 filename 搜索、分页；Rename 走 `publish_rename`；
+source 从 `formal_path` 定位。Trash / Restore / Permanent Delete / Thumbnail
+沿用新模型入口。
+"""
 
 from flask import Response, jsonify, request, send_file
 
-from .. import db, errors, thumbnails, uploads
+from .. import db, errors, thumbnails
 from ..content import content_type
 from ..icons.storage import formal_path
 from ..ids import normalize_external_id
-from ..libraries import icons, icons_query
 from ..names import derived_format
-from ..publish import publish_permanent_delete
+from ..publish import publish_permanent_delete, publish_rename
 from ..trash import restore_icon, trash_icon
 from ..transactions import transaction
-from . import api_bp, current_paths, current_unavailable
+from . import api_bp, current_paths
+
+
+def _icon_item(row) -> dict:
+    return {
+        "icon_id": row["icon_id"],
+        "filename": row["filename"],
+        "format": derived_format(row["filename"]),
+        "status": row["status"],
+        "file_status": row["file_status"],
+        "content_hash": row["content_hash"],
+        "source_url": row["source_url"],
+    }
+
+
+def _positive_int(value, default, name, *, allow_zero=False):
+    if value is None or value == "":
+        return default
+    try:
+        number = int(value)
+    except (TypeError, ValueError):
+        raise errors.ApiError(400, "invalid_pagination", "分页参数必须是整数")
+    if number < 0 or (number == 0 and not allow_zero):
+        raise errors.ApiError(400, "invalid_pagination", "分页参数必须为正整数")
+    return number
 
 
 @api_bp.get("/icons")
 def list_icons():
-    args = request.args
     paths = current_paths()
-    unavailable = current_unavailable()
-    source = icons_query.normalize_source(args.get("source"))
-    if source in unavailable:
-        raise errors.ApiError(503, "core_unavailable", unavailable[source])
-    exclude = frozenset(unavailable) if source == "all" else None
-    result = icons_query.query_icons(
-        paths,
-        page_size=icons_query.normalize_page_size(args.get("page_size")),
-        page=icons_query.normalize_page(args.get("page")),
-        source=source,
-        q=args.get("q") or "",
-        fields=icons_query.normalize_fields(args.get("fields")),
-        formats=icons_query.normalize_formats(args.get("formats")),
-        initial=icons_query.normalize_initial(args.get("initial")),
-        after_display_name=args.get("after_display_name"),
-        after_icon_id=args.get("after_icon_id"),
-        exclude_libraries=exclude,
-    )
-    return jsonify(result)
+    args = request.args
+    status = args.get("status") or "active"
+    if status not in ("active", "trashed", "all"):
+        raise errors.ApiError(400, "invalid_status", "status 必须为 active/trashed/all")
+    page_size = min(_positive_int(args.get("page_size"), 60, "page_size"), 180)
+    page = max(1, _positive_int(args.get("page"), 1, "page", allow_zero=True))
+    offset = (page - 1) * page_size
+    q = (args.get("q") or "").strip()
+
+    where = []
+    params = []
+    if status != "all":
+        where.append("status = ?")
+        params.append(status)
+    if q:
+        where.append("filename LIKE ? ESCAPE '\\' COLLATE NOCASE")
+        params.append(f"%{q}%")
+    where_sql = f" WHERE {' AND '.join(where)}" if where else ""
+
+    conn = db.connect(paths)
+    try:
+        total = conn.execute(
+            f"SELECT COUNT(*) FROM icon{where_sql}", params
+        ).fetchone()[0]
+        rows = conn.execute(
+            f"SELECT * FROM icon{where_sql}"
+            " ORDER BY filename COLLATE NOCASE, icon_id"
+            " LIMIT ? OFFSET ?",
+            params + [page_size, offset],
+        ).fetchall()
+    finally:
+        conn.close()
+    return jsonify({
+        "items": [_icon_item(row) for row in rows],
+        "page": page,
+        "page_size": page_size,
+        "total": total,
+    })
 
 
 @api_bp.patch("/icons/<raw_id>")
 def rename_icon(raw_id):
     paths = current_paths()
     icon_id = _normalize_icon_id(raw_id)
-    conn = db.connect(paths)
-    try:
-        row = conn.execute(
-            "SELECT library_id FROM icon WHERE icon_id = ?", (icon_id,)
-        ).fetchone()
-    finally:
-        conn.close()
-    if row is None:
-        raise errors.ApiError(404, "icon_not_found", "图标不存在")
-    _ensure_icon_available(row["library_id"])
-    if row["library_id"] == "upload":
-        raise errors.ApiError(
-            400, "unsupported_icon_source", "Upload 图标不支持改名"
-        )
     body = request.get_json(silent=True) or {}
-    unknown = set(body) - {"display_name"}
+    unknown = set(body) - {"filename"}
     if unknown:
-        raise errors.ApiError(400, "unknown_field", "仅支持修改 display_name")
-    display_name = body.get("display_name")
-    if not isinstance(display_name, str) or not display_name.strip():
-        raise errors.ApiError(400, "invalid_display_name", "显示名称不能为空")
-    display_name = display_name.strip()
-    return jsonify(
-        icons.rename_icon(paths, row["library_id"], icon_id, display_name)
-    )
+        raise errors.ApiError(400, "unknown_field", "仅支持修改 filename")
+    new_filename = body.get("filename")
+    if not isinstance(new_filename, str) or not new_filename.strip():
+        raise errors.ApiError(400, "invalid_filename", "文件名不能为空")
+    try:
+        publish_rename(paths, icon_id=icon_id, new_filename=new_filename.strip())
+    except ValueError as error:
+        message = str(error)
+        code = "conflict_name_exists" if "已存在" in message else "invalid_filename"
+        raise errors.ApiError(409, code, message) from error
+    return jsonify({"icon_id": icon_id, "filename": new_filename.strip()})
 
 
 @api_bp.get("/icons/<raw_id>/thumbnail")
@@ -90,34 +126,13 @@ def icon_thumbnail(raw_id):
 def icon_source(raw_id):
     paths = current_paths()
     icon_id = _normalize_icon_id(raw_id)
-    icon = uploads.get_icon(paths, icon_id)
+    icon = _get_icon(paths, icon_id)
     if icon is None:
         raise errors.ApiError(404, "icon_not_found", "图标不存在")
-    _ensure_icon_available_by_id(icon_id)
-    location = uploads.get_location(paths, icon_id)
-    if location is None:
-        raise errors.ApiError(404, "icon_file_missing", "图标文件不存在")
-    conn = db.connect(paths)
-    try:
-        lib = conn.execute(
-            "SELECT directory_name FROM library WHERE library_id = ?",
-            (location["library_id"],),
-        ).fetchone()
-    finally:
-        conn.close()
-    if location["library_id"] != "upload" and lib is None:
-        raise errors.ApiError(404, "icon_file_missing", "图标文件不存在")
-    source = uploads.resolve_icon_source_file(
-        paths,
-        {
-            "library_id": location["library_id"],
-            "local_path": location["local_path"],
-            "directory_name": lib["directory_name"] if lib else None,
-        },
-    )
+    source = formal_path(paths, icon)
     if not source.is_file():
         raise errors.ApiError(404, "icon_file_missing", "图标文件不存在")
-    return send_file(source, mimetype=content_type(derived_format(icon["original_name"])))
+    return send_file(source, mimetype=content_type(derived_format(icon["filename"])))
 
 
 @api_bp.delete("/icons/<raw_id>")
@@ -179,22 +194,3 @@ def _get_icon(paths, icon_id: str):
         ).fetchone()
     finally:
         conn.close()
-
-
-def _ensure_icon_available_by_id(icon_id: str) -> None:
-    paths = current_paths()
-    conn = db.connect(paths)
-    try:
-        row = conn.execute(
-            "SELECT library_id FROM icon WHERE icon_id = ?", (icon_id,)
-        ).fetchone()
-    finally:
-        conn.close()
-    if row is not None:
-        _ensure_icon_available(row["library_id"])
-
-
-def _ensure_icon_available(library_id: str) -> None:
-    summary = current_unavailable().get(library_id)
-    if summary is not None:
-        raise errors.ApiError(503, "core_unavailable", summary)

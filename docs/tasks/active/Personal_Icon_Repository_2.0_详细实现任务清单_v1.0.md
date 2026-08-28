@@ -2948,7 +2948,7 @@ candidate_id
 
 # 20. Phase R — Management UI
 
-## [ ] R-001 保留 Jinja + 原生 JS
+## [x] R-001 保留 Jinja + 原生 JS
 
 不要引入 SPA Framework。
 
@@ -2956,7 +2956,7 @@ candidate_id
 
 ---
 
-## [ ] R-002 Local Icon Gallery
+## [x] R-002 Local Icon Gallery
 
 列表显示至少：
 
@@ -2977,7 +2977,7 @@ candidate_id
 
 ---
 
-## [ ] R-003 Simple Search UI
+## [x] R-003 Simple Search UI
 
 输入一个普通搜索框。
 
@@ -2991,7 +2991,7 @@ Candidate 结果：
 
 ---
 
-## [ ] R-004 Advanced Search UI
+## [x] R-004 Advanced Search UI
 
 字段：
 
@@ -3008,7 +3008,7 @@ description
 
 ---
 
-## [ ] R-005 Candidate Lazy Loading
+## [x] R-005 Candidate Lazy Loading
 
 Management UI：
 
@@ -3022,7 +3022,7 @@ Grid / continuous load
 
 ---
 
-## [ ] R-006 Source Management
+## [x] R-006 Source Management
 
 显示：
 
@@ -3044,7 +3044,7 @@ Builtin 不显示 delete。
 
 ---
 
-## [ ] R-007 Git Source Add Flow
+## [x] R-007 Git Source Add Flow
 
 UI：
 
@@ -3064,7 +3064,7 @@ UI：
 
 ---
 
-## [ ] R-008 Source Browse
+## [x] R-008 Source Browse
 
 只对后端声明/实现可枚举 Provider展示 Browse 入口。
 
@@ -3072,7 +3072,7 @@ UI：
 
 ---
 
-## [ ] R-009 Trash UI
+## [x] R-009 Trash UI
 
 显示：
 
@@ -3085,7 +3085,7 @@ Retention 到期与“物理删除已完成”要在文案上区分。
 
 ---
 
-## [ ] R-010 Pending UI
+## [x] R-010 Pending UI
 
 按 kind 展示不同动作。
 
@@ -3099,7 +3099,7 @@ Retry / Ignore
 
 ---
 
-## [ ] R-011 Notification UI
+## [x] R-011 Notification UI
 
 保留：
 

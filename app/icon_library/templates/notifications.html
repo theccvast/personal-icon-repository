@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-header">
+  <div><h1 class="page-title">通知</h1><p class="page-subtitle">历史事件</p></div>
+  <div class="detail-actions">
+    <button id="mark-all-read" class="btn btn-outline" type="button">全部已读</button>
+    <a id="unread-only" class="btn btn-outline" type="button" href="?unread=1">只看未读</a>
+  </div>
+</div>
+<div id="notification-list"></div>
+<div id="notification-pager"></div>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/notifications.js') }}"></script>
+{% endblock %}
