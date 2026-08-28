@@ -73,6 +73,7 @@ def create_app(paths: AppPaths | None = None) -> Flask:
     from .api import register_api
     from .assets import register_assets
     from .auth import register_auth_guard
+    from . import github_provider  # noqa: F401  注册内置 Provider
     from .pages import register_pages
 
     register_api(app)

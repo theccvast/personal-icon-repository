@@ -2299,7 +2299,7 @@ url/domain
 
 # 14. Phase L — GitHub Source
 
-## [ ] L-001 复用 `git_url.py`
+## [x] L-001 复用 `git_url.py`
 
 保留：
 
@@ -2312,7 +2312,7 @@ url/domain
 
 ---
 
-## [ ] L-002 GitHub Add Source — 远端预检
+## [x] L-002 GitHub Add Source — 远端预检
 
 在正式创建 Source 前：
 
@@ -2332,7 +2332,7 @@ repository URL
 
 ---
 
-## [ ] L-003 GitHub Source 配置
+## [x] L-003 GitHub Source 配置
 
 Provider config 至少表达：
 
@@ -2353,7 +2353,7 @@ search_dirs add/remove
 
 ---
 
-## [ ] L-004 GitHub Retrieval 不做 Clone Mirror
+## [x] L-004 GitHub Retrieval 不做 Clone Mirror
 
 禁止调用旧：
 
@@ -2375,7 +2375,7 @@ GitHub public metadata / tree / contents API
 
 ---
 
-## [ ] L-005 search_dirs 限根一级目录
+## [x] L-005 search_dirs 限根一级目录
 
 UI 和后端都必须校验：
 
@@ -2386,7 +2386,7 @@ UI 和后端都必须校验：
 
 ---
 
-## [ ] L-006 Filename / Path Search
+## [x] L-006 Filename / Path Search
 
 GitHub Source 的基础检索：
 
@@ -2401,7 +2401,7 @@ path
 
 ---
 
-## [ ] L-007 Structured Reader
+## [x] L-007 Structured Reader
 
 实现：
 
@@ -2425,7 +2425,7 @@ aliases/tags/category...
 
 ---
 
-## [ ] L-008 GitHub Browse
+## [x] L-008 GitHub Browse
 
 因为 Git Source 可枚举：
 

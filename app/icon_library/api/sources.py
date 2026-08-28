@@ -6,6 +6,7 @@
 from flask import jsonify, request
 
 from .. import errors, source
+from .. import github_provider
 from ..ids import normalize_external_id
 from . import api_bp, current_paths
 
@@ -34,6 +35,13 @@ def create_source():
         builtin=False,
     )
     return jsonify(item), 201
+
+
+@api_bp.post("/sources/preflight")
+def preflight_source():
+    body = request.get_json(silent=True) or {}
+    result = github_provider.preflight(body.get("repository_url"))
+    return jsonify(result)
 
 
 @api_bp.patch("/sources/<raw_id>")

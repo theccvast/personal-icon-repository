@@ -8,6 +8,7 @@ Phase O 承接。
 """
 
 import concurrent.futures
+import json
 import logging
 
 from . import db
@@ -25,7 +26,15 @@ def _enabled_sources(paths: AppPaths) -> list[dict]:
     conn = db.connect(paths)
     try:
         rows = conn.execute("SELECT * FROM source WHERE enabled = 1").fetchall()
-        return [dict(row) for row in rows]
+        result = []
+        for row in rows:
+            item = dict(row)
+            try:
+                item["config"] = json.loads(item["config"] or "{}")
+            except (TypeError, ValueError):
+                item["config"] = {}
+            result.append(item)
+        return result
     finally:
         conn.close()
 
