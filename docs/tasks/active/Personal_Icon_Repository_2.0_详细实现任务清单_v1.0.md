@@ -2443,7 +2443,7 @@ Browse Result 最终仍走 Candidate / Materialization，不直接保存。
 
 # 15. Phase M — 三个 API Provider
 
-## [ ] M-001 Iconify Provider
+## [x] M-001 Iconify Provider
 
 实现：
 
@@ -2478,7 +2478,7 @@ https://api.iconify.design/{prefix}/{name}.svg
 
 ---
 
-## [ ] M-002 Iconify License Metadata 不成为阻塞
+## [x] M-002 Iconify License Metadata 不成为阻塞
 
 可以保存 collection metadata 作为辅助。
 
@@ -2492,7 +2492,7 @@ https://api.iconify.design/{prefix}/{name}.svg
 
 ---
 
-## [ ] M-003 Grida Provider
+## [x] M-003 Grida Provider
 
 实现：
 
@@ -2518,7 +2518,7 @@ description
 
 ---
 
-## [ ] M-004 Open Icon Provider
+## [x] M-004 Open Icon Provider
 
 优先：
 
@@ -2545,7 +2545,7 @@ SVG：
 
 ---
 
-## [ ] M-005 Provider Failure Isolation
+## [x] M-005 Provider Failure Isolation
 
 分别模拟三个 API：
 
