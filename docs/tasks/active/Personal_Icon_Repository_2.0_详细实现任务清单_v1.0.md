@@ -3589,7 +3589,7 @@ device flow
 
 # 23. Phase U — API Surface 收口
 
-## [ ] U-001 重写 `/api/icons`
+## [x] U-001 重写 `/api/icons`
 
 旧 API 当前仍返回：
 
@@ -3606,7 +3606,7 @@ source_path
 
 ---
 
-## [ ] U-002 新增 `/api/sources`
+## [x] U-002 新增 `/api/sources`
 
 替代：
 
@@ -3642,7 +3642,7 @@ API 字段用 Source / Provider 语义。
 
 ---
 
-## [ ] U-005 API Error Contract
+## [x] U-005 API Error Contract
 
 继续保留当前：
 

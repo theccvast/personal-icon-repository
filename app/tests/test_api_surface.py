@@ -1,0 +1,116 @@
+"""Phase U：API Surface 收口防回归（U-001 / U-002 / U-005）。"""
+
+import hashlib
+import io
+
+import pytest
+from PIL import Image
+
+from icon_library import schema, source
+from icon_library.publish import publish_create
+
+
+def _png() -> bytes:
+    buf = io.BytesIO()
+    Image.new("RGBA", (8, 8), (0, 255, 0, 255)).save(buf, "PNG")
+    return buf.getvalue()
+
+
+@pytest.fixture
+def initialized(app_paths):
+    schema.initialize(app_paths)
+    return app_paths
+
+
+def _create_icon(initialized, tmp_path, filename):
+    src = tmp_path / "staged.png"
+    src.write_bytes(_png())
+    icon_id = "I_" + hashlib.sha1(filename.encode()).hexdigest()[:8]
+    publish_create(
+        initialized,
+        icon_id=icon_id,
+        filename=filename,
+        content_hash="a" * 64,
+        staged_source=src,
+    )
+    return icon_id
+
+
+# ---- U-001：/api/icons 列表必须是 Local Icon Object 语义，不暴露旧 Library 字段 ----
+
+
+def test_icons_list_uses_object_semantics_no_old_fields(initialized, tmp_path, client):
+    _create_icon(initialized, tmp_path, "github.png")
+    items = client.get("/api/icons?status=all").get_json()["items"]
+    assert len(items) == 1
+    item = items[0]
+    # 2.0 Local Icon Object 字段
+    assert set(item) == {
+        "icon_id",
+        "filename",
+        "format",
+        "status",
+        "file_status",
+        "content_hash",
+        "source_url",
+    }
+    # 不得暴露旧 Library 字段
+    for old in ("library_id", "source_status", "user_status", "source_path"):
+        assert old not in item, f"/api/icons 不应暴露旧字段 {old}"
+
+
+# ---- U-002：/api/sources 使用 Source / Provider 语义 ----
+
+
+def _create_source(initialized):
+    return source.create_source(
+        initialized,
+        name="github",
+        source_type="git",
+        provider_type="github",
+        config={"repository_url": "https://github.com/a/b"},
+    )
+
+
+def test_sources_list_uses_source_provider_semantics(initialized, client):
+    _create_source(initialized)
+    items = client.get("/api/sources").get_json()["items"]
+    assert len(items) == 1
+    item = items[0]
+    # Source/Provider 语义字段
+    assert "source_id" in item
+    assert "name" in item
+    assert item["source_type"] == "git"
+    assert item["provider_type"] == "github"
+    assert "enabled" in item
+    assert "builtin" in item
+    assert "config" in item
+    # 不得暴露旧 Library 字段（替代 /api/libraries）
+    for old in ("library_id", "sync_status", "auto_sync_enabled", "sync_dirs"):
+        assert old not in item, f"/api/sources 不应暴露旧 Library 字段 {old}"
+
+
+def test_sources_delete_and_toggle(initialized, client):
+    item = _create_source(initialized)
+    sid = item["source_id"]
+    # toggle disabled
+    updated = client.patch(f"/api/sources/{sid}", json={"enabled": False}).get_json()
+    # enabled 持久化为 0/1 整数；停用即假值
+    assert not updated["enabled"]
+    # delete
+    resp = client.delete(f"/api/sources/{sid}")
+    assert resp.status_code == 204
+    assert client.get("/api/sources").get_json()["items"] == []
+
+
+# ---- U-005：统一错误契约 {error:{code,message,details}} ----
+
+
+def test_api_error_contract_uniform(initialized, client):
+    # 传入未知字段，触发 update_settings 的 400 + ApiError
+    resp = client.patch("/api/settings", json={"bogus_field": 1})
+    assert resp.status_code == 400
+    body = resp.get_json()
+    assert set(body.keys()) == {"error"}
+    assert set(body["error"].keys()) == {"code", "message", "details"}
+    assert body["error"]["code"] == "unknown_field"
