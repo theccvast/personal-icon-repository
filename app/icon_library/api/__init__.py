@@ -26,8 +26,8 @@ def current_unavailable() -> dict:
 
 
 from . import (  # noqa: E402  （依赖上方已定义的 api_bp）
-    auth, checks, duplicate_ignore, icons, libraries, notifications, pending,
-    search, settings, sources, sync, uploads,
+    auth, browser, checks, duplicate_ignore, icons, libraries, notifications,
+    pending, search, settings, sources, sync, uploads,
 )
 
 

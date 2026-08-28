@@ -148,6 +148,20 @@ class CandidateGroupStore:
                 raise KeyError(group_id)
             group.temp_paths.append(path)
 
+    def locate_candidate(
+        self, candidate_id: str
+    ) -> tuple[str, Candidate, MaterializedAsset | None] | None:
+        """按 candidate_id 反查 (group_id, candidate, materialized_asset)。"""
+        with self._lock:
+            for group_id, group in self._groups.items():
+                candidate = next(
+                    (item for item in group.candidates if item.candidate_id == candidate_id),
+                    None,
+                )
+                if candidate is not None:
+                    return group_id, candidate, group.materialized.get(candidate_id)
+        return None
+
     def close_group(self, group_id: str) -> None:
         """O-006：用户取消 / 新 Search 覆盖 / 完成保存时清理。"""
         with self._lock:

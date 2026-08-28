@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>PIR</title>
+<link rel="stylesheet" href="popup.css"></head>
+<body class="popup">
+  <header>
+    <strong>Personal Icon Repository</strong>
+    <button id="options-link" class="btn btn-outline btn-sm" type="button">设置</button>
+  </header>
+  <div id="facts" class="muted"></div>
+  <button id="init" class="btn btn-primary" type="button">搜索并获取候选</button>
+  <div id="candidates"></div>
+  <button id="more" class="btn btn-outline" type="button" hidden>加载更多</button>
+  <hr>
+  <details open><summary>Bookmark</summary>
+    <label>分组<input id="group" type="text" placeholder="My Group"></label>
+    <label>名称<input id="name" type="text"></label>
+    <label>地址<input id="href" type="text"></label>
+    <label>描述<input id="description" type="text"></label>
+    <button id="submit" class="btn btn-primary" type="button">提交 Bookmark</button>
+  </details>
+  <p id="status" class="muted"></p>
+  <script src="../shared/pir.js"></script>
+  <script src="popup.js"></script>
+</body></html>

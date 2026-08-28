@@ -172,6 +172,10 @@ def register_auth_guard(app) -> None:
             return None
         if session_valid(request.cookies.get(SESSION_COOKIE)):
             return None
+        if path.startswith("/api/browser/"):
+            password = request.headers.get("X-PIR-Password") or ""
+            if password and verify_password(password, settings["auth_password_hash"]):
+                return None
         if path.startswith("/api/"):
             return (
                 jsonify(

@@ -3114,7 +3114,7 @@ Notification 不提供“解决问题”按钮。
 
 # 21. Phase S — Browser Extension（新增）
 
-## [ ] S-001 新建 Extension 目录
+## [x] S-001 新建 Extension 目录
 
 建议：
 
@@ -3131,7 +3131,7 @@ browser-extension/
 
 ---
 
-## [ ] S-002 Manifest V3 最小权限
+## [x] S-002 Manifest V3 最小权限
 
 只申请完成：
 
@@ -3154,7 +3154,7 @@ bookmarks
 
 ---
 
-## [ ] S-003 Browser Native favicon 优先
+## [x] S-003 Browser Native favicon 优先
 
 先取浏览器已经解析好的 favicon。
 
@@ -3166,7 +3166,7 @@ bookmarks
 
 ---
 
-## [ ] S-004 DOM / Manifest fallback
+## [x] S-004 DOM / Manifest fallback
 
 只有 Native 不可用时：
 
@@ -3179,7 +3179,7 @@ bookmarks
 
 ---
 
-## [ ] S-005 Hint 确定性处理
+## [x] S-005 Hint 确定性处理
 
 插件只做：
 
@@ -3193,7 +3193,7 @@ exact URL dedupe
 
 ---
 
-## [ ] S-006 Options
+## [x] S-006 Options
 
 只需要保存：
 
@@ -3208,7 +3208,7 @@ PIR / Homepage Adapter 管理地址
 
 ---
 
-## [ ] S-007 Initialization Request
+## [x] S-007 Initialization Request
 
 提交 Page Context：
 
@@ -3230,7 +3230,7 @@ filename_preflight
 
 ---
 
-## [ ] S-008 Candidate 分页
+## [x] S-008 Candidate 分页
 
 每页：
 
@@ -3248,7 +3248,7 @@ Next：
 
 ---
 
-## [ ] S-009 Bookmark Form
+## [x] S-009 Bookmark Form
 
 固定 Homepage Bookmark 能力，不动态猜 Schema。
 
@@ -3264,7 +3264,7 @@ description?
 
 ---
 
-## [ ] S-010 Group UI
+## [x] S-010 Group UI
 
 UI 可以：
 
@@ -3284,7 +3284,7 @@ bookmark.group
 
 ---
 
-## [ ] S-011 Filename Preflight UX
+## [x] S-011 Filename Preflight UX
 
 后端返回 scoped occupied filenames。
 
@@ -3298,7 +3298,7 @@ bookmark.group
 
 ---
 
-## [ ] S-012 Submit Payload
+## [x] S-012 Submit Payload
 
 必须严格：
 
@@ -3323,7 +3323,7 @@ renamed=true
 
 ---
 
-## [ ] S-013 Chrome / Edge 验收
+## [x] S-013 Chrome / Edge 验收
 
 同一代码包分别：
 

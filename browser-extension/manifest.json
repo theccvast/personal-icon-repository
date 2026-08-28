@@ -1,0 +1,10 @@
+{
+  "manifest_version": 3,
+  "name": "Personal Icon Repository",
+  "version": "0.1.0",
+  "description": "收集网页图标事实并接入 Personal Icon Repository（Chrome / Edge）。",
+  "action": { "default_popup": "popup/popup.html" },
+  "options_page": "options/options.html",
+  "permissions": ["activeTab", "scripting", "storage", "tabs"],
+  "optional_host_permissions": ["http://*/*", "https://*/*"]
+}

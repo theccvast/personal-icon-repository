@@ -1,0 +1,75 @@
+"""S-007 / S-011 / S-012：Browser init / filename_preflight / submit。"""
+
+import hashlib
+import io
+
+import pytest
+from PIL import Image
+
+from icon_library import schema
+from icon_library.publish import publish_create
+
+
+def _png() -> bytes:
+    buf = io.BytesIO()
+    Image.new("RGBA", (8, 8), (0, 255, 0, 255)).save(buf, "PNG")
+    return buf.getvalue()
+
+
+@pytest.fixture
+def initialized(app_paths):
+    schema.initialize(app_paths)
+    return app_paths
+
+
+def _create(initialized, tmp_path, filename):
+    src = tmp_path / "staged.png"
+    src.write_bytes(_png())
+    icon_id = "I_" + hashlib.sha1(filename.encode()).hexdigest()[:8]
+    publish_create(
+        initialized,
+        icon_id=icon_id,
+        filename=filename,
+        content_hash="a" * 64,
+        staged_source=src,
+    )
+    return icon_id
+
+
+def test_browser_init_returns_candidate_and_preflight(initialized, tmp_path, client):
+    _create(initialized, tmp_path, "github.png")
+    resp = client.post("/api/browser/init", json={
+        "url": "https://github.com",
+        "domain": "github.com",
+        "title": "GitHub",
+        "icon_hints": [],
+    })
+    assert resp.status_code == 200
+    body = resp.get_json()
+    assert body["candidate_data"]["group_id"].startswith("grp_")
+    assert body["candidate_data"]["items"][0]["display_name"] == "github.png"
+    assert "github.png" in body["filename_preflight"]
+
+
+def test_browser_submit_uses_candidate(initialized, tmp_path, client):
+    icon_id = _create(initialized, tmp_path, "github.png")
+    init_body = client.post("/api/browser/init", json={
+        "url": "https://github.com",
+        "domain": "github.com",
+        "title": "GitHub",
+        "icon_hints": [],
+    }).get_json()
+    candidate_id = init_body["candidate_data"]["items"][0]["candidate_id"]
+    resp = client.post("/api/browser/submit", json={
+        "bookmark": {
+            "group": "dev",
+            "name": "GitHub",
+            "href": "https://github.com",
+            "icon": candidate_id,
+        },
+        "overrides": {},
+    })
+    assert resp.status_code == 200
+    body = resp.get_json()
+    assert body["icon_id"].startswith("I_")
+    assert body["icon_id"] == icon_id

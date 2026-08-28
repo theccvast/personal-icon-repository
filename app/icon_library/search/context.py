@@ -24,10 +24,12 @@ class CanonicalSearchContext:
     icon_hints: list[str] = field(default_factory=list)
 
     def match_terms(self) -> list[str]:
-        """用于检索的词项：name + keywords（去空去重）。"""
+        """用于检索的词项：name + title + keywords（去空去重）。"""
         terms = []
         if self.name:
             terms.append(self.name)
+        if self.title:
+            terms.append(self.title)
         terms.extend(self.keywords)
         seen = set()
         result = []
