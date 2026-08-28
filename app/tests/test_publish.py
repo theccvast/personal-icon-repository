@@ -4,7 +4,8 @@ import sqlite3
 
 import pytest
 
-from icon_library import db, notifications, schema, transactions
+from icon_library import db, fault, notifications, schema, transactions
+from icon_library.fault import CrashInjected
 from icon_library.config import build_paths
 from icon_library.publish import (
     begin_publish,
@@ -352,3 +353,79 @@ def test_transactions_retain_wal(indexed_paths):
         conn.close()
     assert mode == "wal"
     assert transactions._WAL_CHECKPOINT_THRESHOLD == 64 * 1024 * 1024
+
+
+# ---- A-005：在真实 Local Publish 各崩溃点注入，验证恢复收敛 ----
+
+_CREATE_CRASH_POINTS = [
+    fault.CHECKPOINT_JOURNAL_CREATED,
+    fault.CHECKPOINT_MANIFEST_WRITTEN,
+    fault.CHECKPOINT_STAGED_TO_LIVE,
+    fault.CHECKPOINT_SQLITE_BEFORE_COMMIT,
+    fault.CHECKPOINT_SQLITE_AFTER_COMMIT,
+    fault.CHECKPOINT_CLEANUP_BEFORE_DELETE_JOURNAL,
+]
+
+_PUBLISH_COMMITTED_POINTS = {
+    fault.CHECKPOINT_SQLITE_AFTER_COMMIT,
+    fault.CHECKPOINT_CLEANUP_BEFORE_DELETE_JOURNAL,
+}
+
+
+@pytest.mark.parametrize("point", _CREATE_CRASH_POINTS)
+def test_publish_create_crash_recovery(indexed_paths, tmp_path, crash, point):
+    """A-005：在真实 publish_create 的各可达崩溃点注入，recover 后收敛。"""
+    icon_id = _icon_id()
+    src = _write(tmp_path, "src.png", b"new-content")
+    crash.at(point)
+    with pytest.raises(CrashInjected):
+        publish_create(
+            indexed_paths,
+            icon_id=icon_id,
+            filename="a.png",
+            content_hash="a" * 64,
+            staged_source=src,
+        )
+    crash.clear()
+    assert recover_pending_jobs(indexed_paths) == 0
+    assert _journal_rows(indexed_paths) == []
+    rows = _icon_rows(indexed_paths)
+    live = indexed_paths.objects_dir / "a" / "a.png"
+    if point in _PUBLISH_COMMITTED_POINTS:
+        assert len(rows) == 1
+        assert rows[0]["icon_id"] == icon_id
+        assert rows[0]["filename"] == "a.png"
+        assert rows[0]["content_hash"] == "a" * 64
+        assert live.read_bytes() == b"new-content"
+    else:
+        assert rows == []
+        assert not live.exists()
+
+
+def test_publish_overwrite_crash_after_backup(indexed_paths, tmp_path, crash):
+    """A-005：overwrite 在 live→backup 之后注入，恢复后回到旧内容。"""
+    icon_id = _icon_id()
+    old_src = _write(tmp_path, "old.png", b"old")
+    publish_create(
+        indexed_paths,
+        icon_id=icon_id,
+        filename="a.png",
+        content_hash="a" * 64,
+        staged_source=old_src,
+    )
+    new_src = _write(tmp_path, "new.png", b"new")
+    crash.at(fault.CHECKPOINT_LIVE_FILE_TO_BACKUP)
+    with pytest.raises(CrashInjected):
+        publish_overwrite(
+            indexed_paths,
+            icon_id=icon_id,
+            content_hash="b" * 64,
+            staged_source=new_src,
+        )
+    crash.clear()
+    assert recover_pending_jobs(indexed_paths) == 0
+    assert _journal_rows(indexed_paths) == []
+    rows = _icon_rows(indexed_paths)
+    assert len(rows) == 1
+    assert rows[0]["content_hash"] == "a" * 64
+    assert (indexed_paths.objects_dir / "a" / "a.png").read_bytes() == b"old"

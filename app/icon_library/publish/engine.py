@@ -8,7 +8,7 @@ final SQLite 变更与 journal→committed 必须在同一事务内完成（E-00
 import shutil
 from pathlib import Path
 
-from .. import db
+from .. import db, fault
 from ..config import AppPaths
 from ..filenames import find_icon_id_by_filename
 from ..icons.storage import formal_path
@@ -71,12 +71,18 @@ def _journal_phase(paths: AppPaths, job_id: int):
 def _run_publish(paths: AppPaths, job_id: int, prepare_fn, commit_fn) -> dict:
     job_dir = _job_dir(paths, job_id)
     manifest = None
+    fault.crash_point(fault.CHECKPOINT_JOURNAL_CREATED)
     try:
         manifest = prepare_fn(paths, job_dir)
         manifest_sha = write_manifest(job_dir, manifest)
+        fault.crash_point(fault.CHECKPOINT_MANIFEST_WRITTEN)
         activate_publish(paths, job_id, manifest_sha)
         apply_file_ops(paths, job_dir, manifest)
+        fault.crash_point(fault.CHECKPOINT_SQLITE_BEFORE_COMMIT)
         commit_fn(paths, job_id, manifest)
+        fault.crash_point(fault.CHECKPOINT_SQLITE_AFTER_COMMIT)
+    except fault.CrashInjected:
+        raise
     except BaseException:
         _recover_publish_failure(paths, job_id, job_dir, manifest)
         raise
@@ -94,7 +100,10 @@ def _recover_publish_failure(paths: AppPaths, job_id: int, job_dir: Path, manife
 def _cleanup_after_commit(paths: AppPaths, job_id: int) -> None:
     try:
         cleanup_job(_job_dir(paths, job_id))
+        fault.crash_point(fault.CHECKPOINT_CLEANUP_BEFORE_DELETE_JOURNAL)
         delete_journal(paths, job_id)
+    except fault.CrashInjected:
+        raise
     except Exception:
         # committed 状态：保留残留清理上下文，交由下次启动 recovery 处理
         pass

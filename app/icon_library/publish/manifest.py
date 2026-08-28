@@ -11,6 +11,7 @@ import shutil
 import tempfile
 from pathlib import Path
 
+from .. import fault
 from ..config import AppPaths
 
 MANIFEST_NAME = "manifest.json"
@@ -66,20 +67,24 @@ def apply_file_ops(paths: AppPaths, job_dir: Path, manifest: dict) -> None:
             raise ValueError("create 需要 staged 文件")
         live.parent.mkdir(parents=True, exist_ok=True)
         os.replace(staged, live)
+        fault.crash_point(fault.CHECKPOINT_STAGED_TO_LIVE)
     elif operation == "overwrite":
         if backup is not None:
             backup.parent.mkdir(parents=True, exist_ok=True)
             if live.exists():
                 os.replace(live, backup)
+                fault.crash_point(fault.CHECKPOINT_LIVE_FILE_TO_BACKUP)
         if staged is None:
             raise ValueError("overwrite 需要 staged 文件")
         live.parent.mkdir(parents=True, exist_ok=True)
         os.replace(staged, live)
+        fault.crash_point(fault.CHECKPOINT_STAGED_TO_LIVE)
     elif operation == "permanent_delete":
         if backup is not None:
             backup.parent.mkdir(parents=True, exist_ok=True)
             if live.exists():
                 os.replace(live, backup)
+                fault.crash_point(fault.CHECKPOINT_LIVE_FILE_TO_BACKUP)
         thumbnail_live = manifest.get("thumbnail_live")
         if thumbnail_live:
             thumb = paths.thumbnails_dir / thumbnail_live
@@ -92,6 +97,7 @@ def apply_file_ops(paths: AppPaths, job_dir: Path, manifest: dict) -> None:
             raise ValueError("rename 需要存在的旧 live 文件")
         live.parent.mkdir(parents=True, exist_ok=True)
         os.replace(old_live, live)
+        fault.crash_point(fault.CHECKPOINT_STAGED_TO_LIVE)
     else:
         raise ValueError(f"未知发布动作：{operation}")
 
