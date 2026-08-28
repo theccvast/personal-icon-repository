@@ -6,6 +6,7 @@ materialization state，后端重启即失效。soft evaluation 做轻量相关�
 Local 与 Remote 不设固有优先级（O-004）。
 """
 
+import os
 import secrets
 import threading
 import time
@@ -46,6 +47,19 @@ class CandidateGroup:
     candidates: list[Candidate]
     created_at: int
     ttl: int
+    materialized: dict[str, "MaterializedAsset"] = field(default_factory=dict)
+    temp_paths: list[str] = field(default_factory=list)
+
+
+@dataclass
+class MaterializedAsset:
+    temp_original: str | None = None
+    thumbnail: str | None = None
+    content_hash: str | None = None
+    format: str | None = None
+    width: int | None = None
+    height: int | None = None
+    file_size: int | None = None
 
 
 def _candidate_domain(candidate: Candidate) -> str:
@@ -113,6 +127,27 @@ class CandidateGroupStore:
         with self._lock:
             return self._groups.get(group_id)
 
+    def set_materialized(self, group_id: str, candidate_id: str, asset: MaterializedAsset) -> None:
+        with self._lock:
+            group = self._groups.get(group_id)
+            if group is None:
+                raise KeyError(group_id)
+            group.materialized[candidate_id] = asset
+
+    def get_materialized(self, group_id: str, candidate_id: str) -> MaterializedAsset | None:
+        with self._lock:
+            group = self._groups.get(group_id)
+            if group is None:
+                return None
+            return group.materialized.get(candidate_id)
+
+    def add_temp_path(self, group_id: str, path: str) -> None:
+        with self._lock:
+            group = self._groups.get(group_id)
+            if group is None:
+                raise KeyError(group_id)
+            group.temp_paths.append(path)
+
     def close_group(self, group_id: str) -> None:
         """O-006：用户取消 / 新 Search 覆盖 / 完成保存时清理。"""
         with self._lock:
@@ -134,8 +169,13 @@ class CandidateGroupStore:
 
 
 def _release_group_assets(group: CandidateGroup) -> None:
-    # Phase P 物化的 Temporary Original / 临时 Thumbnail / 临时 Metadata 清理预留
-    pass
+    for path in group.temp_paths:
+        try:
+            os.unlink(path)
+        except OSError:
+            pass
+    group.temp_paths.clear()
+    group.materialized.clear()
 
 
 _store = CandidateGroupStore()

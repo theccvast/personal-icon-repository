@@ -1,0 +1,215 @@
+"""Candidate Materialization（Phase P、P-001~P-005）。
+
+Remote Candidate：fetch → validate → Temporary Original → 临时 thumbnail →
+metadata；Local Candidate：复用正式文件与 Thumbnail。物化失败静默淘汰（不进
+Pending/Notification）；保存复用 Temporary Original，不再触发第二次 Remote GET。
+"""
+
+import os
+import tempfile
+from pathlib import Path
+from urllib.parse import quote
+
+from . import candidates, db
+from .config import AppPaths
+from .filenames import find_icon_id_by_filename
+from .ids import generate_icon_id
+from .icons.storage import formal_path
+from .names import derived_format, normalize_filename
+from .publish import publish_create, publish_overwrite
+from .remote_fetch import FetchContext, fetch_remote_asset
+from .thumbnails import generate_thumbnail, request_rebuild, thumbnail_path
+from .validation import ContentValidationError, validate_content
+
+DEFAULT_TARGET = 10
+
+
+class MaterializationError(RuntimeError):
+    """候选物化失败：静默淘汰，不进 Pending / Notification（P-003）。"""
+
+
+class SaveError(RuntimeError):
+    def __init__(self, message, *, code="save_failed"):
+        super().__init__(message)
+        self.code = code
+
+
+def _download_url(fetch_locator: dict) -> str | None:
+    if fetch_locator.get("url"):
+        return fetch_locator["url"]
+    owner = fetch_locator.get("owner")
+    repo = fetch_locator.get("repo")
+    ref = fetch_locator.get("ref")
+    path = fetch_locator.get("path")
+    if owner and repo and ref and path:
+        return (
+            "https://raw.githubusercontent.com/"
+            f"{quote(owner)}/{quote(repo)}/{quote(ref, safe='')}/{quote(path, safe='/')}"
+        )
+    return None
+
+
+def _temp_thumb_target() -> Path:
+    fd, name = tempfile.mkstemp(prefix=".cand-", suffix=".webp", dir=tempfile.gettempdir())
+    os.close(fd)
+    return Path(name)
+
+
+def _safe_unlink(path) -> None:
+    try:
+        os.unlink(path)
+    except OSError:
+        pass
+
+
+def _projection(candidate, asset: candidates.MaterializedAsset) -> dict:
+    return {
+        "candidate_id": candidate.candidate_id,
+        "display_name": candidate.display_name,
+        "thumbnail": asset.thumbnail,
+        "format": asset.format,
+        "width": asset.width,
+        "height": asset.height,
+        "file_size": asset.file_size,
+        "origin": candidate.origin,
+    }
+
+
+def _materialize_local(paths, candidate, group_id, store):
+    thumb = thumbnail_path(paths, candidate.icon_id)
+    formal = formal_path(paths, {"icon_id": candidate.icon_id, "filename": candidate.display_name})
+    asset = candidates.MaterializedAsset(
+        temp_original=None,
+        thumbnail=str(thumb),
+        format=derived_format(candidate.display_name),
+        file_size=formal.stat().st_size if formal.is_file() else None,
+    )
+    store.set_materialized(group_id, candidate.candidate_id, asset)
+    return _projection(candidate, asset)
+
+
+def _materialize_remote(paths, candidate, group_id, store):
+    url = _download_url(candidate.fetch_locator)
+    if not url:
+        raise MaterializationError("no_fetch_locator")
+    remote = fetch_remote_asset(url, context=FetchContext.API_PROVIDER_ASSET)
+    temp_orig = remote.temp_path
+    thumb_target = _temp_thumb_target()
+    try:
+        validation = validate_content(temp_orig, candidate.display_name)
+        if not generate_thumbnail(paths, candidate.candidate_id, temp_orig, target=thumb_target):
+            raise MaterializationError("thumbnail_failed")
+        file_size = os.path.getsize(temp_orig)
+    except Exception:
+        _safe_unlink(temp_orig)
+        _safe_unlink(thumb_target)
+        raise
+    asset = candidates.MaterializedAsset(
+        temp_original=temp_orig,
+        thumbnail=str(thumb_target),
+        content_hash=validation.content_hash,
+        format=validation.actual_format,
+        width=validation.width,
+        height=validation.height,
+        file_size=file_size,
+    )
+    store.add_temp_path(group_id, temp_orig)
+    store.add_temp_path(group_id, str(thumb_target))
+    store.set_materialized(group_id, candidate.candidate_id, asset)
+    return _projection(candidate, asset)
+
+
+def materialize_candidate(paths, candidate, group_id, store=None) -> dict:
+    """P-001：物化单个 Candidate；失败抛 MaterializationError。"""
+    store = store or candidates.get_store()
+    if candidate.origin == "local":
+        return _materialize_local(paths, candidate, group_id, store)
+    return _materialize_remote(paths, candidate, group_id, store)
+
+
+def materialize_range(paths, group_id, candidate_list, store=None, target: int = DEFAULT_TARGET) -> list[dict]:
+    """P-004：物化当前展示范围；已物化复用；失败跳过补位直到达标或耗尽。"""
+    store = store or candidates.get_store()
+    results = []
+    for candidate in candidate_list:
+        if len(results) >= target:
+            break
+        asset = store.get_materialized(group_id, candidate.candidate_id)
+        if asset is not None:
+            results.append(_projection(candidate, asset))
+            continue
+        try:
+            results.append(materialize_candidate(paths, candidate, group_id, store))
+        except Exception:
+            continue
+    return results
+
+
+def _all_icon_ids(paths):
+    conn = db.connect(paths)
+    try:
+        return {row["icon_id"] for row in conn.execute("SELECT icon_id FROM icon")}
+    finally:
+        conn.close()
+
+
+def _refresh_thumbnail(paths, icon_id, filename) -> None:
+    source = formal_path(paths, {"icon_id": icon_id, "filename": filename})
+    if source.is_file() and not generate_thumbnail(paths, icon_id, source):
+        request_rebuild(paths, icon_id, source)
+
+
+def save_candidate(
+    paths,
+    group_id,
+    candidate_id,
+    *,
+    filename=None,
+    force_overwrite=False,
+    store=None,
+) -> dict:
+    """P-005：用 Temporary Original 保存，不触发第二次 Remote GET。"""
+    store = store or candidates.get_store()
+    group = store.get_group(group_id)
+    if group is None:
+        raise SaveError("group_not_found", code="group_not_found")
+    candidate = next((item for item in group.candidates if item.candidate_id == candidate_id), None)
+    if candidate is None:
+        raise SaveError("candidate_not_found", code="candidate_not_found")
+    if candidate.origin == "local":
+        return {"icon_id": candidate.icon_id, "overwritten": False, "origin": "local"}
+    asset = store.get_materialized(group_id, candidate_id)
+    if asset is None or not asset.temp_original:
+        raise SaveError("candidate_not_materialized", code="candidate_not_materialized")
+    name = normalize_filename(filename or "") or candidate.display_name
+    if not name:
+        raise SaveError("invalid_filename", code="invalid_filename")
+    try:
+        validation = validate_content(asset.temp_original, name)
+    except ContentValidationError as error:
+        raise SaveError(str(error), code="invalid_content") from error
+    existing = find_icon_id_by_filename(paths, name)
+    if existing is not None and not force_overwrite:
+        raise SaveError("存在同名图标，如需覆盖请携带 force_overwrite", code="conflict_name_exists")
+    if existing is not None:
+        icon_id = publish_overwrite(
+            paths,
+            icon_id=existing,
+            content_hash=validation.content_hash,
+            source_url=None,
+            staged_source=Path(asset.temp_original),
+        )
+        overwritten = True
+    else:
+        icon_id = generate_icon_id(_all_icon_ids(paths))
+        icon_id = publish_create(
+            paths,
+            icon_id=icon_id,
+            filename=name,
+            content_hash=validation.content_hash,
+            source_url=None,
+            staged_source=Path(asset.temp_original),
+        )
+        overwritten = False
+    _refresh_thumbnail(paths, icon_id, name)
+    return {"icon_id": icon_id, "overwritten": overwritten, "origin": "remote"}

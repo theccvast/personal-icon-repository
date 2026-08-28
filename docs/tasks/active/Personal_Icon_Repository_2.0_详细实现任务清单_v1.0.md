@@ -2762,7 +2762,7 @@ temporary assets
 
 # 18. Phase P — Candidate Materialization
 
-## [ ] P-001 Materialize 当前展示范围
+## [x] P-001 Materialize 当前展示范围
 
 Remote Candidate：
 
@@ -2786,7 +2786,7 @@ Local Candidate：
 
 ---
 
-## [ ] P-002 Temporary Original 存储
+## [x] P-002 Temporary Original 存储
 
 实现可以使用：
 
@@ -2804,7 +2804,7 @@ temp file
 
 ---
 
-## [ ] P-003 Materialization Failure
+## [x] P-003 Materialization Failure
 
 任何：
 
@@ -2826,7 +2826,7 @@ fetch failure
 
 ---
 
-## [ ] P-004 自动补位
+## [x] P-004 自动补位
 
 Browser Extension 当前页目标：
 
@@ -2847,7 +2847,7 @@ Browser Extension 当前页目标：
 
 ---
 
-## [ ] P-005 Save 复用 Temporary Original
+## [x] P-005 Save 复用 Temporary Original
 
 用户确认 Remote Candidate：
 
