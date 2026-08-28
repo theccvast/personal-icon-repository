@@ -1,0 +1,199 @@
+"""Candidate 元数据列表与进程内 Candidate Group Store（Phase O、O-003~O-006）。
+
+Candidate 是不进入 SQLite 的一次 Search 生命周期临时图标引用；Candidate Group
+在进程内保存 group lifecycle / candidate IDs / raw result references /
+materialization state，后端重启即失效。soft evaluation 做轻量相关性排序，
+Local 与 Remote 不设固有优先级（O-004）。
+"""
+
+import secrets
+import threading
+import time
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from . import evaluation
+from .search.context import CanonicalSearchContext
+from .search.normalize import derive_domain
+
+DEFAULT_TTL_SECONDS = 600
+
+
+def _candidate_id() -> str:
+    return "cand_" + secrets.token_hex(6)
+
+
+def _group_id() -> str:
+    return "grp_" + secrets.token_hex(6)
+
+
+@dataclass
+class Candidate:
+    candidate_id: str
+    origin: str
+    display_name: str
+    icon_id: str | None = None
+    provider_type: str | None = None
+    source_id: str | None = None
+    fetch_locator: dict | None = None
+    metadata: dict = field(default_factory=dict)
+    score: int = 0
+
+
+@dataclass
+class CandidateGroup:
+    group_id: str
+    candidates: list[Candidate]
+    created_at: int
+    ttl: int
+
+
+def _candidate_domain(candidate: Candidate) -> str:
+    if candidate.origin == "local":
+        full, base = derive_domain(candidate.metadata.get("source_url"))
+        return base or full or ""
+    domain = candidate.metadata.get("domain")
+    return str(domain) if domain else ""
+
+
+def score_candidate(context: CanonicalSearchContext, candidate: Candidate) -> int:
+    terms = context.match_terms()
+    display = candidate.display_name or ""
+    stem = Path(display).stem.lower()
+    display_lower = display.lower()
+    score = 0
+    if terms and any(term == stem or term == display_lower for term in terms):
+        score = max(score, 1000)
+    domain = _candidate_domain(candidate)
+    if domain and context.domain and domain in (context.domain, context.full_host):
+        score = max(score, 900)
+    if terms and any(term in display_lower for term in terms):
+        score = max(score, 120)
+    path = (candidate.metadata.get("path") or "").lower()
+    if terms and path and any(term in path for term in terms):
+        score = max(score, 80)
+    url = (candidate.fetch_locator or {}).get("url", "") if candidate.fetch_locator else ""
+    if terms and url and any(term in url.lower() for term in terms):
+        score = max(score, 60)
+    return score
+
+
+def soft_evaluate(context: CanonicalSearchContext, candidates: list[Candidate]) -> list[Candidate]:
+    """O-003：明显无关排除、明显相关排前、不确定保守保留；Local/Remote 不固定加分。"""
+    scored = [(score_candidate(context, candidate), candidate) for candidate in candidates]
+    kept = [(score, candidate) for score, candidate in scored if score > 0]
+    kept.sort(key=lambda pair: (-pair[0], pair[1].display_name))
+    for score, candidate in kept:
+        candidate.score = score
+    return [candidate for _, candidate in kept]
+
+
+class CandidateGroupStore:
+    def __init__(self, ttl: int = DEFAULT_TTL_SECONDS):
+        self.ttl = ttl
+        self._groups: dict[str, CandidateGroup] = {}
+        self._lock = threading.Lock()
+
+    def create_group(self) -> str:
+        group_id = _group_id()
+        with self._lock:
+            self._groups[group_id] = CandidateGroup(
+                group_id, [], int(time.time() * 1000), self.ttl
+            )
+        return group_id
+
+    def add_candidate(self, group_id: str, candidate: Candidate) -> None:
+        with self._lock:
+            group = self._groups.get(group_id)
+            if group is None:
+                raise KeyError(group_id)
+            group.candidates.append(candidate)
+
+    def get_group(self, group_id: str) -> CandidateGroup | None:
+        with self._lock:
+            return self._groups.get(group_id)
+
+    def close_group(self, group_id: str) -> None:
+        """O-006：用户取消 / 新 Search 覆盖 / 完成保存时清理。"""
+        with self._lock:
+            group = self._groups.pop(group_id, None)
+        if group is not None:
+            _release_group_assets(group)
+
+    def sweep_expired(self, now_ms: int | None = None) -> int:
+        now = now_ms or int(time.time() * 1000)
+        expired = []
+        with self._lock:
+            for group_id, group in list(self._groups.items()):
+                if now - group.created_at >= group.ttl * 1000:
+                    expired.append(group_id)
+            for group_id in expired:
+                group = self._groups.pop(group_id)
+                _release_group_assets(group)
+        return len(expired)
+
+
+def _release_group_assets(group: CandidateGroup) -> None:
+    # Phase P 物化的 Temporary Original / 临时 Thumbnail / 临时 Metadata 清理预留
+    pass
+
+
+_store = CandidateGroupStore()
+
+
+def get_store() -> CandidateGroupStore:
+    return _store
+
+
+def candidate_to_dict(candidate: Candidate) -> dict:
+    return {
+        "candidate_id": candidate.candidate_id,
+        "origin": candidate.origin,
+        "display_name": candidate.display_name,
+        "icon_id": candidate.icon_id,
+        "provider_type": candidate.provider_type,
+        "source_id": candidate.source_id,
+        "fetch_locator": candidate.fetch_locator,
+        "metadata": candidate.metadata,
+        "score": candidate.score,
+    }
+
+
+def build_candidate_group(
+    context: CanonicalSearchContext, dispatch_result: dict, store: CandidateGroupStore | None = None
+) -> dict:
+    """O 阶段对外入口：raw_results + local items → 过滤/排序后的 Candidate Group。"""
+    store = store or _store
+    remote = evaluation.hard_filter_remote(dispatch_result.get("raw_results", []))
+    local_items = evaluation.hard_filter_local(dispatch_result.get("items", []))
+    candidates: list[Candidate] = []
+    for raw_result in remote:
+        candidates.append(
+            Candidate(
+                candidate_id=_candidate_id(),
+                origin="remote",
+                display_name=raw_result.display_name,
+                provider_type=raw_result.provider_type,
+                source_id=raw_result.source_id,
+                fetch_locator=raw_result.fetch_locator,
+                metadata=dict(raw_result.metadata),
+            )
+        )
+    for item in local_items:
+        candidates.append(
+            Candidate(
+                candidate_id=_candidate_id(),
+                origin="local",
+                display_name=item["filename"],
+                icon_id=item["icon_id"],
+                metadata={
+                    "matched_by": item.get("matched_by"),
+                    "source_url": item.get("source_url"),
+                },
+            )
+        )
+    ranked = soft_evaluate(context, candidates)
+    group_id = store.create_group()
+    for candidate in ranked:
+        store.add_candidate(group_id, candidate)
+    return {"group_id": group_id, "items": [candidate_to_dict(candidate) for candidate in ranked]}

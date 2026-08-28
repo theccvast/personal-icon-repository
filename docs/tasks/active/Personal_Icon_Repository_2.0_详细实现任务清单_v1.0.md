@@ -2645,7 +2645,7 @@ ResolverSaveFlow
 
 # 17. Phase O — Hard Filter / Soft Evaluation / Candidate Store
 
-## [ ] O-001 Hard Filter 四条
+## [x] O-001 Hard Filter 四条
 
 仅做：
 
@@ -2665,7 +2665,7 @@ local object explicitly unavailable?
 
 ---
 
-## [ ] O-002 Same-source 去重
+## [x] O-002 Same-source 去重
 
 同一 Provider 明确返回同一个 locator 多次：
 
@@ -2681,7 +2681,7 @@ local object explicitly unavailable?
 
 ---
 
-## [ ] O-003 Soft Evaluation
+## [x] O-003 Soft Evaluation
 
 实现输入：
 
@@ -2703,7 +2703,7 @@ keep uncertain
 
 ---
 
-## [ ] O-004 不给 Local 固定加分
+## [x] O-004 不给 Local 固定加分
 
 测试构造：
 
@@ -2716,7 +2716,7 @@ Remote 应允许排前。
 
 ---
 
-## [ ] O-005 Candidate Group Store
+## [x] O-005 Candidate Group Store
 
 进程内保存：
 
@@ -2745,7 +2745,7 @@ temporary assets
 
 ---
 
-## [ ] O-006 Candidate TTL / Close
+## [x] O-006 Candidate TTL / Close
 
 必须支持：
 

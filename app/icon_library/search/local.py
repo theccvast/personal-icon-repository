@@ -39,6 +39,8 @@ def search_local(paths: AppPaths, context: CanonicalSearchContext, limit: int = 
                 {
                     "icon_id": icon["icon_id"],
                     "filename": icon["filename"],
+                    "file_status": icon["file_status"],
+                    "source_url": icon["source_url"],
                     "score": score,
                     "matched_by": matched_by,
                 }
