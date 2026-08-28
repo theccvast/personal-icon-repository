@@ -2566,7 +2566,7 @@ SVG：
 
 # 16. Phase N — URL Icon Resolver
 
-## [ ] N-001 实现 Resolver Contract
+## [x] N-001 实现 Resolver Contract
 
 输入只接受：
 
@@ -2590,7 +2590,7 @@ No Result
 
 ---
 
-## [ ] N-002 Resolver Result 不建专属 Candidate
+## [x] N-002 Resolver Result 不建专属 Candidate
 
 一旦得到实际 locator：
 
@@ -2610,7 +2610,7 @@ ResolverSaveFlow
 
 ---
 
-## [ ] N-003 Resolver Provider 列表不擅自扩展
+## [x] N-003 Resolver Provider 列表不擅自扩展
 
 正式 PRD 没有冻结“任意公共 favicon 服务都要接”。
 
@@ -2623,7 +2623,7 @@ ResolverSaveFlow
 
 ---
 
-## [ ] N-004 LAN 无意义外发控制
+## [x] N-004 LAN 无意义外发控制
 
 内网 URL：
 
