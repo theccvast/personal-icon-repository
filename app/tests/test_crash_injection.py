@@ -1,4 +1,4 @@
-"""A-005：验证 Crash Injection 工具能在 7 个 checkpoint 精确注入。"""
+"""A-005：验证 Crash Injection 工具能在全部 checkpoint 精确注入。"""
 
 import pytest
 
@@ -41,6 +41,11 @@ def test_known_checkpoints_complete():
         "sqlite_before_commit",
         "sqlite_after_commit",
         "cleanup_before_delete_journal",
+        "homepage_before_replace",
+        "homepage_after_backup",
+        "homepage_after_temp_fsync",
+        "homepage_after_replace",
+        "homepage_before_cleanup",
     }
 
 

@@ -3343,7 +3343,7 @@ submit bookmark
 
 # 22. Phase T — Homepage Adapter（新增）
 
-## [ ] T-001 配置入口
+## [x] T-001 配置入口
 
 Settings / environment 能提供：
 
@@ -3357,7 +3357,7 @@ Homepage config 必须是目录级 mount。
 
 ---
 
-## [ ] T-002 不创建缺失 `bookmarks.yaml`
+## [x] T-002 不创建缺失 `bookmarks.yaml`
 
 如果：
 
@@ -3372,7 +3372,7 @@ Adapter 返回明确 Integration Not Ready。
 
 ---
 
-## [ ] T-003 Round-trip YAML 基线测试
+## [x] T-003 Round-trip YAML 基线测试
 
 在选择 YAML Library 前先建立 fixture：
 
@@ -3394,7 +3394,7 @@ Adapter 返回明确 Integration Not Ready。
 
 ---
 
-## [ ] T-004 Homepage Group Reader
+## [x] T-004 Homepage Group Reader
 
 返回当前 Group 名称列表。
 
@@ -3402,7 +3402,7 @@ Adapter 返回明确 Integration Not Ready。
 
 ---
 
-## [ ] T-005 Bookmark Match Preflight
+## [x] T-005 Bookmark Match Preflight
 
 至少：
 
@@ -3416,7 +3416,7 @@ same group + same name + same href → block
 
 ---
 
-## [ ] T-006 Final Recheck
+## [x] T-006 Final Recheck
 
 正式写入前：
 
@@ -3434,7 +3434,7 @@ same group + same name + same href
 
 ---
 
-## [ ] T-007 Group Write Rule
+## [x] T-007 Group Write Rule
 
 ```text
 group exists
@@ -3449,7 +3449,7 @@ group not exists
 
 ---
 
-## [ ] T-008 description 省略规则
+## [x] T-008 description 省略规则
 
 ```text
 description 有内容
@@ -3469,7 +3469,7 @@ description: ""
 
 ---
 
-## [ ] T-009 Icon Base URL
+## [x] T-009 Icon Base URL
 
 Effective：
 
@@ -3489,7 +3489,7 @@ Browser Extension 不提交该 Base URL。
 
 ---
 
-## [ ] T-010 Safe Write 准备
+## [x] T-010 Safe Write 准备
 
 PIR 自己持久卷保存：
 
@@ -3509,7 +3509,7 @@ same-filesystem temp file
 
 ---
 
-## [ ] T-011 Safe Write 执行
+## [x] T-011 Safe Write 执行
 
 必须：
 
@@ -3537,7 +3537,7 @@ commit/cleanup
 
 ---
 
-## [ ] T-012 Homepage Safe Write Crash Tests
+## [x] T-012 Homepage Safe Write Crash Tests
 
 模拟：
 
@@ -3556,7 +3556,7 @@ before cleanup
 
 ---
 
-## [ ] T-013 Browser Extension Access Auth
+## [x] T-013 Browser Extension Access Auth
 
 建立专门的 Extension API guard。
 
