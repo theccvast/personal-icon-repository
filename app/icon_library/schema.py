@@ -10,7 +10,7 @@ import sqlite3
 from . import db
 from .config import AppPaths
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 
 logger = logging.getLogger(__name__)
 
@@ -118,6 +118,16 @@ V1_STATEMENTS = (
     "INSERT INTO settings (id) VALUES (1)",
 )
 
+V2_STATEMENTS = (
+    """
+    CREATE VIRTUAL TABLE IF NOT EXISTS icon_fts USING fts5(
+        icon_id UNINDEXED,
+        filename,
+        domain
+    )
+    """,
+)
+
 
 def _current_version(conn: sqlite3.Connection) -> int:
     return conn.execute("PRAGMA user_version").fetchone()[0]
@@ -159,8 +169,14 @@ def initialize(paths: AppPaths) -> bool:
         fresh = version == 0
         if fresh:
             _ensure_empty(conn)
-            _run_in_transaction(conn, V1_STATEMENTS + ("PRAGMA user_version = 1",))
-            version = 1
+            _run_in_transaction(
+                conn,
+                V1_STATEMENTS + V2_STATEMENTS + ("PRAGMA user_version = 2",),
+            )
+            version = 2
+        elif version == 1:
+            _run_in_transaction(conn, V2_STATEMENTS + ("PRAGMA user_version = 2",))
+            version = 2
         if version > SCHEMA_VERSION:
             logger.warning(
                 "检测到旧版 Library Schema（数据库版本 %s，2.0 基线为 %s）；"

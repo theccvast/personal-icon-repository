@@ -38,6 +38,12 @@ def create_app(paths: AppPaths | None = None) -> Flask:
     except Exception:
         logger.warning("启动时发布恢复扫描失败", exc_info=True)
     try:
+        from .search import fts
+
+        fts.rebuild_index(paths)
+    except Exception:
+        logger.warning("重建 Local Search 索引失败", exc_info=True)
+    try:
         from .trash import start_trash_cleaner
 
         start_trash_cleaner(paths)

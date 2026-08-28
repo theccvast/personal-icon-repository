@@ -13,6 +13,7 @@ from ..config import AppPaths
 from ..filenames import find_icon_id_by_filename
 from ..icons.storage import formal_path
 from ..names import is_allowed_format
+from ..search import fts
 from ..thumbnails import thumbnail_path
 from ..transactions import transaction
 from .journal import activate_publish, begin_publish, delete_journal, mark_committed
@@ -135,6 +136,9 @@ def publish_create(
                 " VALUES (?, ?, ?, ?, 'active', 'available')",
                 (icon_id, filename, content_hash, source_url),
             )
+            fts.upsert_index(
+                conn, icon_id=icon_id, filename=filename, source_url=source_url
+            )
             mark_committed(conn, job_id)
 
     _run_publish(paths, job_id, prepare, commit)
@@ -173,6 +177,9 @@ def publish_overwrite(
                 "UPDATE icon SET content_hash = ?, source_url = ? WHERE icon_id = ?",
                 (content_hash, source_url, icon_id),
             )
+            fts.upsert_index(
+                conn, icon_id=icon_id, filename=filename, source_url=source_url
+            )
             mark_committed(conn, job_id)
 
     _run_publish(paths, job_id, prepare, commit)
@@ -204,6 +211,7 @@ def publish_permanent_delete(paths: AppPaths, *, icon_id: str) -> str:
     def commit(paths, job_id, manifest):
         with transaction(paths) as conn:
             conn.execute("DELETE FROM icon WHERE icon_id = ?", (icon_id,))
+            fts.remove_index(conn, icon_id)
             mark_committed(conn, job_id)
 
     _run_publish(paths, job_id, prepare, commit)
@@ -239,6 +247,12 @@ def publish_rename(paths: AppPaths, *, icon_id: str, new_filename: str) -> str:
             conn.execute(
                 "UPDATE icon SET filename = ? WHERE icon_id = ?",
                 (new_filename, icon_id),
+            )
+            fts.upsert_index(
+                conn,
+                icon_id=icon_id,
+                filename=new_filename,
+                source_url=row["source_url"],
             )
             mark_committed(conn, job_id)
 

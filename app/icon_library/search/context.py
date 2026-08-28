@@ -1,0 +1,66 @@
+"""CanonicalSearchContext（J-001、J-003、J-004）。
+
+Search Context 是一次 Search 请求内部的临时工作上下文，不进入 SQLite，也不跨
+重启恢复。保留原始事实与规范化派生值的边界：raw_input 保留原文，domain /
+full_host 为派生值。
+"""
+
+from dataclasses import dataclass, field
+
+
+@dataclass
+class CanonicalSearchContext:
+    """一次 Search 的结构化输入（PRD Search Context 冻结）。"""
+
+    input_origin: str
+    raw_input: str | None = None
+    name: str | None = None
+    domain: str | None = None
+    full_host: str | None = None
+    url: str | None = None
+    title: str | None = None
+    keywords: list[str] = field(default_factory=list)
+    description: str | None = None
+    icon_hints: list[str] = field(default_factory=list)
+
+    def match_terms(self) -> list[str]:
+        """用于检索的词项：name + keywords（去空去重）。"""
+        terms = []
+        if self.name:
+            terms.append(self.name)
+        terms.extend(self.keywords)
+        seen = set()
+        result = []
+        for term in terms:
+            normalized = (term or "").strip().lower()
+            if normalized and normalized not in seen:
+                seen.add(normalized)
+                result.append(normalized)
+        return result
+
+
+def from_advanced(
+    *, name=None, domain=None, keywords=None, description=None
+) -> CanonicalSearchContext:
+    """Advanced Search：结构化字段，空字段不参与（J-003）。"""
+    return CanonicalSearchContext(
+        input_origin="advanced_search",
+        name=name or None,
+        domain=domain or None,
+        keywords=list(keywords or []),
+        description=description or None,
+    )
+
+
+def from_browser(
+    *, url=None, domain=None, title=None, description=None, icon_hints=None
+) -> CanonicalSearchContext:
+    """Browser Extension：已知结构化字段直接提交，不压回 raw string（J-004）。"""
+    return CanonicalSearchContext(
+        input_origin="browser_extension",
+        url=url or None,
+        domain=domain or None,
+        title=title or None,
+        description=description or None,
+        icon_hints=list(icon_hints or []),
+    )

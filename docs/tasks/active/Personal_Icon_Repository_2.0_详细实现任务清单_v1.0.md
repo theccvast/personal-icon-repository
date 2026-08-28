@@ -2007,7 +2007,7 @@ is_read = 0/1
 
 # 12. Phase J — Search Context 与 Local Search
 
-## [ ] J-001 实现 `CanonicalSearchContext`
+## [x] J-001 实现 `CanonicalSearchContext`
 
 结构允许：
 
@@ -2026,7 +2026,7 @@ input_origin
 
 ---
 
-## [ ] J-002 Simple Search Normalizer
+## [x] J-002 Simple Search Normalizer
 
 输入：
 
@@ -2051,7 +2051,7 @@ github → developer / repository / coding
 
 ---
 
-## [ ] J-003 Advanced Search
+## [x] J-003 Advanced Search
 
 接受：
 
@@ -2068,7 +2068,7 @@ description
 
 ---
 
-## [ ] J-004 Browser Search Context
+## [x] J-004 Browser Search Context
 
 Browser Extension 已知：
 
@@ -2086,7 +2086,7 @@ icon_hints
 
 ---
 
-## [ ] J-005 保留 full host / base domain
+## [x] J-005 保留 full host / base domain
 
 例如：
 
@@ -2105,7 +2105,7 @@ github.com
 
 ---
 
-## [ ] J-006 建立 Local FTS5 Index
+## [x] J-006 建立 Local FTS5 Index
 
 增加实现型 Search Index，例如：
 
@@ -2130,7 +2130,7 @@ FTS 表：
 
 ---
 
-## [ ] J-007 Local Exact Match
+## [x] J-007 Local Exact Match
 
 优先处理：
 
@@ -2151,7 +2151,7 @@ filename 永远比 domain 高 50%
 
 ---
 
-## [ ] J-008 BM25 / Strongest Evidence
+## [x] J-008 BM25 / Strongest Evidence
 
 实现：
 
