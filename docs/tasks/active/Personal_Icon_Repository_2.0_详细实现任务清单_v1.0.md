@@ -1932,7 +1932,7 @@ DELETE pending issue
 
 # 11. Phase I — Notification Center
 
-## [ ] I-001 实现 Notification Domain DTO
+## [x] I-001 实现 Notification Domain DTO
 
 业务层创建：
 
@@ -1948,7 +1948,7 @@ technical_detail
 
 ---
 
-## [ ] I-002 实现有限 Queue Pool + Single Writer
+## [x] I-002 实现有限 Queue Pool + Single Writer
 
 业务事件：
 
@@ -1973,7 +1973,7 @@ technical_detail
 
 ---
 
-## [ ] I-003 Notification 失败不回滚业务
+## [x] I-003 Notification 失败不回滚业务
 
 自动测试：
 
@@ -1985,7 +1985,7 @@ notification insert forced failure
 
 ---
 
-## [ ] I-004 Retention
+## [x] I-004 Retention
 
 按 Settings 中当前上限裁剪历史通知。
 
@@ -1993,7 +1993,7 @@ notification insert forced failure
 
 ---
 
-## [ ] I-005 Read / Read All API
+## [x] I-005 Read / Read All API
 
 保留现有 API 交互习惯可以，但数据模型改成：
 

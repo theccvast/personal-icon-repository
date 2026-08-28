@@ -49,6 +49,12 @@ def create_app(paths: AppPaths | None = None) -> Flask:
         start_integrity_scanner(paths)
     except Exception:
         logger.warning("启动 Integrity Scanner 失败", exc_info=True)
+    try:
+        from .notifications import start_notification_writer
+
+        start_notification_writer(paths)
+    except Exception:
+        logger.warning("启动 Notification Writer 失败", exc_info=True)
 
     app = Flask(__name__)
     app.logger.setLevel(logging.INFO)

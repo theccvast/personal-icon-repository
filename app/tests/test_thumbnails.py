@@ -4,7 +4,7 @@ import queue
 
 from PIL import Image
 
-from icon_library import db, schema, thumbnails
+from icon_library import db, notifications, schema, thumbnails
 
 
 def test_thumbnail_path(app_paths):
@@ -151,6 +151,7 @@ def test_record_thumbnail_failure_writes_pending_and_notification(app_paths):
     """F-002：尽力重试仍失败 → pending_issue 与 notification 同时落库。"""
     schema.initialize(app_paths)
     thumbnails._record_thumbnail_failure(app_paths, "I_dddd", "boom")
+    notifications.flush(app_paths)
     conn = db.connect(app_paths)
     try:
         pend = conn.execute(

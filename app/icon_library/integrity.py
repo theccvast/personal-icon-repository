@@ -14,6 +14,7 @@ from pathlib import Path
 from . import db, pending
 from .config import AppPaths
 from .icons.storage import formal_path
+from .notifications import enqueue
 from .transactions import transaction
 
 logger = logging.getLogger(__name__)
@@ -61,14 +62,11 @@ def scan(paths: AppPaths) -> dict:
 
 def _mark_missing(paths: AppPaths, icon) -> None:
     """active 且原图丢失：file_status=missing + Pending + Notification（H-001）。"""
-    now = int(time.time())
-    context = json.dumps(
-        {
-            "icon_id": icon["icon_id"],
-            "filename": icon["filename"],
-            "source_url": icon["source_url"],
-        }
-    )
+    context = {
+        "icon_id": icon["icon_id"],
+        "filename": icon["filename"],
+        "source_url": icon["source_url"],
+    }
     with transaction(paths) as conn:
         conn.execute(
             "UPDATE icon SET file_status = 'missing' WHERE icon_id = ?",
@@ -76,15 +74,16 @@ def _mark_missing(paths: AppPaths, icon) -> None:
         )
         pending.report_detection(
             conn, kind=pending.KIND_ICON_MISSING, issue_key=icon["icon_id"],
-            context=context,
+            context=json.dumps(context),
         )
-        conn.execute(
-            "INSERT INTO notification"
-            " (category, event_type, result_code, context, technical_detail,"
-            "  is_read, created_at)"
-            " VALUES ('integrity', 'icon_missing', 'error', ?, ?, 0, ?)",
-            (context, "正式原图缺失", now),
-        )
+    enqueue(
+        paths,
+        category="integrity",
+        event_type="icon_missing",
+        result_code="error",
+        context=context,
+        technical_detail="正式原图缺失",
+    )
 
 
 def _recover_missing(paths: AppPaths, icon) -> None:

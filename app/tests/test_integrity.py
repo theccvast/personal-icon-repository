@@ -5,7 +5,7 @@ import io
 import pytest
 from PIL import Image
 
-from icon_library import db, integrity, pending, schema, uploads
+from icon_library import db, integrity, notifications, pending, schema, uploads
 from icon_library.icons.storage import formal_path
 from icon_library.publish import publish_create
 
@@ -58,6 +58,7 @@ def test_scan_detects_missing_icon(initialized, tmp_path):
     icon_id = _create(initialized, tmp_path)
     formal_path(initialized, {"icon_id": icon_id, "filename": "a.png"}).unlink()
     summary = integrity.scan(initialized)
+    notifications.flush(initialized)
     assert summary["missing"] == 1
     assert _icon(initialized, icon_id)["file_status"] == "missing"
     rows = _pendings(initialized)

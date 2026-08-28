@@ -4,7 +4,7 @@ import sqlite3
 
 import pytest
 
-from icon_library import db, schema, transactions
+from icon_library import db, notifications, schema, transactions
 from icon_library.config import build_paths
 from icon_library.publish import (
     begin_publish,
@@ -288,6 +288,7 @@ def test_recovery_records_core_failure_on_missing_manifest(indexed_paths):
     job_id = begin_publish(indexed_paths, operation="create", target_icon_id=_icon_id())
     _set_phase(indexed_paths, job_id, "publishing", "a" * 64)
     recover_pending_jobs(indexed_paths)
+    notifications.flush(indexed_paths)
     rows = _journal_rows(indexed_paths)
     assert len(rows) == 1
     assert rows[0]["phase"] == "publishing"

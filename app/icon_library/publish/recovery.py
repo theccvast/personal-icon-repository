@@ -1,12 +1,11 @@
 """启动恢复扫描（E-009）。"""
 
 import hashlib
-import json
 import logging
-import time
 
 from .. import db
 from ..config import AppPaths
+from ..notifications import enqueue
 from ..transactions import transaction
 from .journal import delete_journal
 from .manifest import MANIFEST_NAME, cleanup_job, load_manifest, recover_file_ops
@@ -67,11 +66,11 @@ def _manifest_sha256(job_dir) -> str:
 
 
 def _record_core_error(paths: AppPaths, job_id: int, detail: str) -> None:
-    with transaction(paths) as conn:
-        conn.execute(
-            "INSERT INTO notification"
-            " (category, event_type, result_code, context, technical_detail,"
-            "  is_read, created_at)"
-            " VALUES ('core', 'publish_recovery_failed', 'error', ?, ?, 0, ?)",
-            (json.dumps({"job_id": job_id}), detail, int(time.time())),
-        )
+    enqueue(
+        paths,
+        category="core",
+        event_type="publish_recovery_failed",
+        result_code="error",
+        context={"job_id": job_id},
+        technical_detail=detail,
+    )

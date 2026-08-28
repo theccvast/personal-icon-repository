@@ -20,6 +20,7 @@ from PIL import Image
 from . import pending
 from .config import AppPaths
 from .names import derived_format
+from .notifications import enqueue
 from .transactions import transaction
 
 THUMBNAIL_MAX_EDGE = 256
@@ -219,26 +220,27 @@ def _record_thumbnail_failure(
     paths: AppPaths, icon_id: str, error: str | None
 ) -> None:
     """尽力重试仍失败：写入 thumbnail_failed Pending 并产生通知（PRD 6.5、9）。"""
-    now = int(time.time())
-    context = json.dumps({"icon_id": icon_id})
+    context = {"icon_id": icon_id}
     try:
         with transaction(paths) as conn:
             pending.record_failure(
                 conn,
                 kind=pending.KIND_THUMBNAIL_FAILED,
                 issue_key=icon_id,
-                context=context,
+                context=json.dumps(context),
                 last_error=error,
-            )
-            conn.execute(
-                "INSERT INTO notification"
-                " (category, event_type, result_code, context, technical_detail,"
-                "  is_read, created_at)"
-                " VALUES ('thumbnail', 'generate_failed', 'error', ?, ?, 0, ?)",
-                (context, error, now),
             )
     except Exception:
         logger.exception("记录缩略图失败 Pending/通知失败 icon=%s", icon_id)
+        return
+    enqueue(
+        paths,
+        category="thumbnail",
+        event_type="generate_failed",
+        result_code="error",
+        context=context,
+        technical_detail=error,
+    )
 
 
 _rebuild_worker: ThumbnailWorker | None = None

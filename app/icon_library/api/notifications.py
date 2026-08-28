@@ -1,11 +1,10 @@
-"""通知入口 API（PRD 7.7、8.8.2、批次 11）。
+"""通知入口 API（PRD Notification Center、I-005）。
 
 通知只承载已发生、不可改变的事实；除标记已读外无其他操作，保留历史。
-`GET /api/notifications` 倒序分页；`POST /api/notifications/{id}/read`
-逐条已读（幂等）；`POST /api/notifications/read-all` 全部已读。
+数据模型为 `is_read = 0/1`，不使用 `read_at`。
+`GET /api/notifications` 倒序分页；`POST /api/notifications/{id}/read` 逐条已读
+（幂等）；`POST /api/notifications/read-all` 全部已读。
 """
-
-import time
 
 from flask import jsonify, request
 
@@ -26,10 +25,10 @@ def list_notifications():
     try:
         if unread:
             total = conn.execute(
-                "SELECT COUNT(*) AS count FROM notification WHERE read_at IS NULL"
+                "SELECT COUNT(*) AS count FROM notification WHERE is_read = 0"
             ).fetchone()["count"]
             rows = conn.execute(
-                "SELECT * FROM notification WHERE read_at IS NULL"
+                "SELECT * FROM notification WHERE is_read = 0"
                 " ORDER BY id DESC LIMIT ? OFFSET ?",
                 (limit, offset),
             ).fetchall()
@@ -43,42 +42,16 @@ def list_notifications():
             ).fetchall()
     finally:
         conn.close()
-    items = [dict(row) for row in rows]
-    _mark_deleted(paths, items)
-    return jsonify({"items": items, "total": total})
-
-
-def _mark_deleted(paths, items: list[dict]) -> None:
-    """Library 删除后通知保留：附加 `library_deleted` 供前端显示原始名称（PRD 7.7）。"""
-    ids = {item["library_id"] for item in items if item.get("library_id")}
-    if not ids:
-        return
-    conn = db.connect(paths)
-    try:
-        placeholders = ", ".join("?" for _ in ids)
-        existing = {
-            row["library_id"]
-            for row in conn.execute(
-                f"SELECT library_id FROM library WHERE library_id IN ({placeholders})",
-                list(ids),
-            )
-        }
-    finally:
-        conn.close()
-    for item in items:
-        if item.get("library_id") and item["library_id"] not in existing:
-            item["library_deleted"] = True
+    return jsonify({"items": [dict(row) for row in rows], "total": total})
 
 
 @api_bp.post("/notifications/<int:notification_id>/read")
 def mark_notification_read(notification_id):
     paths = current_paths()
-    now = int(time.time())
     with transaction(paths) as conn:
         cursor = conn.execute(
-            "UPDATE notification SET read_at = COALESCE(read_at, ?)"
-            " WHERE id = ?",
-            (now, notification_id),
+            "UPDATE notification SET is_read = 1 WHERE id = ?",
+            (notification_id,),
         )
         if cursor.rowcount == 0:
             raise errors.ApiError(404, "notification_not_found", "通知不存在")
@@ -88,12 +61,9 @@ def mark_notification_read(notification_id):
 @api_bp.post("/notifications/read-all")
 def mark_all_notifications_read():
     paths = current_paths()
-    now = int(time.time())
     with transaction(paths) as conn:
         conn.execute(
-            "UPDATE notification SET read_at = COALESCE(read_at, ?)"
-            " WHERE read_at IS NULL",
-            (now,),
+            "UPDATE notification SET is_read = 1 WHERE is_read = 0",
         )
     return "", 204
 

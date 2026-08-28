@@ -1,0 +1,114 @@
+"""I-001~I-005：Notification DTO / Single Writer / 失败不回滚 / Retention / Read API。"""
+
+from icon_library import db, notifications, schema, settings
+
+
+def _icon_count(app_paths):
+    conn = db.connect(app_paths)
+    try:
+        return conn.execute("SELECT count(*) FROM notification").fetchone()[0]
+    finally:
+        conn.close()
+
+
+def _icon_row(app_paths, icon_id):
+    conn = db.connect(app_paths)
+    try:
+        return conn.execute(
+            "SELECT * FROM icon WHERE icon_id = ?", (icon_id,)
+        ).fetchone()
+    finally:
+        conn.close()
+
+
+def test_enqueue_writes_created_at_ms(app_paths):
+    schema.initialize(app_paths)
+    notifications.enqueue(app_paths, category="sync", event_type="ok", context={"a": 1})
+    notifications.flush(app_paths)
+    conn = db.connect(app_paths)
+    try:
+        row = conn.execute("SELECT * FROM notification").fetchone()
+    finally:
+        conn.close()
+    assert row is not None
+    assert row["category"] == "sync"
+    assert row["event_type"] == "ok"
+    assert row["is_read"] == 0
+    assert row["created_at"] > 1_000_000_000_000  # UTC Unix ms
+
+
+def test_enqueue_trims_to_retention_limit(app_paths):
+    schema.initialize(app_paths)
+    settings.update_settings(app_paths, {"notification_retention_limit": 10})
+    for i in range(12):
+        notifications.enqueue(app_paths, category="sync", event_type=f"e{i}")
+    notifications.flush(app_paths)
+    assert _icon_count(app_paths) == 10
+    conn = db.connect(app_paths)
+    try:
+        ids = [row["id"] for row in conn.execute("SELECT id FROM notification ORDER BY id")]
+    finally:
+        conn.close()
+    # 裁剪保留最新 10 条：最旧 2 条应被删除
+    assert len(ids) == 10
+    assert min(ids) > 2
+
+
+def test_notification_failure_does_not_rollback_business(app_paths, monkeypatch):
+    schema.initialize(app_paths)
+    icon_id = "I_aaaaaaaa"
+    conn = db.connect(app_paths)
+    try:
+        conn.execute(
+            "INSERT INTO icon (icon_id, filename, content_hash, source_url, status, file_status)"
+            " VALUES (?, 'a.png', ?, NULL, 'active', 'available')",
+            (icon_id, "a" * 64),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
+    def _fail(_self, _event):
+        raise RuntimeError("forced notification failure")
+
+    monkeypatch.setattr(notifications.NotificationWriter, "_write", _fail)
+
+    from icon_library import integrity
+
+    integrity.scan(app_paths)
+    notifications.flush(app_paths)
+
+    # 业务事实（file_status=missing + pending）已提交，通知写库失败只 log，不回滚
+    row = _icon_row(app_paths, icon_id)
+    assert row["file_status"] == "missing"
+    conn = db.connect(app_paths)
+    try:
+        pend = conn.execute(
+            "SELECT * FROM pending_issue WHERE kind='icon_missing' AND issue_key=?",
+            (icon_id,),
+        ).fetchone()
+    finally:
+        conn.close()
+    assert pend is not None
+
+
+def test_notification_read_api(app_paths, client):
+    # create_app 已初始化 schema 并启动 writer
+    notifications.enqueue(app_paths, category="sync", event_type="a", context={"i": 1})
+    notifications.enqueue(app_paths, category="sync", event_type="b")
+    notifications.flush(app_paths)
+
+    resp = client.get("/api/notifications")
+    assert resp.status_code == 200
+    body = resp.get_json()
+    assert body["total"] == 2
+    assert body["items"][0]["event_type"] == "b"  # 倒序
+    assert all(item["is_read"] == 0 for item in body["items"])
+
+    first_id = body["items"][0]["id"]
+    assert client.post(f"/api/notifications/{first_id}/read").status_code == 204
+    unread = client.get("/api/notifications?unread=true").get_json()
+    assert unread["total"] == 1
+
+    assert client.post("/api/notifications/read-all").status_code == 204
+    assert client.get("/api/notifications?unread=true").get_json()["total"] == 0
