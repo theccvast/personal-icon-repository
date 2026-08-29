@@ -14,7 +14,7 @@ from ..icons.storage import formal_path
 from ..ids import normalize_external_id
 from ..names import derived_format
 from ..publish import publish_permanent_delete, publish_rename
-from ..trash import restore_icon, trash_icon
+from ..trash import clear_trash, restore_icon, trash_icon
 from ..transactions import transaction
 from . import api_bp, current_paths
 
@@ -177,6 +177,13 @@ def permanent_delete_endpoint(raw_id):
     except ValueError as error:
         raise errors.ApiError(404, "icon_not_found", str(error))
     return "", 204
+
+
+
+@api_bp.post("/icons/trash/clear")
+def clear_trash_endpoint():
+    """清空回收站（G-007 合法触发来源）：逐对象永久删除。"""
+    return jsonify(clear_trash(current_paths()))
 
 
 def _normalize_icon_id(raw_id) -> str:

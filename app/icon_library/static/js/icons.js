@@ -20,6 +20,7 @@
   const advDescription = document.getElementById("adv-description");
   const uploadButton = document.getElementById("upload-button");
   const uploadInput = document.getElementById("upload-input");
+  const clearTrashButton = document.getElementById("clear-trash-button");
 
   let mode = "gallery";
   let status = "active";
@@ -135,7 +136,12 @@
     handleGalleryAction(card.dataset.id, actionButton.dataset.act);
   });
 
-  statusFilter.addEventListener("change", () => { status = statusFilter.value; page = 1; loadGallery(); });
+  statusFilter.addEventListener("change", () => {
+    status = statusFilter.value;
+    page = 1;
+    clearTrashButton.hidden = status !== "trashed";
+    loadGallery();
+  });
   searchButton.addEventListener("click", () => {
     const input = searchInput.value.trim();
     if (input) runSearch({ origin: "simple", input });
@@ -164,5 +170,11 @@
     loadGallery();
   });
 
+  clearTrashButton.addEventListener("click", async () => {
+    if (!confirm("清空回收站将彻底删除其中全部图标，不可恢复，确认？")) return;
+    const result = await api("/api/icons/trash/clear", { method: "POST" });
+    toast(`已清空回收站（删除 ${result.deleted || 0} 项）`);
+    loadGallery();
+  });
   loadGallery();
 })();

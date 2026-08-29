@@ -38,7 +38,7 @@ def _create(app_paths, tmp_path, *, filename="a.png", status="active", file_stat
     if status == "trashed" or file_status == "missing":
         conn = db.connect(app_paths)
         try:
-            trashed_at = int(time.time()) if status == "trashed" else None
+            trashed_at = int(time.time() * 1000) if status == "trashed" else None
             conn.execute(
                 "UPDATE icon SET status = ?, file_status = ?, trashed_at = ?"
                 " WHERE icon_id = ?",
@@ -110,6 +110,31 @@ def test_head_trashed_empty_body(initialized, tmp_path, client):
     assert head.status_code == 404
     assert head.data == b""
 
+
+
+def test_head_active_missing_empty_body(initialized, tmp_path, client):
+    icon_id = _create(initialized, tmp_path, file_status="missing")
+    head = client.head(f"/{icon_id}")
+    assert head.status_code == 200
+    assert head.headers.get("Cache-Control") == "no-cache"
+    assert head.data == b""
+
+
+def test_head_not_found_empty_body(client):
+    head = client.head("/I_ffffffff")
+    assert head.status_code == 404
+    assert head.data == b""
+
+
+def test_head_core_failure_empty_body(initialized, tmp_path, client, monkeypatch):
+    icon_id = _create(initialized, tmp_path)
+    monkeypatch.setattr(
+        assets, "_query", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("boom"))
+    )
+    head = client.head(f"/{icon_id}")
+    assert head.status_code == 503
+    assert head.headers.get("Cache-Control") == "no-store"
+    assert head.data == b""
 
 def test_old_u_and_l_routes_removed(app):
     rules = {str(rule) for rule in app.url_map.iter_rules()}

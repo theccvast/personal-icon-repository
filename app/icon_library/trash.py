@@ -63,6 +63,33 @@ def restore_icon(paths: AppPaths, icon_id: str) -> str:
     return file_status
 
 
+def clear_trash(paths: AppPaths) -> dict:
+    """清空回收站：逐对象走 permanent_delete（G-007 合法触发来源）。
+
+    仅处理 status='trashed' 的 Icon；单个失败记录日志并继续，
+    不因个别失败中断整批清空；已 missing 的对象按 E-007 FileNotFound 语义处理。
+    """
+    from .publish import publish_permanent_delete
+
+    conn = db.connect(paths)
+    try:
+        rows = conn.execute(
+            "SELECT icon_id FROM icon WHERE status = 'trashed' ORDER BY icon_id"
+        ).fetchall()
+    finally:
+        conn.close()
+    deleted = 0
+    failed = 0
+    for row in rows:
+        try:
+            publish_permanent_delete(paths, icon_id=row["icon_id"])
+            deleted += 1
+        except Exception:
+            failed += 1
+            logger.exception("清空回收站失败 icon=%s", row["icon_id"])
+    return {"deleted": deleted, "failed": failed}
+
+
 class TrashCleaner:
     """周期回收：扫描到期 trashed → 内存队列 → 执行前重查后永久删除（G-008）。"""
 

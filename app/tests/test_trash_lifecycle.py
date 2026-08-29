@@ -130,6 +130,42 @@ def test_api_delete_not_found(initialized, client):
     assert resp.status_code == 404
 
 
+
+def test_clear_trash_deletes_only_trashed(initialized, tmp_path, client):
+    icon_a = _create_icon(initialized, tmp_path, filename="a.png")
+    src_b = tmp_path / "staged-b.png"
+    src_b.write_bytes(_png())
+    icon_b = "I_" + "c" * 8
+    publish_create(
+        initialized, icon_id=icon_b, filename="b.png",
+        content_hash="c" * 64, staged_source=src_b,
+    )
+    src_keep = tmp_path / "staged-keep.png"
+    src_keep.write_bytes(_png())
+    active = "I_" + "e" * 8
+    publish_create(
+        initialized, icon_id=active, filename="keep.png",
+        content_hash="e" * 64, staged_source=src_keep,
+    )
+
+    client.delete(f"/api/icons/{icon_a}")
+    client.delete(f"/api/icons/{icon_b}")
+    resp = client.post("/api/icons/trash/clear")
+    assert resp.status_code == 200
+    result = resp.get_json()
+    assert result["deleted"] == 2
+    assert result["failed"] == 0
+    assert _icon(initialized, icon_a) is None
+    assert _icon(initialized, icon_b) is None
+    assert not formal_path(initialized, {"icon_id": icon_a, "filename": "a.png"}).exists()
+    assert _icon(initialized, active) is not None
+
+
+def test_clear_trash_empty_returns_zero(initialized, client):
+    resp = client.post("/api/icons/trash/clear")
+    assert resp.status_code == 200
+    assert resp.get_json() == {"deleted": 0, "failed": 0}
+
 def _make_cleaner(app_paths):
     cleaner = trash.TrashCleaner.__new__(trash.TrashCleaner)
     cleaner.paths = app_paths
