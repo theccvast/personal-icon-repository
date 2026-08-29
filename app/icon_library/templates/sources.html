@@ -13,6 +13,25 @@
     <button id="create-source-btn" class="btn btn-primary" type="button">确认创建</button>
   </div>
 </div></div>
+<div class="card"><div class="card-pad">
+  <h2>添加 URL 解析器</h2>
+  <p class="muted">模板支持 {url} 或 {domain} 占位符；返回真实图标即可，URL 无需带扩展名。</p>
+  <div class="form-row">
+    <input id="resolver-name" class="input" placeholder="名称" type="text">
+    <input id="resolver-template" class="input" placeholder="https://example.com/favicon?url={url}" type="text">
+  </div>
+  <div class="form-row">
+    <select id="resolver-input-mode" class="input">
+      <option value="domain" selected>域名输入（{domain}）</option>
+      <option value="url">URL 输入（{url}）</option>
+    </select>
+    <select id="resolver-response-type" class="input">
+      <option value="direct" selected>直接返回图片</option>
+      <option value="redirect">跳转到图片</option>
+    </select>
+    <button id="create-resolver-btn" class="btn btn-primary" type="button">添加解析器</button>
+  </div>
+</div></div>
 <div id="source-list"></div>
 {% endblock %}
 {% block scripts %}

@@ -11,6 +11,7 @@ from . import db, errors
 from .config import AppPaths
 from .ids import generate_source_id
 from .providers import get_provider
+from .resolvers import RESOLVER_PROVIDER_TYPE
 from .transactions import transaction
 
 
@@ -90,9 +91,9 @@ def create_source(
     name = (name or "").strip()
     if not name:
         raise errors.ApiError(400, "invalid_name", "来源名称不能为空")
-    if source_type not in ("git", "api"):
+    if source_type not in ("git", "api", "resolver"):
         raise errors.ApiError(
-            400, "invalid_source_type", "source_type 必须为 git 或 api"
+            400, "invalid_source_type", "source_type 必须为 git / api / resolver"
         )
     provider = get_provider(provider_type)
     if provider is None:
@@ -157,3 +158,45 @@ def delete_source(paths: AppPaths, source_id: str) -> None:
         raise errors.ApiError(403, "builtin_source", "内置来源不可删除")
     with transaction(paths) as conn:
         conn.execute("DELETE FROM source WHERE source_id = ?", (source_id,))
+
+BUILTIN_RESOLVER_SOURCES = (
+    {
+        "name": "DuckDuckGo Icons",
+        "config": {
+            "endpoint_template": "https://icons.duckduckgo.com/ip3/{domain}.ico",
+            "input_mode": "domain",
+            "response_type": "direct",
+        },
+    },
+    {
+        "name": "favicon.vip",
+        "config": {
+            "endpoint_template": "https://www.favicon.vip/get.php?url={url}",
+            "input_mode": "url",
+            "response_type": "direct",
+        },
+    },
+    {
+        "name": "bqb.cool",
+        "config": {
+            "endpoint_template": "https://icon.bqb.cool/?url={url}",
+            "input_mode": "url",
+            "response_type": "direct",
+        },
+    },
+)
+
+
+def ensure_builtin_resolvers(paths: AppPaths) -> None:
+    """启动时确保内置 URL 解析器源存在（幂等：已有 resolver 源则跳过）。"""
+    if any(item["provider_type"] == RESOLVER_PROVIDER_TYPE for item in list_sources(paths)):
+        return
+    for spec in BUILTIN_RESOLVER_SOURCES:
+        create_source(
+            paths,
+            name=spec["name"],
+            source_type="resolver",
+            provider_type=RESOLVER_PROVIDER_TYPE,
+            config=spec["config"],
+            builtin=True,
+        )

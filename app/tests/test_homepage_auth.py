@@ -2,7 +2,20 @@
 
 import pytest
 
+from icon_library import db
 from icon_library.auth import hash_password
+
+
+@pytest.fixture(autouse=True)
+def _no_builtin_resolver(app):
+    """禁用内置 URL 解析器源，避免 Browser init 对真实端点发起物化下载。"""
+    paths = app.extensions["icon_library"]["paths"]
+    conn = db.connect(paths)
+    try:
+        conn.execute("UPDATE source SET enabled = 0 WHERE provider_type = 'url_icon_resolver'")
+        conn.commit()
+    finally:
+        conn.close()
 from icon_library.integrations.homepage import config as homepage_config
 from icon_library.transactions import transaction
 

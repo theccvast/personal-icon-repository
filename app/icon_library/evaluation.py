@@ -12,6 +12,10 @@ def _locator_key(fetch_locator: dict | None) -> str:
 
 
 def _locator_is_supported(raw_result) -> bool:
+    # D-4（决策记录 V1.12）：URL 解析器结果按契约放行——其职责即返回图标；
+    # 真实内容校验由物化阶段兜底，URL 是否带扩展名不作为前提。
+    if getattr(raw_result, "provider_type", None) == "url_icon_resolver":
+        return True
     locator = raw_result.fetch_locator or {}
     path = locator.get("path") if isinstance(locator, dict) else None
     if not path:

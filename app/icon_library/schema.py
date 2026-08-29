@@ -10,7 +10,7 @@ import sqlite3
 from . import db
 from .config import AppPaths
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 
 logger = logging.getLogger(__name__)
 
@@ -93,7 +93,7 @@ V1_STATEMENTS = (
     CREATE TABLE source (
         source_id TEXT PRIMARY KEY CHECK (source_id GLOB 'S_{_HEX8}'),
         name TEXT NOT NULL CHECK (length(name) > 0),
-        source_type TEXT NOT NULL CHECK (source_type IN ('git', 'api')),
+        source_type TEXT NOT NULL CHECK (source_type IN ('git', 'api', 'resolver')),
         provider_type TEXT NOT NULL CHECK (length(provider_type) > 0),
         enabled INTEGER NOT NULL DEFAULT 1 CHECK (enabled IN (0, 1)),
         builtin INTEGER NOT NULL DEFAULT 0 CHECK (builtin IN (0, 1)),
@@ -126,6 +126,24 @@ V2_STATEMENTS = (
         domain
     )
     """,
+)
+
+V3_STATEMENTS = (
+    "ALTER TABLE source RENAME TO source_old",
+    f"""
+    CREATE TABLE source (
+        source_id TEXT PRIMARY KEY CHECK (source_id GLOB 'S_{_HEX8}'),
+        name TEXT NOT NULL CHECK (length(name) > 0),
+        source_type TEXT NOT NULL CHECK (source_type IN ('git', 'api', 'resolver')),
+        provider_type TEXT NOT NULL CHECK (length(provider_type) > 0),
+        enabled INTEGER NOT NULL DEFAULT 1 CHECK (enabled IN (0, 1)),
+        builtin INTEGER NOT NULL DEFAULT 0 CHECK (builtin IN (0, 1)),
+        config TEXT NOT NULL DEFAULT '{{}}'
+    )
+    """,
+    "INSERT INTO source (source_id, name, source_type, provider_type, enabled, builtin, config)"
+    " SELECT source_id, name, source_type, provider_type, enabled, builtin, config FROM source_old",
+    "DROP TABLE source_old",
 )
 
 
@@ -171,12 +189,15 @@ def initialize(paths: AppPaths) -> bool:
             _ensure_empty(conn)
             _run_in_transaction(
                 conn,
-                V1_STATEMENTS + V2_STATEMENTS + ("PRAGMA user_version = 2",),
+                V1_STATEMENTS + V2_STATEMENTS + ("PRAGMA user_version = 3",),
             )
-            version = 2
+            version = 3
         elif version == 1:
-            _run_in_transaction(conn, V2_STATEMENTS + ("PRAGMA user_version = 2",))
-            version = 2
+            _run_in_transaction(conn, V2_STATEMENTS + V3_STATEMENTS + ("PRAGMA user_version = 3",))
+            version = 3
+        elif version == 2:
+            _run_in_transaction(conn, V3_STATEMENTS + ("PRAGMA user_version = 3",))
+            version = 3
         if version > SCHEMA_VERSION:
             logger.warning(
                 "检测到旧版 Library Schema（数据库版本 %s，2.0 基线为 %s）；"

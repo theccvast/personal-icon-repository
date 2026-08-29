@@ -2648,6 +2648,23 @@ ResolverSaveFlow
 
 ---
 
+## [x] N-005 接入第一版内置 URL 图标解析端点
+
+已接入 DuckDuckGo Icons（2026-08-29 实测 `github.com` 返回 `200 image/x-icon`）。
+端点选型与多内置源决策见：[决策记录 V1.12（URL 解析器纳入 Source 管理）](../../PRD2.0/决策记录/决策记录_V1.12.md)。
+
+---
+
+## [x] N-006 用户自定义 URL 解析器（模板式，纳入 Source 管理）
+
+URL 解析器作为 `source_type = 'resolver'` 纳入统一 Source/Provider 管理；内置
+DuckDuckGo Icons / favicon.vip / bqb.cool 三个源；用户可在“来源管理”页自行添加
+`endpoint_template / input_mode / response_type` 模板解析器；硬过滤对 Resolver 结果
+不再要求 URL 扩展名，真实内容由物化校验兜底。完整决策正文见：
+[决策记录 V1.12（URL 解析器纳入 Source 管理）](../../PRD2.0/决策记录/决策记录_V1.12.md)。
+
+---
+
 # 17. Phase O — Hard Filter / Soft Evaluation / Candidate Store
 
 ## [x] O-001 Hard Filter 四条

@@ -16,6 +16,24 @@
 - 许可证：MIT
 - 版权：`Copyright (c) 2022 xushier`
 
+## DuckDuckGo Icons
+
+- 用途：URL 图标解析服务（PIR 内置 URL Icon Resolver 源，按域名返回站点 favicon）。
+- 地址：<https://icons.duckduckgo.com/>
+- 许可证：按 DuckDuckGo 服务条款使用；上游图标版权归各自权利人所有。
+
+## favicon.vip
+
+- 用途：URL 图标解析服务（PIR 内置 URL Icon Resolver 源，按目标 URL 返回站点 favicon）。
+- 地址：<https://www.favicon.vip/>
+- 许可证：按 favicon.vip 服务条款使用；上游图标版权归各自权利人所有。
+
+## bqb.cool
+
+- 用途：URL 图标解析服务（PIR 内置 URL Icon Resolver 源，按目标 URL 返回站点 favicon）。
+- 地址：<https://icon.bqb.cool/>
+- 许可证：按 bqb.cool 服务条款使用；上游图标版权归各自权利人所有。
+
 ## MIT License
 
 Copyright (c) 2025 小迪同学

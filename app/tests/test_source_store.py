@@ -175,7 +175,8 @@ def test_sources_api(initialized, fake_provider, client):
     assert item["source_id"].startswith("S_")
 
     listed = client.get("/api/sources").get_json()["items"]
-    assert len(listed) == 1
+    fake_items = [item for item in listed if item["provider_type"] == "fake"]
+    assert len(fake_items) == 1
 
     patched = client.patch(f"/api/sources/{item['source_id']}", json={"enabled": False})
     assert patched.status_code == 200

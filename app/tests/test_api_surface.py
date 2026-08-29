@@ -75,8 +75,9 @@ def _create_source(initialized):
 def test_sources_list_uses_source_provider_semantics(initialized, client):
     _create_source(initialized)
     items = client.get("/api/sources").get_json()["items"]
-    assert len(items) == 1
-    item = items[0]
+    github_items = [item for item in items if item["provider_type"] == "github"]
+    assert len(github_items) == 1
+    item = github_items[0]
     # Source/Provider 语义字段
     assert "source_id" in item
     assert "name" in item
@@ -100,7 +101,9 @@ def test_sources_delete_and_toggle(initialized, client):
     # delete
     resp = client.delete(f"/api/sources/{sid}")
     assert resp.status_code == 204
-    assert client.get("/api/sources").get_json()["items"] == []
+    remaining = client.get("/api/sources").get_json()["items"]
+    assert all(item["builtin"] == 1 for item in remaining)
+    assert not any(item["provider_type"] == "github" for item in remaining)
 
 
 # ---- U-005：统一错误契约 {error:{code,message,details}} ----

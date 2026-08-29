@@ -6,8 +6,20 @@ import io
 import pytest
 from PIL import Image
 
-from icon_library import schema
+from icon_library import db, schema
 from icon_library.publish import publish_create
+
+
+@pytest.fixture(autouse=True)
+def _no_builtin_resolver(app):
+    """禁用内置 URL 解析器源，避免 Browser init 对真实端点发起物化下载。"""
+    paths = app.extensions["icon_library"]["paths"]
+    conn = db.connect(paths)
+    try:
+        conn.execute("UPDATE source SET enabled = 0 WHERE provider_type = 'url_icon_resolver'")
+        conn.commit()
+    finally:
+        conn.close()
 
 
 def _png() -> bytes:

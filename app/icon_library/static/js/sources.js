@@ -9,6 +9,11 @@
   const branchSpan = document.getElementById("preflight-branch");
   const dirsBox = document.getElementById("preflight-dirs");
   const createBtn = document.getElementById("create-source-btn");
+  const resolverName = document.getElementById("resolver-name");
+  const resolverTemplate = document.getElementById("resolver-template");
+  const resolverInputMode = document.getElementById("resolver-input-mode");
+  const resolverResponseType = document.getElementById("resolver-response-type");
+  const createResolverBtn = document.getElementById("create-resolver-btn");
   let preflight = null;
   let sources = [];
 
@@ -23,11 +28,12 @@
         <strong>${escapeHtml(s.name)}</strong> · ${s.source_type}/${s.provider_type}
         · ${s.enabled ? "启用" : "停用"}${s.builtin ? " · 内置" : ""}
         ${s.config && s.config.search_dirs ? "<div class='muted'>目录：" + escapeHtml(s.config.search_dirs.join("、")) + "</div>" : ""}
+        ${s.config && s.config.endpoint_template ? "<div class='muted'>模板：" + escapeHtml(s.config.endpoint_template) + "</div>" : ""}
         <div class="detail-actions">
           <button class="btn btn-outline btn-sm" data-act="toggle">${s.enabled ? "停用" : "启用"}</button>
           ${s.builtin ? "" : '<button class="btn btn-outline btn-sm" data-act="delete">删除</button>'}
           ${s.config && s.config.repository_url ? '<button class="btn btn-outline btn-sm" data-act="edit-dirs">目录</button>' : ""}
-          <button class="btn btn-outline btn-sm" data-act="browse">浏览</button>
+          ${s.provider_type === "url_icon_resolver" ? "" : '<button class="btn btn-outline btn-sm" data-act="browse">浏览</button>'}
         </div>
       </div>`).join("") + "</div></div>";
   }
@@ -72,6 +78,31 @@
       } catch (error) { toast(error.message || "读取目录失败", "error"); }
     }
     if (act === "toggle" || act === "delete") load();
+  });
+
+  createResolverBtn.addEventListener("click", async () => {
+    const name = resolverName.value.trim();
+    const template = resolverTemplate.value.trim();
+    if (!name || !template) { toast("名称与模板不能为空", "error"); return; }
+    try {
+      await api("/api/sources", {
+        method: "POST",
+        body: JSON.stringify({
+          name,
+          source_type: "resolver",
+          provider_type: "url_icon_resolver",
+          config: {
+            endpoint_template: template,
+            input_mode: resolverInputMode.value,
+            response_type: resolverResponseType.value,
+          },
+        }),
+      });
+      toast("解析器已添加");
+      resolverName.value = "";
+      resolverTemplate.value = "";
+      load();
+    } catch (error) { toast(error.message || "添加失败", "error"); }
   });
 
   preflightBtn.addEventListener("click", async () => {

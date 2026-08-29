@@ -10,7 +10,6 @@ Phase O 承接。
 import concurrent.futures
 import logging
 
-from . import resolvers
 from .config import AppPaths
 from .providers import get_provider
 from .search import search_local
@@ -63,8 +62,5 @@ def dispatch_search(
                     diagnostics[source_id] = "timeout"
     finally:
         executor.shutdown(wait=False, cancel_futures=True)
-
-    # Resolver 结果（第一版注册表为空；无内置 resolver 时为 []; N-002 并入 raw_results）
-    raw_results.extend(resolvers.resolve_icon(context))
 
     return {"items": local_items, "raw_results": raw_results, "diagnostics": diagnostics}
