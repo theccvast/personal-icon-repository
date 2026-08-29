@@ -25,7 +25,8 @@ class GitHubApiError(RuntimeError):
         self.status = status
 
 
-def _github_get_json(url: str) -> dict:
+def _get_json_url(url: str) -> object:
+    """拉取任意 GitHub JSON URL 并解析；非 2xx 映射为 GitHubApiError。"""
     try:
         asset = fetch_remote_asset(url, context=FetchContext.CONFIGURED_SOURCE)
     except errors.ApiError as error:
@@ -38,6 +39,13 @@ def _github_get_json(url: str) -> dict:
             os.unlink(asset.temp_path)
         except OSError:
             pass
+
+
+def _github_get_json(url: str) -> dict:
+    data = _get_json_url(url)
+    if not isinstance(data, dict):
+        raise GitHubApiError("GitHub 响应不是 JSON 对象", code="github_unavailable")
+    return data
 
 
 def _map_api_error(error: errors.ApiError) -> GitHubApiError:
@@ -70,3 +78,12 @@ def list_root_directories(owner: str, repo: str) -> list[str]:
     if not isinstance(data, list):
         raise GitHubApiError("GitHub contents 响应不是数组", code="github_unavailable")
     return [item["name"] for item in data if item.get("type") == "dir"]
+
+
+def get_file_json(owner: str, repo: str, ref: str, path: str) -> object:
+    """读取仓库内 JSON 文件原文（L-007 Structured Reader 元数据）。"""
+    url = (
+        "https://raw.githubusercontent.com/"
+        f"{quote(owner)}/{quote(repo)}/{quote(ref, safe='')}/{quote(path, safe='/')}"
+    )
+    return _get_json_url(url)

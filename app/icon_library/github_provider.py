@@ -8,8 +8,14 @@ filename/path 匹配，不提前下载原图。
 from pathlib import Path
 from urllib.parse import urlparse
 
-from . import errors
-from .github_api import GitHubApiError, get_repository, get_tree, list_root_directories
+from . import errors, structured_reader
+from .github_api import (
+    GitHubApiError,
+    get_file_json,
+    get_repository,
+    get_tree,
+    list_root_directories,
+)
 from .libraries.git_url import GitUrlError, normalize_git_url
 from .names import is_allowed_format
 from .providers import RawResult, register_provider
@@ -61,6 +67,18 @@ def _match_path(path: str, terms: list[str]) -> bool:
     return any(term == stem or term in stem or term in lower for term in terms)
 
 
+def _match_structured(icon, terms: list[str]) -> bool:
+    # Structured 候选的轻量匹配：display_name / path / aliases / tags / categories。
+    if not terms:
+        return True
+    haystacks = [icon.display_name or "", icon.path or ""]
+    haystacks.extend(icon.aliases)
+    haystacks.extend(icon.tags)
+    haystacks.extend(icon.categories)
+    lowered = [h.lower() for h in haystacks if h]
+    return any(term in h for h in lowered for term in terms)
+
+
 def _display_name(path: str) -> str:
     return Path(path).name
 
@@ -75,6 +93,9 @@ def _map_github_error(error: GitHubApiError) -> errors.ApiError:
 
 class GitHubProvider:
     provider_type = "github"
+
+    # L-003：repository_url / branch 属于 Source 核心身份，更新 config 时不可原地修改。
+    immutable_config_keys = frozenset({"repository_url", "branch"})
 
     def __init__(self):
         self._default_branch_cache: dict[tuple[str, str], str] = {}
@@ -118,6 +139,15 @@ class GitHubProvider:
             path = entry.get("path") or ""
             if not _in_search_dirs(path, config["search_dirs"]):
                 continue
+            if structured_reader.is_metadata_filename(path):
+                # L-007：显式 metadata 文件走 Structured Reader；解析失败按无结果处理。
+                for icon in self._read_metadata(owner, repo, ref, path):
+                    if terms and not _match_structured(icon, terms):
+                        continue
+                    result = self._structured_result(source, icon, owner, repo, ref)
+                    if result is not None:
+                        results.append(result)
+                continue
             if not is_allowed_format(Path(path).name):
                 continue
             if terms and not _match_path(path, terms):
@@ -144,6 +174,40 @@ class GitHubProvider:
 
     def materialize_locator(self, raw_result: RawResult):
         return raw_result.fetch_locator
+
+    def _read_metadata(self, owner: str, repo: str, ref: str, path: str) -> list:
+        try:
+            document = get_file_json(owner, repo, ref, path)
+        except Exception:
+            return []
+        return [icon for icon in structured_reader.read_document(document) if icon is not None]
+
+    def _structured_result(
+        self, source: dict, icon, owner: str, repo: str, ref: str
+    ) -> RawResult | None:
+        url = icon.url or ""
+        if urlparse(url).scheme in ("http", "https"):
+            locator = {"url": url}
+        else:
+            path = (icon.path or "").strip("/")
+            if not path or not is_allowed_format(Path(path).name):
+                return None
+            locator = {"owner": owner, "repo": repo, "ref": ref, "path": path}
+        return RawResult(
+            provider_type="github",
+            source_id=source["source_id"],
+            display_name=icon.display_name or Path(icon.path or "").name or "icon",
+            fetch_locator=locator,
+            metadata={
+                "path": icon.path,
+                "format": icon.format,
+                "aliases": icon.aliases,
+                "tags": icon.tags,
+                "categories": icon.categories,
+                "variant": icon.variant,
+                "structured": True,
+            },
+        )
 
     def _raw_result(self, source: dict, entry: dict, owner: str, repo: str, ref: str) -> RawResult:
         path = entry.get("path") or ""

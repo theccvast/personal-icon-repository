@@ -183,3 +183,68 @@ def test_sources_api(initialized, fake_provider, client):
 
     assert client.delete(f"/api/sources/{item['source_id']}").status_code == 204
     assert client.delete(f"/api/sources/{item['source_id']}").status_code == 404
+class _IdentityProvider(_FakeProvider):
+    """带 immutable_config_keys 的假 Provider（L-003 通用护栏测试）。"""
+
+    immutable_config_keys = frozenset({"repo"})
+
+    def validate_config(self, config):
+        if config.get("bad"):
+            raise ValueError("bad config")
+        return {**config, "normalized": True}
+
+
+def test_update_immutable_identity_rejected(initialized):
+    register_provider(_IdentityProvider("ident"))
+    item = source.create_source(
+        initialized, name="x", source_type="git", provider_type="ident",
+        config={"repo": "https://repo-a"},
+    )
+    with pytest.raises(errors.ApiError) as exc:
+        source.update_source(
+            initialized, item["source_id"], config={"repo": "https://repo-b", "search_dirs": []}
+        )
+    assert exc.value.code == "immutable_source_identity"
+
+
+def test_update_immutable_identity_same_value_allowed(initialized):
+    register_provider(_IdentityProvider("ident2"))
+    item = source.create_source(
+        initialized, name="x", source_type="git", provider_type="ident2",
+        config={"repo": "https://repo-a", "search_dirs": []},
+    )
+    updated = source.update_source(
+        initialized, item["source_id"],
+        config={"repo": "https://repo-a", "search_dirs": ["icons"]},
+    )
+    assert updated["config"]["repo"] == "https://repo-a"
+    assert updated["config"]["search_dirs"] == ["icons"]
+
+
+def test_update_config_partial_keeps_unsubmitted_keys(initialized, fake_provider):
+    item = source.create_source(
+        initialized, name="x", source_type="git", provider_type="fake",
+        config={"a": "1", "b": "2"},
+    )
+    updated = source.update_source(initialized, item["source_id"], config={"b": "3"})
+    assert updated["config"]["a"] == "1"
+    assert updated["config"]["b"] == "3"
+
+
+def test_builtin_enabled_toggle_allowed(initialized, fake_provider):
+    item = source.create_source(
+        initialized, name="x", source_type="git", provider_type="fake", builtin=True
+    )
+    updated = source.update_source(initialized, item["source_id"], enabled=False)
+    assert updated["enabled"] == 0
+    updated = source.update_source(initialized, item["source_id"], enabled=True)
+    assert updated["enabled"] == 1
+
+
+def test_browse_not_browsable_provider(initialized, fake_provider, client):
+    item = source.create_source(
+        initialized, name="x", source_type="api", provider_type="fake"
+    )
+    resp = client.get(f"/api/sources/{item['source_id']}/browse")
+    assert resp.status_code == 400
+    assert resp.get_json()["error"]["code"] == "provider_not_browsable"

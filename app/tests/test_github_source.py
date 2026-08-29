@@ -97,3 +97,144 @@ def test_preflight_rejects_bad_url():
     with pytest.raises(errors.ApiError) as exc:
         github_provider.preflight("git@github.com:owner/repo.git")
     assert exc.value.code == "library_url_invalid"
+# ---- L-003 身份字段护栏 ----
+
+def test_update_repository_url_rejected(initialized):
+    item = source.create_source(
+        initialized, name="GitHub", source_type="git", provider_type="github",
+        config={"repository_url": "https://github.com/owner/repo", "branch": "main", "search_dirs": ["icons"]},
+    )
+    with pytest.raises(errors.ApiError) as exc:
+        source.update_source(
+            initialized, item["source_id"],
+            config={"repository_url": "https://github.com/other/repo", "search_dirs": ["icons"]},
+        )
+    assert exc.value.code == "immutable_source_identity"
+
+
+def test_update_branch_rejected(initialized):
+    item = source.create_source(
+        initialized, name="GitHub", source_type="git", provider_type="github",
+        config={"repository_url": "https://github.com/owner/repo", "branch": "main", "search_dirs": ["icons"]},
+    )
+    with pytest.raises(errors.ApiError) as exc:
+        source.update_source(
+            initialized, item["source_id"],
+            config={"repository_url": "https://github.com/owner/repo", "branch": "dev", "search_dirs": ["icons"]},
+        )
+    assert exc.value.code == "immutable_source_identity"
+
+
+def test_update_search_dirs_only_keeps_identity(initialized):
+    item = source.create_source(
+        initialized, name="GitHub", source_type="git", provider_type="github",
+        config={"repository_url": "https://github.com/owner/repo", "branch": "main", "search_dirs": ["icons"]},
+    )
+    updated = source.update_source(
+        initialized, item["source_id"], config={"search_dirs": ["icons", "logos"]}
+    )
+    assert updated["config"]["repository_url"] == "https://github.com/owner/repo"
+    assert updated["config"]["branch"] == "main"
+    assert updated["config"]["search_dirs"] == ["icons", "logos"]
+
+
+def test_update_same_repository_url_allowed(initialized):
+    item = source.create_source(
+        initialized, name="GitHub", source_type="git", provider_type="github",
+        config={"repository_url": "https://github.com/owner/repo", "branch": "main", "search_dirs": ["icons"]},
+    )
+    updated = source.update_source(
+        initialized, item["source_id"],
+        config={"repository_url": "https://github.com/owner/repo", "search_dirs": ["icons", "logos"]},
+    )
+    assert updated["config"]["search_dirs"] == ["icons", "logos"]
+
+
+# ---- L-007 Structured Reader 接入 ----
+
+def _github_item(initialized):
+    return source.create_source(
+        initialized, name="GitHub", source_type="git", provider_type="github",
+        config={"repository_url": "https://github.com/owner/repo", "branch": "main", "search_dirs": ["icons"]},
+    )
+
+
+def test_search_reads_metadata_json(initialized, monkeypatch):
+    monkeypatch.setattr(github_provider, "get_tree", lambda o, r, ref: [
+        {"type": "blob", "path": "icons/catalog.json", "sha": "aaa", "size": 10},
+    ])
+    monkeypatch.setattr(github_provider, "get_file_json", lambda o, r, ref, path: {
+        "icons": [
+            {"name": "github", "file": "icons/github.svg"},
+            {"name": "gitlab", "file": "icons/gitlab.svg"},
+        ]
+    })
+    item = _github_item(initialized)
+    from icon_library.search import from_advanced
+
+    results = get_provider("github").search(from_advanced(name="github"), item)
+    assert len(results) == 1
+    assert results[0].display_name == "github"
+    assert results[0].fetch_locator == {
+        "owner": "owner", "repo": "repo", "ref": "main", "path": "icons/github.svg"
+    }
+    assert results[0].metadata["structured"] is True
+
+
+def test_search_metadata_absolute_url(initialized, monkeypatch):
+    monkeypatch.setattr(github_provider, "get_tree", lambda o, r, ref: [
+        {"type": "blob", "path": "icons/catalog.json", "sha": "aaa", "size": 10},
+    ])
+    monkeypatch.setattr(github_provider, "get_file_json", lambda o, r, ref, path: {
+        "icons": [{"name": "github", "url": "https://cdn.example.com/github.svg"}]
+    })
+    item = _github_item(initialized)
+    from icon_library.search import from_advanced
+
+    results = get_provider("github").search(from_advanced(name="github"), item)
+    assert len(results) == 1
+    assert results[0].fetch_locator == {"url": "https://cdn.example.com/github.svg"}
+
+
+def test_search_metadata_term_filtered(initialized, monkeypatch):
+    monkeypatch.setattr(github_provider, "get_tree", lambda o, r, ref: [
+        {"type": "blob", "path": "icons/catalog.json", "sha": "aaa", "size": 10},
+    ])
+    monkeypatch.setattr(github_provider, "get_file_json", lambda o, r, ref, path: {
+        "icons": [{"name": "github", "file": "icons/github.svg"}]
+    })
+    item = _github_item(initialized)
+    from icon_library.search import from_advanced
+
+    assert get_provider("github").search(from_advanced(name="gitlab"), item) == []
+    assert len(get_provider("github").search(from_advanced(name="github"), item)) == 1
+
+
+def test_metadata_read_failure_ignored(initialized, monkeypatch):
+    monkeypatch.setattr(github_provider, "get_tree", lambda o, r, ref: [
+        {"type": "blob", "path": "icons/catalog.json", "sha": "aaa", "size": 10},
+        {"type": "blob", "path": "icons/github.svg", "sha": "bbb", "size": 5},
+    ])
+
+    def _boom(o, r, ref, path):
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(github_provider, "get_file_json", _boom)
+    item = _github_item(initialized)
+    from icon_library.search import from_advanced
+
+    results = get_provider("github").search(from_advanced(name="github"), item)
+    assert [r.display_name for r in results] == ["github.svg"]
+
+
+def test_metadata_path_without_extension_skipped(initialized, monkeypatch):
+    monkeypatch.setattr(github_provider, "get_tree", lambda o, r, ref: [
+        {"type": "blob", "path": "icons/catalog.json", "sha": "aaa", "size": 10},
+    ])
+    monkeypatch.setattr(github_provider, "get_file_json", lambda o, r, ref, path: {
+        "icons": [{"name": "github", "format": "svg", "path": "icons/github"}]
+    })
+    item = _github_item(initialized)
+    from icon_library.search import from_advanced
+
+    assert get_provider("github").search(from_advanced(name="github"), item) == []

@@ -123,7 +123,20 @@ def update_source(
             raise errors.ApiError(
                 400, "unknown_provider", f"未知 Provider：{current['provider_type']}"
             )
-        normalized_config = _validate_config(provider, current["provider_type"], config)
+        # 部分更新语义：未提交的 key 沿用当前值，避免「整体替换 config」清空未提交字段。
+        merged = {**current["config"], **(config or {})}
+        normalized_config = _validate_config(provider, current["provider_type"], merged)
+        # L-003：Provider 声明的身份字段（如 GitHub 的 repository_url/branch）不可原地修改。
+        immutable_keys = getattr(provider, "immutable_config_keys", frozenset())
+        for key in immutable_keys:
+            if key not in config:
+                continue
+            if normalized_config.get(key) != current["config"].get(key):
+                raise errors.ApiError(
+                    400,
+                    "immutable_source_identity",
+                    f"Source 身份字段 {key} 不可修改；如需更换请删除旧 Source 后新建",
+                )
     with transaction(paths) as conn:
         if enabled is not None:
             conn.execute(

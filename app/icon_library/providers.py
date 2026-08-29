@@ -32,6 +32,10 @@ class Provider(Protocol):
 
     provider_type: str
 
+    # 身份字段白名单（L-003）：Source Store 更新 config 时拒绝修改这些 key；
+    # 未声明的 Provider 视为无身份字段（调用方以 getattr 默认空集合处理）。
+    immutable_config_keys: frozenset[str]
+
     def validate_config(self, config: dict) -> dict:
         """校验并规范化自身 config；非法抛 ValueError / ApiError。"""
         ...

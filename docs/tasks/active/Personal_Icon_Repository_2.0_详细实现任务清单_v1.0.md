@@ -2352,6 +2352,10 @@ search_dirs add/remove
 
 不允许把 source 原地改成另一个 repository。
 
+> 身份护栏（2026-08-29 补）：`update_source` 拒绝修改 Provider 声明的
+> `immutable_config_keys`（GitHub 为 `repository_url` / `branch`），变更返回
+> 400 `immutable_source_identity`；`search_dirs` 可增删，未提交字段沿用现值。
+
 ---
 
 ## [x] L-004 GitHub Retrieval 不做 Clone Mirror

@@ -10,11 +10,13 @@
   const dirsBox = document.getElementById("preflight-dirs");
   const createBtn = document.getElementById("create-source-btn");
   let preflight = null;
+  let sources = [];
 
   function escapeHtml(v) { return String(v == null ? "" : v).replace(/[&<>"']/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;" }[c])); }
 
   async function load() {
     const data = await api("/api/sources");
+    sources = data.items || [];
     if (!data.items.length) { list.innerHTML = '<p class="muted">暂无来源</p>'; return; }
     list.innerHTML = '<div class="card"><div class="card-pad">' + data.items.map((s) => `
       <div class="source-row" data-id="${s.source_id}" data-enabled="${s.enabled ? 1 : 0}">
@@ -24,6 +26,7 @@
         <div class="detail-actions">
           <button class="btn btn-outline btn-sm" data-act="toggle">${s.enabled ? "停用" : "启用"}</button>
           ${s.builtin ? "" : '<button class="btn btn-outline btn-sm" data-act="delete">删除</button>'}
+          ${s.config && s.config.repository_url ? '<button class="btn btn-outline btn-sm" data-act="edit-dirs">目录</button>' : ""}
           <button class="btn btn-outline btn-sm" data-act="browse">浏览</button>
         </div>
       </div>`).join("") + "</div></div>";
@@ -42,6 +45,31 @@
         const data = await api("/api/sources/" + id + "/browse");
         alert("可浏览 " + (data.items || []).length + " 条候选");
       } catch (error) { toast(error.message || "该来源不支持浏览", "error"); }
+    }
+    if (act === "edit-dirs") {
+      const s = sources.find((x) => x.source_id === id);
+      if (!s || !s.config) return;
+      const existing = row.nextElementSibling;
+      if (existing && existing.classList.contains("dirs-editor")) { existing.remove(); return; }
+      try {
+        const pre = await api("/api/sources/preflight", { method: "POST", body: JSON.stringify({ repository_url: s.config.repository_url }) });
+        const current = s.config.search_dirs || [];
+        const panel = document.createElement("div");
+        panel.className = "card dirs-editor";
+        panel.innerHTML = '<div class="card-pad"><strong>编辑目录</strong><div>' +
+          (pre.top_level_dirs || []).map((d) => `<label><input type="checkbox" class="dir-cb" value="${escapeHtml(d)}"${current.includes(d) ? " checked" : ""}> ${escapeHtml(d)}</label>`).join("") +
+          '</div><button class="btn btn-primary btn-sm" data-dir-save>保存</button> <button class="btn btn-outline btn-sm" data-dir-cancel>取消</button></div>';
+        row.after(panel);
+        panel.querySelector("[data-dir-save]").addEventListener("click", async () => {
+          const dirs = Array.from(panel.querySelectorAll(".dir-cb:checked")).map((i) => i.value);
+          try {
+            await api("/api/sources/" + id, { method: "PATCH", body: JSON.stringify({ config: { search_dirs: dirs } }) });
+          } catch (error) { toast(error.message || "保存失败", "error"); }
+          panel.remove();
+          load();
+        });
+        panel.querySelector("[data-dir-cancel]").addEventListener("click", () => panel.remove());
+      } catch (error) { toast(error.message || "读取目录失败", "error"); }
     }
     if (act === "toggle" || act === "delete") load();
   });
