@@ -4339,3 +4339,103 @@ SQLite
 ```
 
 这才是 PIR 2.0 第一版实现完成的基线。
+
+---
+
+# 33. Phase Z — 追加登记：Browser Extension 可选页面事实接线（name / keywords）
+
+## 登记说明
+
+- 登记依据：PRD v0.5「Search 输入模型」§4 Browser Extension 输入【冻结】：插件拥有网页事实，可提交 `url / domain / title / description / name / keywords / icon_hints`；已经明确知道字段含义时直接结构化提交，不让 PIR 重复猜测。
+- 现状缺口：任务清单 J-004 与 S-007 的验收只列五字段（url / domain / title / description / icon_hints），当前实现也只接线这五字段；PRD 允许但清单未要求的可选字段 `name / keywords` 未接入。现登记为正式任务补齐接线。
+- 依赖：J-004（Browser Search Context）、S-007（Initialization Request）均已完成，本任务在其基础上扩展，不得回退既有行为。
+- 本任务为追加登记，不改变第 28 节 A→Y 的依赖顺序；可独立于既有 Phase 执行。
+
+## [ ] Z-001 支持 Browser Extension 提交 name / keywords 并进入 CanonicalSearchContext
+
+### 背景与现状
+
+当前链路：
+
+```text
+browser-extension/chromium/page-context.js
+→ 只收集 url / domain / title / icon_hints；不收集 description / name / keywords
+
+browser-extension/popup/popup.js
+→ POST /api/browser/init 请求体固定为
+   { url, domain, title, description: "", icon_hints }
+
+app/icon_library/api/browser.py::browser_init
+→ 只从请求体抽取 url / domain / title / description / icon_hints
+
+app/icon_library/search/context.py::from_browser
+→ 只接收 url / domain / title / description / icon_hints
+```
+
+后果：即使页面存在可确定性取得的显式事实（如 `og:site_name`、`meta keywords`），扩展也不会提交；PIR 只能依赖 title / domain 猜测，与 PRD「已明确字段含义时直接结构化提交」不一致。
+
+目标：让扩展在存在可靠页面事实时提交 `name` 与 `keywords`，后端完整接收并写入 Search Context；不存在可靠事实时不提交、不猜测。
+
+### 修改点（按链路自前向后）
+
+1. `browser-extension/chromium/page-context.js`
+   - 新增确定性收集：
+     - `name`：读取 `<meta property="og:site_name">`，存在且内容非空时取该值；否则不设置。不得用 title 截断、不得猜品牌名。
+     - `keywords`：读取 `<meta name="keywords">`，存在且内容非空时按 `,` / `;` 拆分，逐项 trim、去空、去重后返回数组；否则返回空数组。
+   - 只读取页面显式声明，不扫描正文、不做语义推导；符合 PRD「不变成爬虫」与「原始事实不可破坏」。
+   - 保持既有 url / domain / title / icon_hints 收集行为不变。
+2. `browser-extension/popup/popup.js`
+   - init 请求体增加 `name` 与 `keywords` 字段，仅当非空时携带；空则不出现该字段（与 S-007「能可靠获取才传」同一规则）。
+3. `app/icon_library/search/context.py::from_browser`
+   - 新增参数 `name=None, keywords=None`；空字符串 / 空数组归一为 `None` / `[]`；写入 `CanonicalSearchContext`；`input_origin` 保持 `browser_extension`。
+4. `app/icon_library/api/browser.py::browser_init`
+   - 从请求体读取 `name` / `keywords` 并传入 `from_browser`；不得把 name / keywords 压回 raw string 让后端重新猜测。
+5. 下游锁定（预期无需改动，但须用测试确认）：
+   - `CanonicalSearchContext.match_terms()` 已把 name + keywords 纳入检索词；
+   - `dispatcher.dispatch_search` → `search_local` 与 Provider Context Projection 自动消费这两个字段；
+   - `_filename_preflight` 基于 `match_terms()`，将随 name / keywords 生效。
+
+### 不做的事
+
+- 不新增 SQLite 字段；Search Context 不进入数据库、不跨重启恢复。
+- 不改变 PRD 冻结语义：name / keywords 只是 Search 输入字段，不参与 Icon 身份，不改变检索规则。
+- 不做语义扩写：扩展只提交页面显式声明的事实；后端仍禁止 `github → developer / repository` 这类主动扩展。
+- 不改动 J-004 / S-007 已验收的既有五字段行为。
+- 不处理 description 的既有偏差（见文末「关联观察」）。
+
+### 验收标准（全部满足才算完成）
+
+后端自动测试：
+
+1. `from_browser(name="GitHub", keywords=["git"])`：`ctx.name == "GitHub"`、`ctx.keywords == ["git"]`、`ctx.input_origin == "browser_extension"`。
+2. `from_browser(name="", keywords=[])`：`ctx.name is None`、`ctx.keywords == []`。
+3. `match_terms()` 在提供 name / keywords 后包含二者，且去空、去重。
+4. `POST /api/browser/init` 携带 name / keywords 时，候选结果按 name 命中（例如 name="github"、title 为空时仍返回 github.png 本地候选）；不带时行为与现状一致。
+5. `POST /api/browser/init` 不携带 name / keywords 时后端不报错，Search Context 中二者为空。
+
+扩展人工验收（Chrome / Edge，Load Unpacked，按 S-013 方式）：
+
+6. 打开带 `og:site_name` 的页面：init 请求体包含对应 name。
+7. 打开带 `meta keywords` 的页面：init 请求体包含拆分后的 keywords 数组。
+8. 两者均缺失的页面：init 请求体不含 name / keywords 字段。
+9. 页面无显式声明时，扩展不自行构造 name / keywords。
+
+### 测试要求
+
+- 后端：在 `app/tests/` 增加用例（建议 `test_browser_api.py` 或新建 `test_browser_context_fields.py`），覆盖上述验收 1～5；新增用例通过，且全量 `pytest` 通过。
+- 扩展：当前无 JS 测试框架，按 S-013 人工验收并记录结果；若后续引入扩展测试环境，再补自动化。
+
+### DoD 对照（第 31 节）
+
+- [1] 代码已实现；
+- [2] 既有 J-004 / S-007 行为不回退（旧五字段验收保持通过）；
+- [3] 自动测试已添加；
+- [4] 新测试通过；
+- [5] 全量测试通过；
+- [6] 无绕过 PRD 的临时捷径；
+- [7] 无「TODO: later fix correctness」类遗留；
+- [8] 对外 API / 扩展行为符合本节验收标准。
+
+### 关联观察（不在本任务范围，另行登记）
+
+- S-007 原文要求 `description（能可靠获取才传）`，但当前 `page-context.js` 不收集 meta description，`popup.js` 恒传 `description: ""`，与该项验收存在偏差。本任务不处理；如确认需要修复，应单独追加任务登记。
