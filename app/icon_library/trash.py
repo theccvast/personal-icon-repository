@@ -18,7 +18,7 @@ from .settings import read_settings
 logger = logging.getLogger(__name__)
 
 SCAN_INTERVAL_SECONDS = 60
-SECONDS_PER_DAY = 24 * 60 * 60
+MILLISECONDS_PER_DAY = 24 * 60 * 60 * 1000
 
 
 def trash_icon(paths: AppPaths, icon_id: str) -> None:
@@ -35,7 +35,8 @@ def trash_icon(paths: AppPaths, icon_id: str) -> None:
             return
         conn.execute(
             "UPDATE icon SET status = 'trashed', trashed_at = ? WHERE icon_id = ?",
-            (int(time.time()), icon_id),
+            # trashed_at 统一 UTC Unix 毫秒（PRD 时间字段冻结规则）
+            (int(time.time() * 1000), icon_id),
         )
 
 
@@ -87,7 +88,7 @@ class TrashCleaner:
 
     def _expired_trashed_ids(self) -> list[str]:
         retention = read_settings(self.paths)["trash_retention_days"]
-        deadline = int(time.time()) - retention * SECONDS_PER_DAY
+        deadline = int(time.time() * 1000) - retention * MILLISECONDS_PER_DAY
         conn = db.connect(self.paths)
         try:
             rows = conn.execute(
@@ -101,7 +102,7 @@ class TrashCleaner:
 
     def _is_expired(self, icon_id: str) -> bool:
         retention = read_settings(self.paths)["trash_retention_days"]
-        deadline = int(time.time()) - retention * SECONDS_PER_DAY
+        deadline = int(time.time() * 1000) - retention * MILLISECONDS_PER_DAY
         conn = db.connect(self.paths)
         try:
             row = conn.execute(

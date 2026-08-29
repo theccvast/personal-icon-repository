@@ -99,6 +99,7 @@ def test_begin_publish_creates_preparing(indexed_paths):
     assert rows[0]["id"] == job_id
     assert rows[0]["phase"] == "preparing"
     assert rows[0]["manifest_sha256"] is None
+    assert rows[0]["created_at"] > 1_000_000_000_000  # UTC Unix ms
 
 
 def test_create_publish(indexed_paths, tmp_path):

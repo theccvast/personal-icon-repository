@@ -57,6 +57,7 @@ def test_trash_sets_trashed_and_keeps_file(initialized, tmp_path):
     row = _icon(initialized, icon_id)
     assert row["status"] == "trashed"
     assert row["trashed_at"] is not None
+    assert row["trashed_at"] > 1_000_000_000_000  # UTC Unix ms
     assert source.is_file()
 
 
@@ -148,7 +149,7 @@ def test_trash_cleaner_scan_expired(initialized, tmp_path):
     icon_id = _create_icon(initialized, tmp_path)
     conn = db.connect(initialized)
     try:
-        expired = int(time.time()) - (30 * 24 * 60 * 60) - 100
+        expired = int(time.time() * 1000) - (30 * 24 * 60 * 60 * 1000) - 100
         conn.execute(
             "UPDATE icon SET status='trashed', trashed_at=? WHERE icon_id=?",
             (expired, icon_id),
@@ -165,7 +166,7 @@ def test_trash_cleaner_drain_deletes(initialized, tmp_path, monkeypatch):
     icon_id = _create_icon(initialized, tmp_path)
     conn = db.connect(initialized)
     try:
-        expired = int(time.time()) - (30 * 24 * 60 * 60) - 100
+        expired = int(time.time() * 1000) - (30 * 24 * 60 * 60 * 1000) - 100
         conn.execute(
             "UPDATE icon SET status='trashed', trashed_at=? WHERE icon_id=?",
             (expired, icon_id),

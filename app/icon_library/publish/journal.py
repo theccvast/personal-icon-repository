@@ -17,7 +17,8 @@ def begin_publish(paths: AppPaths, *, operation: str, target_icon_id: str) -> in
             "INSERT INTO local_publish_journal"
             " (operation, target_icon_id, phase, created_at)"
             " VALUES (?, ?, 'preparing', ?)",
-            (operation, target_icon_id, int(time.time())),
+            # 时间字段统一 UTC Unix 毫秒（PRD 时间字段冻结规则）
+            (operation, target_icon_id, int(time.time() * 1000)),
         )
         return cursor.lastrowid
 

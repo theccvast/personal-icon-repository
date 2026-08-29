@@ -19,7 +19,8 @@ def report_detection(
     首次写入 attempt_count=0；重复发现只刷新 context/last_error，
     保留既有 attempt_count 与 last_attempt_at。
     """
-    now = int(time.time())
+    # created_at / last_attempt_at 统一 UTC Unix 毫秒（PRD 时间字段冻结规则）
+    now = int(time.time() * 1000)
     conn.execute(
         "INSERT INTO pending_issue"
         " (kind, issue_key, context, attempt_count, last_error, created_at, last_attempt_at)"
@@ -37,7 +38,8 @@ def record_failure(conn, *, kind: str, issue_key: str, context=None, last_error=
     同一 `(kind, issue_key)` 首次写入 attempt_count=1；再次失败走
     `ON CONFLICT` 累加计数并刷新上下文与错误。
     """
-    now = int(time.time())
+    # created_at / last_attempt_at 统一 UTC Unix 毫秒（PRD 时间字段冻结规则）
+    now = int(time.time() * 1000)
     conn.execute(
         "INSERT INTO pending_issue"
         " (kind, issue_key, context, attempt_count, last_error, created_at, last_attempt_at)"

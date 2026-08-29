@@ -95,13 +95,14 @@ def test_record_failure_inserts_once(pending_conn):
     )
     pending_conn.commit()
     row = pending_conn.execute(
-        "SELECT attempt_count, last_error, last_attempt_at, context"
+        "SELECT attempt_count, last_error, last_attempt_at, context, created_at"
         " FROM pending_issue WHERE kind='thumbnail_failed' AND issue_key='I_aaaaaaaa'"
     ).fetchone()
     assert row["attempt_count"] == 1
     assert row["last_error"] == "e1"
     assert row["last_attempt_at"] is not None
     assert row["context"] == '{"icon_id":"I_aaaaaaaa"}'
+    assert row["created_at"] > 1_000_000_000_000  # UTC Unix ms
 
 
 def test_record_failure_updates_existing_not_duplicate(pending_conn):
