@@ -1843,7 +1843,7 @@ restore_from_source
 
 ---
 
-## [ ] H-008 icon_missing — Search Candidate 修复
+## [x] H-008 icon_missing — Search Candidate 修复
 
 用户从正常 Search Candidate 选一个：
 
@@ -1855,7 +1855,7 @@ restore_from_source
 
 不要执行“Candidate Save create”。
 
-> **依赖**（在 `O-005` / Phase P 完成前保持未勾选）：本项依赖
+> **依赖**（O-005 / P-002 完成后已实现）：本项依赖
 > `O-005 Candidate Group Store` 的 `candidate_ids / materialization state /
 > temporary assets` 与 `P-002 Temporary Original`。完成前述阶段后须回到此项，
 > 用 Candidate Temporary Original 修复原 Icon；不得在 Materialization 落地前

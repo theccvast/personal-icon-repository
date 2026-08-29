@@ -55,6 +55,13 @@ def create_app(paths: AppPaths | None = None) -> Flask:
         start_integrity_scanner(paths)
     except Exception:
         logger.warning("启动 Integrity Scanner 失败", exc_info=True)
+
+    try:
+        from .candidates import start_candidate_sweeper
+
+        start_candidate_sweeper()
+    except Exception:
+        logger.warning("启动 Candidate Group 清扫失败", exc_info=True)
     try:
         from .notifications import start_notification_writer
 

@@ -9,6 +9,7 @@
 """
 
 import logging
+import time
 from pathlib import Path
 
 from . import db, errors, pending
@@ -180,6 +181,52 @@ def upload_replace(
         raise errors.ApiError(500, "replace_failed", "替换失败") from error
     _clear_icon_missing(paths, icon_id)
     _refresh_thumbnail(paths, icon_id, target_name)
+
+
+def repair_from_candidate(
+    paths: AppPaths, icon_id: str, candidate_id: str, store=None
+) -> None:
+    """H-008：用已物化 Search Candidate 修复缺失图标（保留 icon_id）。
+
+    复用 Candidate Temporary Original，不触发第二次 Remote Fetch；
+    候选不存在 / 组已过期 / 未物化属于前置条件不满足，不累加失败计数。
+    """
+    from . import candidates
+
+    store = store or candidates.get_store()
+    row = _read_icon(paths, icon_id)
+    located = store.locate_candidate(candidate_id)
+    if located is None:
+        raise errors.ApiError(404, "candidate_not_found", "候选不存在或已过期")
+    group_id, _candidate, asset = located
+    group = store.get_group(group_id)
+    now_ms = int(time.time() * 1000)
+    if group is None or now_ms - group.created_at >= group.ttl * 1000:
+        raise errors.ApiError(404, "candidate_not_found", "候选组已过期")
+    if asset is None or not asset.temp_original or not Path(asset.temp_original).is_file():
+        raise errors.ApiError(400, "candidate_not_materialized", "候选尚未物化或临时文件已失效")
+    temporary_path = Path(asset.temp_original)
+    try:
+        validation = validate_content(temporary_path, row["filename"])
+    except ContentValidationError as error:
+        _record_failure(paths, pending.KIND_ICON_MISSING, icon_id, str(error))
+        raise errors.ApiError(400, "invalid_content", str(error))
+    try:
+        publish_overwrite(
+            paths,
+            icon_id=icon_id,
+            content_hash=validation.content_hash,
+            source_url=None,
+            staged_source=temporary_path,
+        )
+    except ValueError as error:
+        raise errors.ApiError(409, "conflict_name_exists", str(error))
+    except Exception as error:
+        _record_failure(paths, pending.KIND_ICON_MISSING, icon_id, str(error))
+        raise errors.ApiError(500, "repair_failed", "候选修复失败") from error
+    store.close_group(group_id)
+    _clear_icon_missing(paths, icon_id)
+    _refresh_thumbnail(paths, icon_id, row["filename"])
 
 
 def trash_icon_missing(paths: AppPaths, icon_id: str) -> None:

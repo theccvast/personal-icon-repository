@@ -204,6 +204,7 @@ def save_candidate(
     if candidate is None:
         raise SaveError("candidate_not_found", code="candidate_not_found")
     if candidate.origin == "local":
+        store.close_group(group_id)
         return {"icon_id": candidate.icon_id, "overwritten": False, "origin": "local"}
     asset = store.get_materialized(group_id, candidate_id)
     if asset is None or not asset.temp_original:
@@ -239,4 +240,5 @@ def save_candidate(
         )
         overwritten = False
     _refresh_thumbnail(paths, icon_id, name)
+    store.close_group(group_id)
     return {"icon_id": icon_id, "overwritten": overwritten, "origin": "remote"}

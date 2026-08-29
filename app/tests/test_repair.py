@@ -6,7 +6,7 @@ import io
 import pytest
 from PIL import Image
 
-from icon_library import db, integrity, pending, repair, schema
+from icon_library import candidates, db, integrity, pending, repair, schema
 from icon_library.errors import ApiError
 from icon_library.icons.storage import formal_path
 from icon_library.publish import publish_create
@@ -201,3 +201,99 @@ def test_delete_unknown_file(initialized, tmp_path):
     repair.delete_unknown_file(initialized, "z/stray.png")
     assert not stray.exists()
     assert not any(r["kind"] == pending.KIND_UNKNOWN_FILE for r in _pendings(initialized))
+
+
+
+def _materialized_candidate(store, tmp_path, cid="cand_1"):
+    group_id = store.create_group()
+    store.add_candidate(
+        group_id,
+        candidates.Candidate(
+            candidate_id=cid, origin="remote", display_name="a.png",
+            fetch_locator={"url": "https://x/a.png"},
+        ),
+    )
+    temp = tmp_path / "cand-temp.png"
+    temp.write_bytes(_png())
+    store.set_materialized(
+        group_id, cid,
+        candidates.MaterializedAsset(
+            temp_original=str(temp), content_hash="a" * 64, format="png"
+        ),
+    )
+    store.add_temp_path(group_id, str(temp))
+    return group_id
+
+
+def test_repair_from_candidate(initialized, tmp_path):
+    icon_id = _create(initialized, tmp_path)
+    formal_path(initialized, {"icon_id": icon_id, "filename": "a.png"}).unlink()
+    integrity.scan(initialized)
+    assert _icon(initialized, icon_id)["file_status"] == "missing"
+
+    store = candidates.CandidateGroupStore()
+    group_id = _materialized_candidate(store, tmp_path)
+    repair.repair_from_candidate(initialized, icon_id, "cand_1", store=store)
+    row = _icon(initialized, icon_id)
+    assert row["icon_id"] == icon_id
+    assert row["file_status"] == "available"
+    assert formal_path(initialized, {"icon_id": icon_id, "filename": "a.png"}).read_bytes() == _png()
+    assert not any(r["kind"] == pending.KIND_ICON_MISSING for r in _pendings(initialized))
+    assert store.get_group(group_id) is None  # 修复后组关闭（O-006）
+
+
+def test_repair_from_candidate_not_materialized(initialized, tmp_path):
+    icon_id = _create(initialized, tmp_path)
+    formal_path(initialized, {"icon_id": icon_id, "filename": "a.png"}).unlink()
+    integrity.scan(initialized)
+    store = candidates.CandidateGroupStore()
+    group_id = store.create_group()
+    store.add_candidate(
+        group_id,
+        candidates.Candidate(candidate_id="cand_1", origin="remote", display_name="a.png", fetch_locator={"url": "https://x/a.png"}),
+    )
+    with pytest.raises(ApiError) as exc:
+        repair.repair_from_candidate(initialized, icon_id, "cand_1", store=store)
+    assert exc.value.code == "candidate_not_materialized"
+    assert any(r["kind"] == pending.KIND_ICON_MISSING for r in _pendings(initialized))
+
+
+def test_repair_from_candidate_not_found(initialized, tmp_path):
+    icon_id = _create(initialized, tmp_path)
+    formal_path(initialized, {"icon_id": icon_id, "filename": "a.png"}).unlink()
+    integrity.scan(initialized)
+    store = candidates.CandidateGroupStore()
+    with pytest.raises(ApiError) as exc:
+        repair.repair_from_candidate(initialized, icon_id, "cand_nope", store=store)
+    assert exc.value.code == "candidate_not_found"
+
+
+def test_pending_api_search_candidate_action(initialized, tmp_path, client, monkeypatch):
+    icon_id = _create(initialized, tmp_path)
+    formal_path(initialized, {"icon_id": icon_id, "filename": "a.png"}).unlink()
+    integrity.scan(initialized)
+    row = _pendings(initialized)[0]
+    called = []
+    monkeypatch.setattr(
+        repair, "repair_from_candidate",
+        lambda paths, iid, cid: called.append((iid, cid)),
+    )
+    resp = client.post(
+        f"/api/pending/{row['id']}/resolve",
+        json={"action": "search_candidate", "candidate_id": "cand_1"},
+    )
+    assert resp.status_code == 200
+    assert called == [(icon_id, "cand_1")]
+
+
+def test_pending_api_search_candidate_missing_id(initialized, tmp_path, client):
+    icon_id = _create(initialized, tmp_path)
+    formal_path(initialized, {"icon_id": icon_id, "filename": "a.png"}).unlink()
+    integrity.scan(initialized)
+    row = _pendings(initialized)[0]
+    resp = client.post(
+        f"/api/pending/{row['id']}/resolve",
+        json={"action": "search_candidate"},
+    )
+    assert resp.status_code == 400
+    assert resp.get_json()["error"]["code"] == "missing_candidate_id"

@@ -107,6 +107,7 @@ def test_save_uses_temp_original_no_second_get(initialized, monkeypatch):
     saved = materialize.save_candidate(initialized, group_id, cand.candidate_id, store=store)
     assert saved["icon_id"].startswith("I_")
     assert len(calls) == 1  # Save 不触发第二次 GET
+    assert store.get_group(group_id) is None  # O-006：保存后关闭组
 
 
 def test_save_not_materialized_raises(initialized):

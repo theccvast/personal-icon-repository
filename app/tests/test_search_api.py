@@ -100,3 +100,27 @@ def test_search_next_invalid_position(initialized, tmp_path, client):
     resp = client.post("/api/search/next", json={"group_id": body["group_id"], "position": -1})
     assert resp.status_code == 400
     assert resp.get_json()["error"]["code"] == "invalid_position"
+
+
+
+def test_new_search_supersedes_previous_group(initialized, tmp_path, client):
+    _create(initialized, tmp_path, "github.png")
+    first = client.post("/api/search", json={"origin": "simple", "input": "github"}).get_json()
+    second = client.post("/api/search", json={"origin": "simple", "input": "github"}).get_json()
+    assert first["group_id"] != second["group_id"]
+    assert candidates.get_store().get_group(first["group_id"]) is None
+    assert candidates.get_store().get_group(second["group_id"]) is not None
+
+
+def test_search_cancel_closes_group(initialized, tmp_path, client):
+    _create(initialized, tmp_path, "github.png")
+    body = client.post("/api/search", json={"origin": "simple", "input": "github"}).get_json()
+    resp = client.post("/api/search/cancel", json={"group_id": body["group_id"]})
+    assert resp.status_code == 200
+    assert candidates.get_store().get_group(body["group_id"]) is None
+
+
+def test_search_cancel_missing_group(client):
+    resp = client.post("/api/search/cancel", json={"group_id": "grp_nonexist"})
+    assert resp.status_code == 404
+    assert resp.get_json()["error"]["code"] == "group_not_found"

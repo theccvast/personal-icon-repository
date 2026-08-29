@@ -6,6 +6,7 @@ materialization state，后端重启即失效。soft evaluation 做轻量相关�
 Local 与 Remote 不设固有优先级（O-004）。
 """
 
+import logging
 import os
 import secrets
 import threading
@@ -18,6 +19,11 @@ from .search.context import CanonicalSearchContext
 from .search.normalize import derive_domain
 
 DEFAULT_TTL_SECONDS = 600
+
+
+logger = logging.getLogger(__name__)
+
+SWEEP_INTERVAL_SECONDS = 60
 
 
 def _candidate_id() -> str:
@@ -169,6 +175,15 @@ class CandidateGroupStore:
         if group is not None:
             _release_group_assets(group)
 
+
+    def close_all_groups(self) -> int:
+        """O-006：新 Search 覆盖旧 Group——关闭全部现存组并清理临时资源。"""
+        with self._lock:
+            group_ids = list(self._groups)
+        for group_id in group_ids:
+            self.close_group(group_id)
+        return len(group_ids)
+
     def sweep_expired(self, now_ms: int | None = None) -> int:
         now = now_ms or int(time.time() * 1000)
         expired = []
@@ -199,6 +214,37 @@ def get_store() -> CandidateGroupStore:
     return _store
 
 
+class CandidateSweeper:
+    """O-006：后台周期清理过期 Candidate Group 与 Temporary Asset。"""
+
+    def __init__(self, store: CandidateGroupStore | None = None):
+        self._store = store or _store
+        self._stop = threading.Event()
+        self._thread = threading.Thread(
+            target=self._run, name="candidate-sweeper", daemon=True
+        )
+        self._thread.start()
+
+    def _run(self) -> None:
+        while not self._stop.wait(SWEEP_INTERVAL_SECONDS):
+            try:
+                self._store.sweep_expired()
+            except Exception:
+                logger.exception("Candidate Group 过期清理失败")
+
+    def stop(self) -> None:
+        self._stop.set()
+
+
+_sweeper: CandidateSweeper | None = None
+
+
+def start_candidate_sweeper(store: CandidateGroupStore | None = None) -> CandidateSweeper:
+    global _sweeper
+    if _sweeper is None:
+        _sweeper = CandidateSweeper(store)
+    return _sweeper
+
 def candidate_to_dict(candidate: Candidate) -> dict:
     return {
         "candidate_id": candidate.candidate_id,
@@ -218,6 +264,8 @@ def build_candidate_group(
 ) -> dict:
     """O 阶段对外入口：raw_results + local items → 过滤/排序后的 Candidate Group。"""
     store = store or _store
+    # O-006：新 Search 覆盖旧 Group，关闭全部现存组并清理 Temporary Asset
+    store.close_all_groups()
     remote = evaluation.hard_filter_remote(dispatch_result.get("raw_results", []))
     local_items = evaluation.hard_filter_local(dispatch_result.get("items", []))
     candidates: list[Candidate] = []

@@ -136,3 +136,18 @@ def candidate_resolve():
         "display_name": candidate.display_name,
         "fetch_locator": candidate.fetch_locator,
     })
+
+
+
+@api_bp.post("/search/cancel")
+def search_cancel():
+    """O-006：用户取消——关闭候选组并清理 Temporary Asset。"""
+    body = request.get_json(silent=True) or {}
+    group_id = body.get("group_id")
+    if not group_id:
+        raise errors.ApiError(400, "missing_group_id", "缺少候选组 ID")
+    store = candidates.get_store()
+    if store.get_group(group_id) is None:
+        raise errors.ApiError(404, "group_not_found", "候选组不存在或已过期")
+    store.close_group(group_id)
+    return jsonify({"ok": True})

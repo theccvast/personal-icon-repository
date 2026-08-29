@@ -71,7 +71,10 @@ def _dispatch(paths, row, action, context, body) -> None:
     icon_id = context.get("icon_id")
     issue_key = row["issue_key"]
     if action == "search_candidate":
-        raise errors.ApiError(400, "action_not_implemented", "该动作尚未接入")
+        candidate_id = body.get("candidate_id")
+        if not candidate_id:
+            raise errors.ApiError(400, "missing_candidate_id", "缺少候选 ID")
+        repair.repair_from_candidate(paths, icon_id, candidate_id)
     if action == "regenerate_thumbnail":
         repair.regenerate_thumbnail(paths, icon_id)
     elif action == "restore_from_source":

@@ -73,6 +73,21 @@ def test_store_close_and_sweep():
     assert store.get_group(group_id2) is None
 
 
+
+def test_close_all_groups():
+    store = candidates.CandidateGroupStore()
+    g1 = store.create_group()
+    g2 = store.create_group()
+    assert store.close_all_groups() == 2
+    assert store.get_group(g1) is None
+    assert store.get_group(g2) is None
+
+
+def test_candidate_sweeper_daemon_and_stop():
+    sweeper = candidates.CandidateSweeper()
+    assert sweeper._thread.daemon is True
+    sweeper.stop()
+
 def test_candidate_to_dict():
     candidate = candidates.Candidate(candidate_id="cand_aa", origin="remote", display_name="github")
     item = candidates.candidate_to_dict(candidate)
