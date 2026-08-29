@@ -12,6 +12,7 @@ import json
 import logging
 import threading
 import time
+from collections import deque
 from dataclasses import dataclass, field
 
 from . import db
@@ -26,6 +27,9 @@ ALLOWED_NOTIFICATION_EVENTS = frozenset({
     ("integrity", "icon_missing", "error"),
     ("core", "publish_recovery_failed", "error"),
 })
+
+# 有界环形队列上限（实现参数）：满时丢弃最旧，保证内存有界且保留最新通知
+QUEUE_MAX_SIZE = 200
 
 
 def _now_ms() -> int:
@@ -71,15 +75,16 @@ class NotificationEvent:
 
 
 class NotificationWriter:
-    """有限内存队列 + Single Writer（I-002）。
+    """有界环形队列 + Single Writer（I-002）。
 
     后台线程逐条写入 SQLite；单条写入失败 retry once，仍失败仅 Application Log，
-    不阻塞后续通知；每次写库后按 retention 裁剪最旧通知。
+    不阻塞后续通知；每次写库后按 retention 裁剪最旧通知。队列为
+    `deque(maxlen=QUEUE_MAX_SIZE)`，满时自动丢弃最旧，环形顺序、内存有界。
     """
 
     def __init__(self, paths: AppPaths):
         self.paths = paths
-        self._queue: list[NotificationEvent] = []
+        self._queue: deque = deque(maxlen=QUEUE_MAX_SIZE)
         self._in_flight = False
         self._cond = threading.Condition()
         self._thread = threading.Thread(
@@ -108,7 +113,7 @@ class NotificationWriter:
             with self._cond:
                 while not self._queue:
                     self._cond.wait()
-                event = self._queue.pop(0)
+                event = self._queue.popleft()
                 self._in_flight = True
             try:
                 if not self._try_write(event):

@@ -1,5 +1,7 @@
 """I-001~I-005：Notification DTO / Single Writer / 失败不回滚 / Retention / Read API。"""
 
+import threading
+
 from icon_library import db, notifications, schema, settings
 
 
@@ -42,6 +44,39 @@ def test_enqueue_writes_created_at_ms(app_paths):
     assert row["is_read"] == 0
     assert row["created_at"] > 1_000_000_000_000  # UTC Unix ms
 
+
+
+def _make_writer(app_paths):
+    """构造不启动线程的 Writer，用于确定性验证队列行为。"""
+    writer = notifications.NotificationWriter.__new__(notifications.NotificationWriter)
+    writer.paths = app_paths
+    writer._queue = notifications.deque(maxlen=notifications.QUEUE_MAX_SIZE)
+    writer._in_flight = False
+    writer._cond = threading.Condition()
+    return writer
+
+
+def test_queue_is_bounded_ring_drops_oldest(app_paths):
+    """I-002：有限 Queue / 环形顺序——满时丢弃最旧，保留最新。"""
+    writer = _make_writer(app_paths)
+    for i in range(notifications.QUEUE_MAX_SIZE + 5):
+        writer.enqueue(
+            notifications.NotificationEvent(
+                category="core", event_type="publish_recovery_failed",
+                result_code="error", context={"i": i},
+            )
+        )
+    with writer._cond:
+        items = list(writer._queue)
+    assert len(items) == notifications.QUEUE_MAX_SIZE
+    assert items[0].context == {"i": 5}  # 最旧 0..4 被丢弃
+    assert items[-1].context == {"i": notifications.QUEUE_MAX_SIZE + 4}
+
+
+def test_writer_queue_capped_at_maxlen(app_paths):
+    schema.initialize(app_paths)
+    writer = notifications.start_notification_writer(app_paths)
+    assert writer._queue.maxlen == notifications.QUEUE_MAX_SIZE
 
 def test_enqueue_trims_to_retention_limit(app_paths):
     schema.initialize(app_paths)
