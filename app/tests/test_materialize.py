@@ -175,6 +175,28 @@ def test_save_records_final_url_after_redirect(initialized, fake_remote, monkeyp
     assert row["source_url"] == final
 
 
+def test_save_candidate_expired_group(initialized, monkeypatch):
+    import time as _time
+
+    store = candidates.CandidateGroupStore()
+    group_id = store.create_group()
+    cand = _candidate("cand_1", "github.png", {"url": "https://x/github.png"})
+    store.add_candidate(group_id, cand)
+    monkeypatch.setattr(materialize, "fetch_remote_asset", lambda url, **kw: _asset(url))
+    materialize.materialize_range(initialized, group_id, [cand], store, target=1)
+    future_seconds = _time.time() + store.ttl + 60
+    monkeypatch.setattr("icon_library.materialize.time.time", lambda: future_seconds)
+    with pytest.raises(materialize.SaveError) as exc:
+        materialize.save_candidate(initialized, group_id, cand.candidate_id, store=store)
+    assert exc.value.code == "group_expired"
+    conn = db.connect(initialized)
+    try:
+        count = conn.execute("SELECT count(*) FROM icon").fetchone()[0]
+    finally:
+        conn.close()
+    assert count == 0
+
+
 def test_save_source_url_none_without_final_url(initialized, tmp_path):
     store = candidates.CandidateGroupStore()
     group_id = store.create_group()

@@ -6,7 +6,7 @@ import io
 import pytest
 from PIL import Image
 
-from icon_library import db, schema
+from icon_library import candidates, db, schema
 from icon_library.publish import publish_create
 
 
@@ -61,6 +61,32 @@ def test_browser_init_returns_candidate_and_preflight(initialized, tmp_path, cli
     assert body["candidate_data"]["group_id"].startswith("grp_")
     assert body["candidate_data"]["items"][0]["display_name"] == "github.png"
     assert "github.png" in body["filename_preflight"]
+
+
+def test_browser_submit_expired_group(initialized, tmp_path, client, monkeypatch):
+    import time as _time
+
+    _create(initialized, tmp_path, "github.png")
+    init_body = client.post("/api/browser/init", json={
+        "url": "https://github.com",
+        "domain": "github.com",
+        "title": "GitHub",
+        "icon_hints": [],
+    }).get_json()
+    candidate_id = init_body["candidate_data"]["items"][0]["candidate_id"]
+    future_seconds = _time.time() + candidates.get_store().ttl + 60
+    monkeypatch.setattr("icon_library.materialize.time.time", lambda: future_seconds)
+    resp = client.post("/api/browser/submit", json={
+        "bookmark": {
+            "group": "dev",
+            "name": "GitHub",
+            "href": "https://github.com",
+            "icon": candidate_id,
+        },
+        "overrides": {},
+    })
+    assert resp.status_code == 400
+    assert resp.get_json()["error"]["code"] == "group_expired"
 
 
 def test_browser_submit_uses_candidate(initialized, tmp_path, client):

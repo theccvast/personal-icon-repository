@@ -8,6 +8,7 @@ Pending/Notification）；保存复用 Temporary Original，不再触发第二�
 import logging
 import os
 import tempfile
+import time
 from pathlib import Path
 from urllib.parse import quote
 
@@ -222,6 +223,9 @@ def save_candidate(
     group = store.get_group(group_id)
     if group is None:
         raise SaveError("group_not_found", code="group_not_found")
+    now_ms = int(time.time() * 1000)
+    if now_ms - group.created_at >= group.ttl * 1000:
+        raise SaveError("候选组已过期，请重新搜索", code="group_expired")
     candidate = next((item for item in group.candidates if item.candidate_id == candidate_id), None)
     if candidate is None:
         raise SaveError("candidate_not_found", code="candidate_not_found")
