@@ -3154,6 +3154,9 @@ Notification 不提供“解决问题”按钮。
 
 # 21. Phase S — Browser Extension（新增）
 
+> 复查与补齐方案见 [Phase S Browser Extension 复查与补齐方案报告](../../issues/open/Phase_S_Browser_Extension_复查与补齐方案报告.md)；2026-08-30 已按方案补齐 S-003 / S-004 / S-007 / S-010 / S-011 / S-013 缺口（Chrome / Edge 人工验收记录待本机执行后补充）。
+
+
 ## [x] S-001 新建 Extension 目录
 
 建议：
@@ -4382,7 +4385,10 @@ SQLite
 - 依赖：J-004（Browser Search Context）、S-007（Initialization Request）均已完成，本任务在其基础上扩展，不得回退既有行为。
 - 本任务为追加登记，不改变第 28 节 A→Y 的依赖顺序；可独立于既有 Phase 执行。
 
-## [ ] Z-001 支持 Browser Extension 提交 name / keywords 并进入 CanonicalSearchContext
+## [x] Z-001 支持 Browser Extension 提交 name / keywords 并进入 CanonicalSearchContext
+
+> 已按 [Phase S Browser Extension 复查与补齐方案报告](../../issues/open/Phase_S_Browser_Extension_复查与补齐方案报告.md) 实施并回填（2026-08-30）：后端 `from_browser` / `browser_init` 完成 name / keywords 接线与测试；扩展侧确定性收集与提交已完成。
+
 
 ### 背景与现状
 
