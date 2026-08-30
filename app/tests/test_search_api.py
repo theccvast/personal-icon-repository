@@ -181,6 +181,26 @@ def test_candidate_thumbnail_not_materialized(client):
     assert resp.get_json()["error"]["code"] == "candidate_not_materialized"
 
 
+def test_candidate_resolve_expired_group(client, monkeypatch):
+    store = candidates.get_store()
+    group_id = store.create_group()
+    store.add_candidate(
+        group_id,
+        candidates.Candidate(
+            candidate_id="cand_x", origin="remote", display_name="x.png",
+            fetch_locator={"url": "https://x/x.png"},
+        ),
+    )
+    future_seconds = time.time() + store.ttl + 60
+    monkeypatch.setattr("icon_library.api.search.time.time", lambda: future_seconds)
+    resp = client.post(
+        "/api/candidate/resolve",
+        json={"group_id": group_id, "candidate_id": "cand_x"},
+    )
+    assert resp.status_code == 404
+    assert resp.get_json()["error"]["code"] == "group_not_found"
+
+
 def test_search_cancel_closes_group(initialized, tmp_path, client):
     _create(initialized, tmp_path, "github.png")
     body = client.post("/api/search", json={"origin": "simple", "input": "github"}).get_json()

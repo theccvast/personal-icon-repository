@@ -5,6 +5,7 @@ metadata；Local Candidate：复用正式文件与 Thumbnail。物化失败静�
 Pending/Notification）；保存复用 Temporary Original，不再触发第二次 Remote GET。
 """
 
+import logging
 import os
 import tempfile
 from pathlib import Path
@@ -15,13 +16,15 @@ from .config import AppPaths
 from .filenames import find_icon_id_by_filename
 from .ids import generate_icon_id
 from .icons.storage import formal_path
-from .names import derived_format, normalize_filename
+from .names import derived_format, is_allowed_format, normalize_filename
 from .publish import publish_create, publish_overwrite
 from .remote_fetch import FetchContext, fetch_remote_asset
 from .thumbnails import generate_thumbnail, request_rebuild, thumbnail_path
-from .validation import ContentValidationError, validate_content
+from .validation import ContentValidationError, validate_by_content, validate_content
 
 DEFAULT_TARGET = 10
+
+logger = logging.getLogger(__name__)
 
 
 class MaterializationError(RuntimeError):
@@ -47,6 +50,19 @@ def _download_url(fetch_locator: dict) -> str | None:
             f"{quote(owner)}/{quote(repo)}/{quote(ref, safe='')}/{quote(path, safe='/')}"
         )
     return None
+
+
+def _fetch_context(candidate) -> FetchContext:
+    """按候选来源选择 Remote Fetch 上下文（D-002）。
+
+    URL Resolver 结果用 URL_RESOLVER_RESULT；用户配置的 Git Source 用
+    CONFIGURED_SOURCE（允许普通 LAN）；API Provider 资产用 API_PROVIDER_ASSET。
+    """
+    if candidate.provider_type == "url_icon_resolver":
+        return FetchContext.URL_RESOLVER_RESULT
+    if candidate.provider_type == "github":
+        return FetchContext.CONFIGURED_SOURCE
+    return FetchContext.API_PROVIDER_ASSET
 
 
 def _temp_thumb_target() -> Path:
@@ -96,11 +112,11 @@ def _materialize_remote(paths, candidate, group_id, store):
     url = _download_url(candidate.fetch_locator)
     if not url:
         raise MaterializationError("no_fetch_locator")
-    remote = fetch_remote_asset(url, context=FetchContext.API_PROVIDER_ASSET)
+    remote = fetch_remote_asset(url, context=_fetch_context(candidate))
     temp_orig = remote.temp_path
     thumb_target = _temp_thumb_target()
     try:
-        validation = validate_content(temp_orig, candidate.display_name)
+        validation = validate_by_content(temp_orig)
         if not generate_thumbnail(paths, candidate.candidate_id, temp_orig, target=thumb_target):
             raise MaterializationError("thumbnail_failed")
         file_size = os.path.getsize(temp_orig)
@@ -146,6 +162,7 @@ def materialize_range(paths, group_id, candidate_list, store=None, target: int =
         try:
             results.append(materialize_candidate(paths, candidate, group_id, store))
         except Exception:
+            logger.warning("候选物化失败 candidate=%s", candidate.candidate_id, exc_info=True)
             continue
     return results
 
@@ -172,7 +189,7 @@ def materialize_range_until(
             try:
                 results.append(materialize_candidate(paths, candidate, group_id, store))
             except Exception:
-                pass
+                logger.warning("候选物化失败 candidate=%s", candidate.candidate_id, exc_info=True)
         index += 1
     return results, index
 
@@ -214,7 +231,12 @@ def save_candidate(
     asset = store.get_materialized(group_id, candidate_id)
     if asset is None or not asset.temp_original:
         raise SaveError("candidate_not_materialized", code="candidate_not_materialized")
-    name = normalize_filename(filename or "") or candidate.display_name
+    override = normalize_filename(filename or "")
+    name = override or candidate.display_name
+    if not override and name and not is_allowed_format(name) and asset.format:
+        # display_name 可能无扩展名（如 Iconify/Grida/Open Icon slug），
+        # 从物化已确认的实际格式派生合法最终文件名（P-005）。
+        name = normalize_filename(f"{Path(name).stem or 'icon'}.{asset.format}")
     if not name:
         raise SaveError("invalid_filename", code="invalid_filename")
     try:

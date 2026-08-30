@@ -3,9 +3,15 @@
 import pytest
 
 from icon_library import api_providers  # noqa: F401  注册三个 API Provider
-from icon_library import remote_json
+from icon_library import remote_json, schema
 from icon_library.providers import get_provider
 from icon_library.search import from_advanced
+
+
+@pytest.fixture
+def initialized(app_paths):
+    schema.initialize(app_paths)
+    return app_paths
 
 
 @pytest.mark.parametrize("provider_type", ["iconify", "grida", "open_icon"])
@@ -95,3 +101,45 @@ def test_non_dict_response_returns_zero(monkeypatch):
 def test_api_validate_config_accepts_empty():
     for provider_type in ("iconify", "grida", "open_icon"):
         assert get_provider(provider_type).validate_config({}) in ({}, {"prefix": None, "category": None})
+
+
+def test_iconify_candidate_materializes_and_saves(initialized, monkeypatch):
+    """M-001 验收链路：Iconify 无扩展名 display_name 候选可物化、可保存（P-001/P-005）。"""
+    import io
+    import os
+    import tempfile
+    from pathlib import Path
+
+    from PIL import Image
+
+    from icon_library import candidates, materialize
+    from icon_library.remote_fetch import TemporaryRemoteAsset
+
+    buf = io.BytesIO()
+    Image.new("RGBA", (8, 8), (0, 255, 0, 255)).save(buf, "PNG")
+    png = buf.getvalue()
+
+    def fake_fetch(url, **kw):
+        fd, name = tempfile.mkstemp(suffix=".png")
+        with os.fdopen(fd, "wb") as writer:
+            writer.write(png)
+        return TemporaryRemoteAsset(Path(name), url, {}, len(png))
+
+    monkeypatch.setattr(materialize, "fetch_remote_asset", fake_fetch)
+    provider = get_provider("iconify")
+    results = provider.search(from_advanced(name="github"), {"source_id": "S_aaaaaaaa"})
+    assert results and results[0].display_name == "github"  # 无扩展名
+    group = candidates.build_candidate_group(
+        from_advanced(name="github"), {"raw_results": results, "items": []}
+    )
+    store = candidates.get_store()
+    cand_list = store.get_group(group["group_id"]).candidates
+    items, _pos = materialize.materialize_range_until(
+        initialized, group["group_id"], cand_list, store, target=5
+    )
+    assert items and items[0]["display_name"] == "github"
+    saved = materialize.save_candidate(
+        initialized, group["group_id"], items[0]["candidate_id"], store=store
+    )
+    assert saved["icon_id"].startswith("I_")
+    store.close_group(group["group_id"])

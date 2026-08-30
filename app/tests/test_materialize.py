@@ -9,7 +9,7 @@ import pytest
 from PIL import Image
 
 from icon_library import candidates, db, materialize, schema
-from icon_library.remote_fetch import TemporaryRemoteAsset
+from icon_library.remote_fetch import FetchContext, TemporaryRemoteAsset
 
 
 def _png() -> bytes:
@@ -216,3 +216,89 @@ def test_projection_thumbnail_urls(initialized, monkeypatch):
     store.add_candidate(group_id, local)
     proj_local = materialize.materialize_candidate(initialized, local, group_id, store)
     assert proj_local["thumbnail"] == "/api/icons/I_aaaaaaaa/thumbnail"
+
+
+def test_materialize_remote_no_extension_display_name(initialized, monkeypatch):
+    """Iconify/Grida/Open Icon 形态：display_name 无扩展名也可物化（P-001）。"""
+    store = candidates.CandidateGroupStore()
+    group_id = store.create_group()
+    cand = candidates.Candidate(
+        candidate_id="cand_1", origin="remote", display_name="github",
+        fetch_locator={"url": "https://api.iconify.design/mdi/github.svg"},
+    )
+    store.add_candidate(group_id, cand)
+    monkeypatch.setattr(materialize, "fetch_remote_asset", lambda url, **kw: _asset(url))
+    results = materialize.materialize_range(initialized, group_id, [cand], store, target=10)
+    assert len(results) == 1
+    assert results[0]["display_name"] == "github"
+    assert results[0]["format"] == "png"
+    assert store.get_materialized(group_id, "cand_1") is not None
+
+
+def test_save_candidate_derives_filename_from_actual_format(initialized, monkeypatch):
+    """保存时 display_name 无扩展名，从实际格式派生合法最终文件名（P-005）。"""
+    store = candidates.CandidateGroupStore()
+    group_id = store.create_group()
+    cand = candidates.Candidate(
+        candidate_id="cand_1", origin="remote", display_name="github",
+        fetch_locator={"url": "https://api.iconify.design/mdi/github.svg"},
+    )
+    store.add_candidate(group_id, cand)
+    monkeypatch.setattr(materialize, "fetch_remote_asset", lambda url, **kw: _asset(url))
+    materialize.materialize_range(initialized, group_id, [cand], store, target=1)
+    saved = materialize.save_candidate(initialized, group_id, cand.candidate_id, store=store)
+    conn = db.connect(initialized)
+    try:
+        row = conn.execute(
+            "SELECT filename FROM icon WHERE icon_id = ?", (saved["icon_id"],)
+        ).fetchone()
+    finally:
+        conn.close()
+    assert row["filename"] == "github.png"
+
+
+def test_materialize_rejects_unsafe_svg_without_extension(initialized, monkeypatch, tmp_path):
+    """无扩展名候选的 SVG 安全检查仍然生效（P-001 + C-007）。"""
+    store = candidates.CandidateGroupStore()
+    group_id = store.create_group()
+    cand = candidates.Candidate(
+        candidate_id="cand_1", origin="remote", display_name="github",
+        fetch_locator={"url": "https://x/github.svg"},
+    )
+    store.add_candidate(group_id, cand)
+    unsafe = b'<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>'
+
+    def fake(url, **kw):
+        path = tmp_path / "bad.svg"
+        path.write_bytes(unsafe)
+        return TemporaryRemoteAsset(path, url, {}, len(unsafe))
+
+    monkeypatch.setattr(materialize, "fetch_remote_asset", fake)
+    results = materialize.materialize_range(initialized, group_id, [cand], store, target=1)
+    assert results == []
+
+
+def test_fetch_context_by_provider_type(initialized, monkeypatch):
+    """物化按候选来源选择 FetchContext（D-002）。"""
+    captured = {}
+
+    def fake(url, **kw):
+        captured["context"] = kw.get("context")
+        return _asset(url)
+
+    monkeypatch.setattr(materialize, "fetch_remote_asset", fake)
+    store = candidates.CandidateGroupStore()
+    cases = (
+        ("github", FetchContext.CONFIGURED_SOURCE),
+        ("url_icon_resolver", FetchContext.URL_RESOLVER_RESULT),
+        ("iconify", FetchContext.API_PROVIDER_ASSET),
+    )
+    for provider_type, expected in cases:
+        group_id = store.create_group()
+        cand = candidates.Candidate(
+            candidate_id=f"cand_{provider_type}", origin="remote", display_name="a.png",
+            provider_type=provider_type, fetch_locator={"url": "https://x/a.png"},
+        )
+        store.add_candidate(group_id, cand)
+        materialize.materialize_candidate(initialized, cand, group_id, store)
+        assert captured["context"] == expected, provider_type

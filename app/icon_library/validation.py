@@ -69,6 +69,24 @@ def validate_content(
     return ContentValidation(actual_format, width, height, content_hash)
 
 
+def validate_by_content(path) -> ContentValidation:
+    """物化阶段内容真实性校验：不依赖文件名扩展名（P-001）。
+
+    PRD：真实内容才是最终真实性判断；扩展名只负责最终 Filename（正式保存入口）。
+    先按二进制图像解码，失败再按静态 SVG 校验（含 C-007 安全检查）；仍失败则拒绝。
+    """
+    source = Path(path)
+    if not source.is_file():
+        raise ContentValidationError("输入文件不存在")
+    try:
+        actual_format, width, height = _decode_raster(source)
+    except ContentValidationError:
+        _validate_svg(source)
+        actual_format, width, height = "svg", None, None
+    content_hash = sha256_file(source)
+    return ContentValidation(actual_format, width, height, content_hash)
+
+
 def _decode_raster(path: Path) -> tuple[str, int, int]:
     try:
         with Image.open(path) as image:

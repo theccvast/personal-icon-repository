@@ -51,6 +51,9 @@ def _group_candidates(group_id: str):
     group = store.get_group(group_id)
     if group is None:
         raise errors.ApiError(404, "group_not_found", "候选组不存在或已过期")
+    now_ms = int(time.time() * 1000)
+    if now_ms - group.created_at >= group.ttl * 1000:
+        raise errors.ApiError(404, "group_not_found", "候选组已过期")
     return store, group, group.candidates
 
 
