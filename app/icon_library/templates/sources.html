@@ -1,6 +1,8 @@
 {% extends "base.html" %}
 {% block content %}
-<div class="page-header"><div><h1 class="page-title">来源管理</h1><p class="page-subtitle">管理搜索来源</p></div></div>
+<div class="page-header">
+  <div>
+    <a class="btn btn-ghost btn-sm" href="/icons">‹ 返回图标</a><div><h1 class="page-title">来源管理</h1><p class="page-subtitle">管理搜索来源</p></div></div>
 <div class="card"><div class="card-pad">
   <h2>添加 Git/API 来源</h2>
   <div class="form-row">
@@ -35,5 +37,5 @@
 <div id="source-list"></div>
 {% endblock %}
 {% block scripts %}
-<script src="{{ url_for('static', filename='js/sources.js') }}"></script>
+<script src="{{ url_for('static', filename='js/sources.js') }}?v=2"></script>
 {% endblock %}

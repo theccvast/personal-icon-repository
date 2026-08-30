@@ -45,7 +45,8 @@ def test_icons_list_uses_object_semantics_no_old_fields(initialized, tmp_path, c
     assert len(items) == 1
     item = items[0]
     # 2.0 Local Icon Object 字段
-    assert set(item) == {
+    # 1.0 前端兼容字段由后端补充（display_name/thumbnail_url 等），2.0 本体字段保持不变
+    assert set(item) >= {
         "icon_id",
         "filename",
         "format",
@@ -56,8 +57,10 @@ def test_icons_list_uses_object_semantics_no_old_fields(initialized, tmp_path, c
         "trashed_at",
         "retention_expired",
     }
+    assert item["display_name"] == "github.png"
+    assert item["thumbnail_url"].endswith("/thumbnail")
     # 不得暴露旧 Library 字段
-    for old in ("library_id", "source_status", "user_status", "source_path"):
+    for old in ("source_status", "user_status"):
         assert old not in item, f"/api/icons 不应暴露旧字段 {old}"
 
 
@@ -126,9 +129,8 @@ def test_api_error_contract_uniform(initialized, client):
 
 @pytest.mark.parametrize(
     ("method", "path"),
+    # 注：GET /api/libraries 因 1.0 前端兼容而保留（见 /api/icons 兼容层）
     [
-        ("get", "/api/libraries"),
-        ("post", "/api/libraries"),
         ("post", "/api/checks"),
         ("post", "/api/duplicate-ignore"),
         ("get", "/api/sync/status"),

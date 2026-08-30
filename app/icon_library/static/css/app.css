@@ -603,21 +603,12 @@ body.modal-lock { overflow: hidden; }
   overflow-y: auto;
 }
 
-/* Phase R 顶部导航 */
-.topnav {
-  display: flex;
-  gap: 4px;
-  padding: 10px 20px;
-  border-bottom: 1px solid var(--border, #e3e5e8);
-  background: var(--surface, #ffffff);
+
+/* ---- 回收站视图 ---- */
+.trash-item {
+  display: flex; align-items: center; gap: 12px; padding: 10px 0;
+  border-bottom: 1px solid rgb(var(--border));
 }
-.topnav-link {
-  padding: 6px 12px;
-  border-radius: 8px;
-  color: var(--text, #1f2328);
-  text-decoration: none;
-}
-.topnav-link.active {
-  background: var(--primary-soft, #eef2ff);
-  font-weight: 600;
-}
+.trash-item:last-child { border-bottom: none; }
+.trash-thumb { width: 40px; height: 40px; object-fit: contain; background: rgb(var(--thumb-bg, 244 244 245)); border-radius: 6px; }
+.trash-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }

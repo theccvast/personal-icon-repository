@@ -41,5 +41,5 @@
 <script>window.LOGIN = {{ {"setup_guide": setup_guide, "next": next} | tojson }};</script>
 {% endblock %}
 {% block scripts %}
-<script src="{{ url_for('static', filename='js/login.js') }}"></script>
+<script src="{{ url_for('static', filename='js/login.js') }}?v=3"></script>
 {% endblock %}

@@ -8,7 +8,7 @@ source 从 `formal_path` 定位。Trash / Restore / Permanent Delete / Thumbnail
 
 from flask import Response, jsonify, request, send_file
 
-from .. import db, errors, thumbnails
+from .. import db, errors, source, thumbnails
 from ..content import content_type
 from ..icons.storage import formal_path
 from ..ids import normalize_external_id
@@ -20,10 +20,27 @@ from ..transactions import transaction
 from . import api_bp, current_paths
 
 
+def _source_label(source_url):
+    """从 source_url 派生 1.0 风格的库标识/名称（2.0 本地图标不归属某个 Source）。"""
+    if not source_url:
+        return "upload", "本地"
+    from urllib.parse import urlparse
+    host = urlparse(source_url).hostname or ""
+    return host or "upload", host or "本地"
+
+
 def _icon_item(row, retention_days: int | None = None) -> dict:
     trashed_at = row["trashed_at"]
+    library_id, library_name = _source_label(row["source_url"])
     return {
         "icon_id": row["icon_id"],
+        # 1.0 前端字段兼容
+        "display_name": row["filename"],
+        "original_name": row["filename"],
+        "library_id": library_id,
+        "library_name": library_name,
+        "source_path": row["source_url"] or "",
+        "thumbnail_url": "/api/icons/" + row["icon_id"] + "/thumbnail",
         "filename": row["filename"],
         "format": derived_format(row["filename"]),
         "status": row["status"],
@@ -64,6 +81,8 @@ def list_icons():
     page = max(1, _positive_int(args.get("page"), 1, "page", allow_zero=True))
     offset = (page - 1) * page_size
     q = (args.get("q") or "").strip()
+    src = (args.get("source") or "").strip()
+    initial = (args.get("initial") or "").strip()
 
     where = []
     params = []
@@ -73,6 +92,19 @@ def list_icons():
     if q:
         where.append("filename LIKE ? ESCAPE '\\' COLLATE NOCASE")
         params.append(f"%{q}%")
+    if initial:
+        where.append("filename LIKE ? ESCAPE '\\' COLLATE NOCASE")
+        params.append(initial[0].upper() + "%")
+    if src and src != "all":
+        if src == "upload":
+            where.append("source_url IS NULL")
+        else:
+            hosts = _source_hosts(paths).get(src)
+            if hosts:
+                where.append("(" + " OR ".join("source_url LIKE ?" for _ in hosts) + ")")
+                params.extend([f"%{h}%" for h in hosts])
+            else:
+                where.append("1 = 0")
     where_sql = f" WHERE {' AND '.join(where)}" if where else ""
 
     conn = db.connect(paths)
@@ -93,6 +125,7 @@ def list_icons():
         "page": page,
         "page_size": page_size,
         "total": total,
+        "total_count": total,
     })
 
 
@@ -101,10 +134,10 @@ def rename_icon(raw_id):
     paths = current_paths()
     icon_id = _normalize_icon_id(raw_id)
     body = request.get_json(silent=True) or {}
-    unknown = set(body) - {"filename"}
+    unknown = set(body) - {"filename", "display_name"}
     if unknown:
         raise errors.ApiError(400, "unknown_field", "仅支持修改 filename")
-    new_filename = body.get("filename")
+    new_filename = body.get("filename") or body.get("display_name")
     if not isinstance(new_filename, str) or not new_filename.strip():
         raise errors.ApiError(400, "invalid_filename", "文件名不能为空")
     try:
@@ -194,6 +227,44 @@ def permanent_delete_endpoint(raw_id):
 def clear_trash_endpoint():
     """清空回收站（G-007 合法触发来源）：逐对象永久删除。"""
     return jsonify(clear_trash(current_paths()))
+
+
+def _source_hosts(paths) -> dict[str, list[str]]:
+    """把每个 Source 的可访问 host 收集起来，用于 /api/icons 的 source 过滤（尽力匹配）。"""
+    from urllib.parse import urlparse
+    result: dict[str, list[str]] = {}
+    for item in source.list_sources(paths):
+        hosts = set()
+        config = item.get("config") or {}
+        for key in ("repository_url", "endpoint_template", "url", "src", "download_url"):
+            value = config.get(key)
+            if isinstance(value, str) and "://" in value:
+                host = urlparse(value).hostname
+                if host:
+                    hosts.add(host)
+        result[item["source_id"]] = sorted(hosts)
+    return result
+
+
+@api_bp.get("/libraries")
+def list_libraries_compat():
+    """1.0 页面兼容：把 2.0 Source 以 1.0 库结构返回，并按类别分组。"""
+    paths = current_paths()
+    items = []
+    for item in source.list_sources(paths):
+        provider_type = (item.get("provider_type") or "").lower()
+        if "github" in provider_type:
+            category = "repo"
+        elif "url_icon_resolver" in provider_type or "resolver" in provider_type:
+            category = "resolver"
+        else:
+            category = "api"
+        items.append({
+            "library_id": item["source_id"],
+            "display_name": item["name"],
+            "category": category,
+        })
+    return jsonify(items)
 
 
 def _normalize_icon_id(raw_id) -> str:

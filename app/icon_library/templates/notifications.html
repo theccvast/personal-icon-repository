@@ -1,6 +1,8 @@
 {% extends "base.html" %}
 {% block content %}
 <div class="page-header">
+  <div>
+    <a class="btn btn-ghost btn-sm" href="/icons">‹ 返回图标</a>
   <div><h1 class="page-title">通知</h1><p class="page-subtitle">历史事件</p></div>
   <div class="detail-actions">
     <button id="mark-all-read" class="btn btn-outline" type="button">全部已读</button>
@@ -11,5 +13,5 @@
 <div id="notification-pager"></div>
 {% endblock %}
 {% block scripts %}
-<script src="{{ url_for('static', filename='js/notifications.js') }}"></script>
+<script src="{{ url_for('static', filename='js/notifications.js') }}?v=2"></script>
 {% endblock %}
