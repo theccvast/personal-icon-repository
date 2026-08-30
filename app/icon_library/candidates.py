@@ -66,6 +66,7 @@ class MaterializedAsset:
     width: int | None = None
     height: int | None = None
     file_size: int | None = None
+    final_url: str | None = None
 
 
 def _candidate_domain(candidate: Candidate) -> str:

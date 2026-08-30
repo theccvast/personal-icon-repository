@@ -216,7 +216,7 @@ def repair_from_candidate(
             paths,
             icon_id=icon_id,
             content_hash=validation.content_hash,
-            source_url=None,
+            source_url=asset.final_url,
             staged_source=temporary_path,
         )
     except ValueError as error:

@@ -2,6 +2,19 @@
 {% block content %}
 <div class="page-header"><div><h1 class="page-title">待处理</h1><p class="page-subtitle">当前仍未解决的问题</p></div></div>
 <div id="pending-list"></div>
+<div id="candidate-search" class="card" hidden>
+  <div class="card-pad">
+    <strong>搜索候选修复图标</strong>
+    <p class="muted">先搜索并选择一个候选；PIR 会复用候选已下载的原图修复缺失图标，不会再次下载。</p>
+    <div class="search-box">
+      <input id="candidate-search-input" class="input" type="text" placeholder="简单搜索（名称 / 域名 / 关键字）">
+      <button id="candidate-search-go" class="btn btn-primary" type="button">搜索</button>
+      <button id="candidate-search-close" class="btn btn-outline" type="button">取消</button>
+    </div>
+    <div id="candidate-search-status" class="muted"></div>
+    <div id="candidate-search-results" class="icon-grid"></div>
+  </div>
+</div>
 {% endblock %}
 {% block scripts %}
 <script src="{{ url_for('static', filename='js/pending.js') }}"></script>

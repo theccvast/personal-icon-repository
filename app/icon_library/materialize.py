@@ -62,11 +62,15 @@ def _safe_unlink(path) -> None:
         pass
 
 
-def _projection(candidate, asset: candidates.MaterializedAsset) -> dict:
+def _projection(candidate, asset: candidates.MaterializedAsset, group_id: str) -> dict:
+    if candidate.origin == "local":
+        thumbnail = f"/api/icons/{candidate.icon_id}/thumbnail" if candidate.icon_id else ""
+    else:
+        thumbnail = f"/api/candidates/{group_id}/{candidate.candidate_id}/thumbnail"
     return {
         "candidate_id": candidate.candidate_id,
         "display_name": candidate.display_name,
-        "thumbnail": asset.thumbnail,
+        "thumbnail": thumbnail,
         "format": asset.format,
         "width": asset.width,
         "height": asset.height,
@@ -85,7 +89,7 @@ def _materialize_local(paths, candidate, group_id, store):
         file_size=formal.stat().st_size if formal.is_file() else None,
     )
     store.set_materialized(group_id, candidate.candidate_id, asset)
-    return _projection(candidate, asset)
+    return _projection(candidate, asset, group_id)
 
 
 def _materialize_remote(paths, candidate, group_id, store):
@@ -112,11 +116,12 @@ def _materialize_remote(paths, candidate, group_id, store):
         width=validation.width,
         height=validation.height,
         file_size=file_size,
+        final_url=remote.final_url,
     )
     store.add_temp_path(group_id, temp_orig)
     store.add_temp_path(group_id, str(thumb_target))
     store.set_materialized(group_id, candidate.candidate_id, asset)
-    return _projection(candidate, asset)
+    return _projection(candidate, asset, group_id)
 
 
 def materialize_candidate(paths, candidate, group_id, store=None) -> dict:
@@ -136,7 +141,7 @@ def materialize_range(paths, group_id, candidate_list, store=None, target: int =
             break
         asset = store.get_materialized(group_id, candidate.candidate_id)
         if asset is not None:
-            results.append(_projection(candidate, asset))
+            results.append(_projection(candidate, asset, group_id))
             continue
         try:
             results.append(materialize_candidate(paths, candidate, group_id, store))
@@ -162,7 +167,7 @@ def materialize_range_until(
         candidate = candidate_list[index]
         asset = store.get_materialized(group_id, candidate.candidate_id)
         if asset is not None:
-            results.append(_projection(candidate, asset))
+            results.append(_projection(candidate, asset, group_id))
         else:
             try:
                 results.append(materialize_candidate(paths, candidate, group_id, store))
@@ -224,7 +229,7 @@ def save_candidate(
             paths,
             icon_id=existing,
             content_hash=validation.content_hash,
-            source_url=None,
+            source_url=asset.final_url,
             staged_source=Path(asset.temp_original),
         )
         overwritten = True
@@ -235,7 +240,7 @@ def save_candidate(
             icon_id=icon_id,
             filename=name,
             content_hash=validation.content_hash,
-            source_url=None,
+            source_url=asset.final_url,
             staged_source=Path(asset.temp_original),
         )
         overwritten = False

@@ -218,7 +218,10 @@ def _materialized_candidate(store, tmp_path, cid="cand_1"):
     store.set_materialized(
         group_id, cid,
         candidates.MaterializedAsset(
-            temp_original=str(temp), content_hash="a" * 64, format="png"
+            temp_original=str(temp),
+            content_hash="a" * 64,
+            format="png",
+            final_url="https://final.example/a.png",
         ),
     )
     store.add_temp_path(group_id, str(temp))
@@ -237,6 +240,7 @@ def test_repair_from_candidate(initialized, tmp_path):
     row = _icon(initialized, icon_id)
     assert row["icon_id"] == icon_id
     assert row["file_status"] == "available"
+    assert row["source_url"] == "https://final.example/a.png"
     assert formal_path(initialized, {"icon_id": icon_id, "filename": "a.png"}).read_bytes() == _png()
     assert not any(r["kind"] == pending.KIND_ICON_MISSING for r in _pendings(initialized))
     assert store.get_group(group_id) is None  # 修复后组关闭（O-006）
@@ -284,6 +288,22 @@ def test_pending_api_search_candidate_action(initialized, tmp_path, client, monk
     )
     assert resp.status_code == 200
     assert called == [(icon_id, "cand_1")]
+
+
+def test_pending_api_search_candidate_full_flow(initialized, tmp_path, client):
+    icon_id = _create(initialized, tmp_path)
+    formal_path(initialized, {"icon_id": icon_id, "filename": "a.png"}).unlink()
+    integrity.scan(initialized)
+    row = _pendings(initialized)[0]
+    _materialized_candidate(candidates.get_store(), tmp_path)
+    resp = client.post(
+        f"/api/pending/{row['id']}/resolve",
+        json={"action": "search_candidate", "candidate_id": "cand_1"},
+    )
+    assert resp.status_code == 200
+    assert _icon(initialized, icon_id)["file_status"] == "available"
+    assert formal_path(initialized, {"icon_id": icon_id, "filename": "a.png"}).is_file()
+    assert not any(r["kind"] == pending.KIND_ICON_MISSING for r in _pendings(initialized))
 
 
 def test_pending_api_search_candidate_missing_id(initialized, tmp_path, client):

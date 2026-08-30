@@ -53,7 +53,9 @@ def test_materialize_remote(initialized, monkeypatch):
     assert projection["candidate_id"] == "cand_1"
     assert projection["format"] == "png"
     assert projection["file_size"] > 0
-    assert store.get_materialized(group_id, cand.candidate_id).temp_original is not None
+    materialized = store.get_materialized(group_id, cand.candidate_id)
+    assert materialized.temp_original is not None
+    assert materialized.final_url == "https://api.iconify.design/mdi/github.png"
 
 
 def test_download_url_github():
@@ -108,6 +110,15 @@ def test_save_uses_temp_original_no_second_get(initialized, monkeypatch):
     assert saved["icon_id"].startswith("I_")
     assert len(calls) == 1  # Save 不触发第二次 GET
     assert store.get_group(group_id) is None  # O-006：保存后关闭组
+    conn = db.connect(initialized)
+    try:
+        row = conn.execute(
+            "SELECT source_url FROM icon WHERE icon_id = ?", (saved["icon_id"],)
+        ).fetchone()
+    finally:
+        conn.close()
+    assert row["source_url"] == "https://x/github.png"
+
 
 
 def test_save_not_materialized_raises(initialized):
@@ -135,3 +146,73 @@ def test_materialize_failure_no_notification(initialized, monkeypatch):
         conn.close()
     assert notification_count == 0
     assert pending_count == 0
+
+
+def test_save_records_final_url_after_redirect(initialized, fake_remote, monkeypatch):
+    import icon_library.remote_fetch as remote_fetch
+
+    monkeypatch.setattr(
+        remote_fetch,
+        "_validate_remote_host",
+        lambda hostname, *, context, page_url=None: {"127.0.0.1"},
+    )
+    store = candidates.CandidateGroupStore()
+    group_id = store.create_group()
+    final = fake_remote.url("/final.png")
+    fake_remote.route("/start.png", status=302, headers={"Location": final}, body=b"")
+    fake_remote.route("/final.png", status=200, body=_png())
+    cand = _candidate("cand_1", "github.png", {"url": fake_remote.url("/start.png")})
+    store.add_candidate(group_id, cand)
+    materialize.materialize_range(initialized, group_id, [cand], store, target=1)
+    saved = materialize.save_candidate(initialized, group_id, cand.candidate_id, store=store)
+    conn = db.connect(initialized)
+    try:
+        row = conn.execute(
+            "SELECT source_url FROM icon WHERE icon_id = ?", (saved["icon_id"],)
+        ).fetchone()
+    finally:
+        conn.close()
+    assert row["source_url"] == final
+
+
+def test_save_source_url_none_without_final_url(initialized, tmp_path):
+    store = candidates.CandidateGroupStore()
+    group_id = store.create_group()
+    cand = _candidate("cand_1", "github.png", {"url": "https://x/github.png"})
+    store.add_candidate(group_id, cand)
+    temp = tmp_path / "cand.png"
+    temp.write_bytes(_png())
+    store.set_materialized(
+        group_id,
+        cand.candidate_id,
+        candidates.MaterializedAsset(
+            temp_original=str(temp), content_hash="a" * 64, format="png"
+        ),
+    )
+    store.add_temp_path(group_id, str(temp))
+    saved = materialize.save_candidate(initialized, group_id, cand.candidate_id, store=store)
+    conn = db.connect(initialized)
+    try:
+        row = conn.execute(
+            "SELECT source_url FROM icon WHERE icon_id = ?", (saved["icon_id"],)
+        ).fetchone()
+    finally:
+        conn.close()
+    assert row["source_url"] is None
+
+
+def test_projection_thumbnail_urls(initialized, monkeypatch):
+    store = candidates.CandidateGroupStore()
+    group_id = store.create_group()
+    remote = _candidate("cand_1", "github.png", {"url": "https://x/github.png"})
+    store.add_candidate(group_id, remote)
+    monkeypatch.setattr(materialize, "fetch_remote_asset", lambda url, **kw: _asset(url))
+    proj = materialize.materialize_candidate(initialized, remote, group_id, store)
+    assert proj["thumbnail"] == f"/api/candidates/{group_id}/cand_1/thumbnail"
+
+    local = candidates.Candidate(
+        candidate_id="cand_l", origin="local", display_name="a.png", icon_id="I_aaaaaaaa"
+    )
+    store.add_candidate(group_id, local)
+    proj_local = materialize.materialize_candidate(initialized, local, group_id, store)
+    assert proj_local["thumbnail"] == "/api/icons/I_aaaaaaaa/thumbnail"
