@@ -51,7 +51,13 @@ def list_sources(paths: AppPaths) -> list[dict]:
         rows = conn.execute("SELECT * FROM source ORDER BY name, source_id").fetchall()
     finally:
         conn.close()
-    return [_row_to_dict(row) for row in rows]
+    items = []
+    for row in rows:
+        item = _row_to_dict(row)
+        provider = get_provider(item["provider_type"])
+        item["browsable"] = provider is not None and hasattr(provider, "browse")
+        items.append(item)
+    return items
 
 
 def list_enabled_sources(paths: AppPaths) -> list[dict]:

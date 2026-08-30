@@ -21,6 +21,7 @@
   const uploadButton = document.getElementById("upload-button");
   const uploadInput = document.getElementById("upload-input");
   const clearTrashButton = document.getElementById("clear-trash-button");
+  const loadMoreButton = document.getElementById("load-more-button");
 
   let mode = "gallery";
   let status = "active";
@@ -29,6 +30,8 @@
   let total = 0;
   let candidates = [];
   let lastGroupId = null;
+  let searchPosition = 0;
+  let searchTotal = 0;
 
   function escapeHtml(value) {
     return String(value == null ? "" : value).replace(/[&<>"']/g, (ch) => ({
@@ -51,6 +54,8 @@
           <div class="icon-card-name">${escapeHtml(item.filename)}</div>
           <div class="icon-card-meta">${escapeHtml(item.icon_id)} · ${escapeHtml(item.format || "")} · ${item.file_status}</div>
           ${item.file_status === "missing" ? '<span class="badge badge-warn">缺失</span>' : ""}
+          ${item.status === "trashed" ? '<span class="badge">回收站</span>' : '<span class="badge">活跃</span>'}
+          ${item.status === "trashed" && item.trashed_at ? `<div class="muted">${escapeHtml(new Date(item.trashed_at).toLocaleString())} · ${item.retention_expired ? "已超过保留期" : "保留期内"}</div>` : ""}
         </div>
         <div class="icon-card-actions">
           <button class="btn btn-outline btn-sm" data-act="rename">改名</button>
@@ -75,6 +80,9 @@
 
   async function loadGallery() {
     mode = "gallery";
+    searchPosition = 0;
+    searchTotal = 0;
+    updateLoadMore();
     const q = searchInput.value.trim();
     const params = new URLSearchParams({ status, page: String(page), page_size: String(pageSize) });
     if (q) params.set("q", q);
@@ -100,10 +108,13 @@
     lastGroupId = data.group_id;
     candidates = data.items || [];
     renderCandidates(candidates);
-    total = candidates.length;
-    pagerInfo.textContent = "候选 " + total + " 条";
+    searchPosition = data.position != null ? data.position : candidates.length;
+    searchTotal = data.total != null ? data.total : candidates.length;
+    total = searchTotal;
+    pagerInfo.textContent = "候选 " + searchTotal + " 条";
     nextBtn.disabled = true;
     prevBtn.disabled = true;
+    updateLoadMore();
   }
 
   async function handleGalleryAction(iconId, action) {
@@ -131,6 +142,37 @@
     }
     await loadGallery();
   }
+
+  function updateLoadMore() {
+    loadMoreButton.hidden = mode !== "search";
+    loadMoreButton.disabled = !lastGroupId || searchPosition >= searchTotal;
+  }
+
+  loadMoreButton.addEventListener("click", async () => {
+    if (!lastGroupId) return;
+    try {
+      const data = await api("/api/search/next", {
+        method: "POST",
+        body: JSON.stringify({ group_id: lastGroupId, position: searchPosition, target: 24 }),
+      });
+      const more = data.items || [];
+      candidates = candidates.concat(more);
+      searchPosition = data.position != null ? data.position : searchPosition + more.length;
+      searchTotal = data.total != null ? data.total : searchTotal;
+      total = searchTotal;
+      renderCandidates(candidates);
+      pagerInfo.textContent = "候选 " + searchTotal + " 条";
+      updateLoadMore();
+    } catch (error) {
+      if (error.code === "group_not_found") {
+        toast("候选已过期，请重新搜索", "error");
+        lastGroupId = null;
+        loadGallery();
+      } else {
+        toast(error.message || "加载失败", "error");
+      }
+    }
+  });
 
   grid.addEventListener("click", (event) => {
     const card = event.target.closest("[data-id]");

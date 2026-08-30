@@ -226,3 +226,14 @@ def test_search_cancel_missing_group(client):
     resp = client.post("/api/search/cancel", json={"group_id": "grp_nonexist"})
     assert resp.status_code == 404
     assert resp.get_json()["error"]["code"] == "group_not_found"
+
+def test_search_management_batch_target(initialized, tmp_path, client):
+    for i in range(12):
+        _create(initialized, tmp_path, "github{0}.png".format(i))
+    default = client.post("/api/search", json={"origin": "simple", "input": "github"}).get_json()
+    assert len(default["items"]) == 10
+    assert default["total"] == 12
+    batch = client.post("/api/search", json={"origin": "simple", "input": "github", "target": 24}).get_json()
+    assert len(batch["items"]) == 12
+    assert batch["position"] == 12
+    assert batch["total"] == 12

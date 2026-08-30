@@ -249,3 +249,27 @@ def test_browse_not_browsable_provider(initialized, fake_provider, client):
     resp = client.get(f"/api/sources/{item['source_id']}/browse")
     assert resp.status_code == 400
     assert resp.get_json()["error"]["code"] == "provider_not_browsable"
+
+
+class _BrowsableProvider(_FakeProvider):
+    """带 browse 能力的假 Provider（R-008 门控测试）。"""
+
+    def browse(self, source, cursor=None):
+        return []
+
+
+def test_list_sources_browsable_flag(initialized):
+    register_provider(_FakeProvider("fake_no_browse_r8"))
+    register_provider(_BrowsableProvider("fake_has_browse_r8"))
+    no_browse = source.create_source(initialized, name="a", source_type="api", provider_type="fake_no_browse_r8")
+    has_browse = source.create_source(initialized, name="b", source_type="api", provider_type="fake_has_browse_r8")
+    items = {s["source_id"]: s["browsable"] for s in source.list_sources(initialized)}
+    assert items[no_browse["source_id"]] is False
+    assert items[has_browse["source_id"]] is True
+
+
+def test_api_sources_list_includes_browsable(initialized, fake_provider, client):
+    item = source.create_source(initialized, name="x", source_type="api", provider_type="fake")
+    body = client.get("/api/sources").get_json()
+    entry = next(s for s in body["items"] if s["source_id"] == item["source_id"])
+    assert entry["browsable"] is False

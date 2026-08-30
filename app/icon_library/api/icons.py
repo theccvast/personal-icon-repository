@@ -14,12 +14,14 @@ from ..icons.storage import formal_path
 from ..ids import normalize_external_id
 from ..names import derived_format
 from ..publish import publish_permanent_delete, publish_rename
-from ..trash import clear_trash, restore_icon, trash_icon
+from ..settings import read_settings
+from ..trash import clear_trash, is_expired, restore_icon, trash_icon
 from ..transactions import transaction
 from . import api_bp, current_paths
 
 
-def _icon_item(row) -> dict:
+def _icon_item(row, retention_days: int | None = None) -> dict:
+    trashed_at = row["trashed_at"]
     return {
         "icon_id": row["icon_id"],
         "filename": row["filename"],
@@ -28,6 +30,13 @@ def _icon_item(row) -> dict:
         "file_status": row["file_status"],
         "content_hash": row["content_hash"],
         "source_url": row["source_url"],
+        "trashed_at": trashed_at,
+        "retention_expired": bool(
+            row["status"] == "trashed"
+            and trashed_at is not None
+            and retention_days is not None
+            and is_expired(trashed_at, retention_days)
+        ),
     }
 
 
@@ -47,6 +56,7 @@ def _positive_int(value, default, name, *, allow_zero=False):
 def list_icons():
     paths = current_paths()
     args = request.args
+    retention_days = read_settings(paths).get("trash_retention_days")
     status = args.get("status") or "active"
     if status not in ("active", "trashed", "all"):
         raise errors.ApiError(400, "invalid_status", "status 必须为 active/trashed/all")
@@ -79,7 +89,7 @@ def list_icons():
     finally:
         conn.close()
     return jsonify({
-        "items": [_icon_item(row) for row in rows],
+        "items": [_icon_item(row, retention_days) for row in rows],
         "page": page,
         "page_size": page_size,
         "total": total,

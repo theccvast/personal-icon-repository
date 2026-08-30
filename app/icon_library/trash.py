@@ -21,6 +21,15 @@ SCAN_INTERVAL_SECONDS = 60
 MILLISECONDS_PER_DAY = 24 * 60 * 60 * 1000
 
 
+def is_expired(trashed_at: int, retention_days: int) -> bool:
+    """trashed_at（UTC Unix ms）是否已超过当前保留期（PRD Trash 动态 Retention）。
+
+    TrashCleaner 与 /api/icons 派生字段共用同一到期语义。
+    """
+    deadline = int(time.time() * 1000) - retention_days * MILLISECONDS_PER_DAY
+    return trashed_at is not None and trashed_at <= deadline
+
+
 def trash_icon(paths: AppPaths, icon_id: str) -> None:
     """active → trashed + trashed_at=now；不删除物理文件（G-005）。"""
     from .transactions import transaction
@@ -115,21 +124,18 @@ class TrashCleaner:
 
     def _expired_trashed_ids(self) -> list[str]:
         retention = read_settings(self.paths)["trash_retention_days"]
-        deadline = int(time.time() * 1000) - retention * MILLISECONDS_PER_DAY
         conn = db.connect(self.paths)
         try:
             rows = conn.execute(
-                "SELECT icon_id FROM icon WHERE status = 'trashed'"
-                " AND trashed_at IS NOT NULL AND trashed_at <= ?",
-                (deadline,),
+                "SELECT icon_id, trashed_at FROM icon"
+                " WHERE status = 'trashed' AND trashed_at IS NOT NULL"
             ).fetchall()
         finally:
             conn.close()
-        return [row["icon_id"] for row in rows]
+        return [row["icon_id"] for row in rows if is_expired(row["trashed_at"], retention)]
 
     def _is_expired(self, icon_id: str) -> bool:
         retention = read_settings(self.paths)["trash_retention_days"]
-        deadline = int(time.time() * 1000) - retention * MILLISECONDS_PER_DAY
         conn = db.connect(self.paths)
         try:
             row = conn.execute(
@@ -140,7 +146,7 @@ class TrashCleaner:
             conn.close()
         if row is None or row["status"] != "trashed" or row["trashed_at"] is None:
             return False
-        return row["trashed_at"] <= deadline
+        return is_expired(row["trashed_at"], retention)
 
     def _scan_enqueue(self) -> None:
         for icon_id in self._expired_trashed_ids():

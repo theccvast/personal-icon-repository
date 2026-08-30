@@ -10,6 +10,7 @@ from PIL import Image
 from icon_library import db, errors, publish, schema, trash, uploads
 from icon_library.icons.storage import formal_path
 from icon_library.publish import publish_create
+from icon_library.settings import read_settings
 from icon_library.thumbnails import thumbnail_path
 
 
@@ -219,3 +220,35 @@ def test_trash_cleaner_drain_deletes(initialized, tmp_path, monkeypatch):
     cleaner._in_flight.add(icon_id)
     cleaner._drain_and_delete()
     assert _icon(initialized, icon_id) is None
+
+
+def test_api_icons_list_includes_trashed_at_and_retention_expired(initialized, tmp_path, client):
+    icon_id = _create_icon(initialized, tmp_path)
+    active_id = "I_" + "c" * 8
+    src_active = tmp_path / "staged-active.png"
+    src_active.write_bytes(_png())
+    publish_create(
+        initialized, icon_id=active_id, filename="active.png",
+        content_hash="c" * 64, staged_source=src_active,
+    )
+    client.delete("/api/icons/{0}".format(icon_id))
+    active = client.get("/api/icons?status=active").get_json()
+    trashed = client.get("/api/icons?status=trashed").get_json()
+    assert len(trashed["items"]) == 1
+    item = trashed["items"][0]
+    assert item["status"] == "trashed"
+    assert item["trashed_at"] is not None
+    assert item["retention_expired"] is False
+    active_item = active["items"][0]
+    assert active_item["trashed_at"] is None
+    assert active_item["retention_expired"] is False
+    retention = read_settings(initialized)["trash_retention_days"]
+    expired = int(time.time() * 1000) - retention * 24 * 60 * 60 * 1000 - 100
+    conn = db.connect(initialized)
+    try:
+        conn.execute("UPDATE icon SET trashed_at=? WHERE icon_id=?", (expired, icon_id))
+        conn.commit()
+    finally:
+        conn.close()
+    trashed = client.get("/api/icons?status=trashed").get_json()
+    assert trashed["items"][0]["retention_expired"] is True

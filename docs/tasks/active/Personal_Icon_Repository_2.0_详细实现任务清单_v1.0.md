@@ -3001,6 +3001,8 @@ candidate_id
 - Permanent Delete（在 Trash）；
 - Copy Stable URL。
 
+> **复查补记（2026-08-30 已解决）**：列表卡片已显示 status 徽标与回收站时间/保留期文案，满足验收。详见 [Phase R 复查与补齐方案报告](../../issues/open/Phase_R_Management_UI_复查与补齐方案报告.md)。
+
 ---
 
 ## [x] R-003 Simple Search UI
@@ -3045,6 +3047,8 @@ Grid / continuous load
 只请求当前需要的 batch。
 
 禁止页面加载 Search 后一次性 Materialize 全部 Candidate。
+
+> **复查补记（2026-08-30 已解决）**：管理端候选结果已接 `/api/search/next`（“加载更多”），总数改用后端 `total`；候选组过期提示重新搜索。详见 [Phase R 复查与补齐方案报告](../../issues/open/Phase_R_Management_UI_复查与补齐方案报告.md)。
 
 ---
 
@@ -3096,6 +3100,8 @@ UI：
 
 不要给 Query-only API 放一个“浏览全部”空按钮。
 
+> **复查补记（2026-08-30 已解决）**：`/api/sources` 已返回派生 `browsable`，前端据此显示浏览按钮；Query-only API Source 不再出现“浏览”。详见 [Phase R 复查与补齐方案报告](../../issues/open/Phase_R_Management_UI_复查与补齐方案报告.md)。
+
 ---
 
 ## [x] R-009 Trash UI
@@ -3108,6 +3114,8 @@ UI：
 - Permanent Delete。
 
 Retention 到期与“物理删除已完成”要在文案上区分。
+
+> **复查补记（2026-08-30 已解决）**：`/api/icons` 已返回 `trashed_at` 与派生 `retention_expired`，卡片显示 status 与保留期/到期文案。详见 [Phase R 复查与补齐方案报告](../../issues/open/Phase_R_Management_UI_复查与补齐方案报告.md)。
 
 ---
 
@@ -3129,7 +3137,7 @@ Retry / Ignore
 
 ---
 
-## [x] R-011 Notification UI
+## [ ] R-011 Notification UI
 
 保留：
 
@@ -3139,6 +3147,8 @@ Retry / Ignore
 - 历史分页。
 
 Notification 不提供“解决问题”按钮。
+
+> **复查补记（2026-08-30 已解决）**：通知页已实现上一页/下一页分页与页数信息，满足“历史分页”。详见 [Phase R 复查与补齐方案报告](../../issues/open/Phase_R_Management_UI_复查与补齐方案报告.md)。
 
 ---
 

@@ -53,6 +53,8 @@ def test_icons_list_uses_object_semantics_no_old_fields(initialized, tmp_path, c
         "file_status",
         "content_hash",
         "source_url",
+        "trashed_at",
+        "retention_expired",
     }
     # 不得暴露旧 Library 字段
     for old in ("library_id", "source_status", "user_status", "source_path"):

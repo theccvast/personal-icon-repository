@@ -33,7 +33,7 @@
           <button class="btn btn-outline btn-sm" data-act="toggle">${s.enabled ? "停用" : "启用"}</button>
           ${s.builtin ? "" : '<button class="btn btn-outline btn-sm" data-act="delete">删除</button>'}
           ${s.config && s.config.repository_url ? '<button class="btn btn-outline btn-sm" data-act="edit-dirs">目录</button>' : ""}
-          ${s.provider_type === "url_icon_resolver" ? "" : '<button class="btn btn-outline btn-sm" data-act="browse">浏览</button>'}
+          ${s.browsable ? '<button class="btn btn-outline btn-sm" data-act="browse">浏览</button>' : ""}
         </div>
       </div>`).join("") + "</div></div>";
   }
