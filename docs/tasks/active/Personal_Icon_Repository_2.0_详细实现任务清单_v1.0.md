@@ -1860,7 +1860,7 @@ restore_from_source
 > temporary assets` 与 `P-002 Temporary Original`。完成前述阶段后须回到此项，
 > 用 Candidate Temporary Original 修复原 Icon；不得在 Materialization 落地前
 > 用「保存时再 Remote Fetch」替代（违反 PRD 冻结规则）。
-> **后续遗留**：候选选择 UI 见 `R-010` 遗留标记；`source_url` 追溯见 `P-002` 遗留标记。
+> **后续遗留（2026-08-30 已解决）**：候选选择 UI（`R-010`）与 `source_url` 追溯（`P-002`）均已闭环。
 
 ---
 
@@ -2824,9 +2824,9 @@ temp file
 - 有 Candidate Group cleanup；
 - 保存时可复用。
 
-> **遗留标记（后续回看用）**：`MaterializedAsset` 未携带最终 URL，候选来源的
-> 保存 / 修复（P-005 / H-008）`source_url` 记为 `None`；如需来源追溯，先为
-> `MaterializedAsset` 补充 `final_url`，再更新对应 `publish_overwrite` 调用。
+> **遗留标记（2026-08-30 已解决）**：`MaterializedAsset` 已携带 `final_url`；
+> 候选来源的保存（P-005）与修复（H-008）`source_url` 记录最终实际取得 URL；
+> 无 URL（本地上传 / 无 final_url）时保持 `None`。
 
 ---
 
@@ -3123,9 +3123,9 @@ Retry / Ignore
 
 按钮套所有 kind。
 
-> **遗留标记（后续回看用）**：`icon_missing` 的 `search_candidate` 动作仅后端 / API
-> 就绪，Pending 页缺少「搜索 → 选候选 → 提交」交互（关联 H-008）；落地时以
-> `candidate_id` 调用 `/api/pending/{id}/resolve`。
+> **遗留标记（2026-08-30 已解决）**：Pending 页已提供「搜索 → 选候选 → 提交」
+> 交互，复用 `/api/search` 与候选主链，以 `candidate_id` 调用
+> `/api/pending/{id}/resolve`；不触发二次 Remote Fetch。
 
 ---
 
