@@ -103,6 +103,59 @@ def test_extension_cannot_delete_icon_via_extension_auth(app, app_paths):
     assert resp.status_code == 401
 
 
+def _login(client):
+    resp = client.post("/api/auth/login", json={"password": "admin-password"})
+    assert resp.status_code == 200
+
+
+def test_dual_auth_search_next_management_or_extension(app, app_paths, enabled_extension):
+    _set_global_password(app_paths)
+    client = app.test_client()
+    # 无认证 → 401
+    resp = client.post("/api/search/next", json={"group_id": "grp_x", "position": 0})
+    assert resp.status_code == 401
+    # 扩展密码正确 → 通过认证进入业务层（未知组 404）
+    resp = client.post(
+        "/api/search/next",
+        json={"group_id": "grp_x", "position": 0},
+        headers={"X-PIR-Password": "extension-secret"},
+    )
+    assert resp.status_code == 404
+    assert resp.get_json()["error"]["code"] == "group_not_found"
+    # 扩展密码错误 → 401
+    resp = client.post(
+        "/api/search/next",
+        json={"group_id": "grp_x", "position": 0},
+        headers={"X-PIR-Password": "wrong"},
+    )
+    assert resp.status_code == 401
+    # 管理会话 → 通过认证进入业务层（未知组 404）
+    _login(client)
+    resp = client.post("/api/search/next", json={"group_id": "grp_x", "position": 0})
+    assert resp.status_code == 404
+
+
+def test_dual_auth_candidate_thumbnail_management_or_extension(app, app_paths, enabled_extension):
+    _set_global_password(app_paths)
+    client = app.test_client()
+    resp = client.get("/api/candidates/grp_x/cand_x/thumbnail")
+    assert resp.status_code == 401
+    resp = client.get(
+        "/api/candidates/grp_x/cand_x/thumbnail",
+        headers={"X-PIR-Password": "extension-secret"},
+    )
+    assert resp.status_code == 404
+    assert resp.get_json()["error"]["code"] == "group_not_found"
+    resp = client.get(
+        "/api/candidates/grp_x/cand_x/thumbnail",
+        headers={"X-PIR-Password": "wrong"},
+    )
+    assert resp.status_code == 401
+    _login(client)
+    resp = client.get("/api/candidates/grp_x/cand_x/thumbnail")
+    assert resp.status_code == 404
+
+
 def test_extension_disabled_returns_not_intercepted(app, app_paths):
     resp = app.test_client().post(
         "/api/browser/init",

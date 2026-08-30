@@ -2,6 +2,7 @@
 
 import hashlib
 import io
+import time
 
 import pytest
 from PIL import Image
@@ -13,6 +14,12 @@ from icon_library.publish import publish_create
 def _png() -> bytes:
     buf = io.BytesIO()
     Image.new("RGBA", (8, 8), (0, 255, 0, 255)).save(buf, "PNG")
+    return buf.getvalue()
+
+
+def _webp() -> bytes:
+    buf = io.BytesIO()
+    Image.new("RGBA", (8, 8), (0, 255, 0, 255)).save(buf, "WEBP")
     return buf.getvalue()
 
 
@@ -110,6 +117,68 @@ def test_new_search_supersedes_previous_group(initialized, tmp_path, client):
     assert first["group_id"] != second["group_id"]
     assert candidates.get_store().get_group(first["group_id"]) is None
     assert candidates.get_store().get_group(second["group_id"]) is not None
+
+
+def test_candidate_thumbnail_serves_materialized(client, tmp_path):
+    store = candidates.get_store()
+    group_id = store.create_group()
+    store.add_candidate(
+        group_id,
+        candidates.Candidate(
+            candidate_id="cand_thumb", origin="remote", display_name="a.png",
+            fetch_locator={"url": "https://x/a.png"},
+        ),
+    )
+    thumb = tmp_path / "thumb.webp"
+    thumb.write_bytes(_webp())
+    store.set_materialized(
+        group_id, "cand_thumb",
+        candidates.MaterializedAsset(thumbnail=str(thumb), format="webp"),
+    )
+    resp = client.get(f"/api/candidates/{group_id}/cand_thumb/thumbnail")
+    assert resp.status_code == 200
+    assert resp.mimetype == "image/webp"
+    assert resp.data == _webp()
+
+
+def test_candidate_thumbnail_unknown_group(client):
+    resp = client.get("/api/candidates/grp_nope/cand_x/thumbnail")
+    assert resp.status_code == 404
+    assert resp.get_json()["error"]["code"] == "group_not_found"
+
+
+def test_candidate_thumbnail_closed_group(client):
+    store = candidates.get_store()
+    group_id = store.create_group()
+    store.close_group(group_id)
+    resp = client.get(f"/api/candidates/{group_id}/cand_x/thumbnail")
+    assert resp.status_code == 404
+    assert resp.get_json()["error"]["code"] == "group_not_found"
+
+
+def test_candidate_thumbnail_expired_group(client, monkeypatch):
+    store = candidates.get_store()
+    group_id = store.create_group()
+    future_seconds = time.time() + store.ttl + 60
+    monkeypatch.setattr("icon_library.api.search.time.time", lambda: future_seconds)
+    resp = client.get(f"/api/candidates/{group_id}/cand_x/thumbnail")
+    assert resp.status_code == 404
+    assert resp.get_json()["error"]["code"] == "group_not_found"
+
+
+def test_candidate_thumbnail_not_materialized(client):
+    store = candidates.get_store()
+    group_id = store.create_group()
+    store.add_candidate(
+        group_id,
+        candidates.Candidate(
+            candidate_id="cand_x", origin="remote", display_name="a.png",
+            fetch_locator={"url": "https://x/a.png"},
+        ),
+    )
+    resp = client.get(f"/api/candidates/{group_id}/cand_x/thumbnail")
+    assert resp.status_code == 404
+    assert resp.get_json()["error"]["code"] == "candidate_not_materialized"
 
 
 def test_search_cancel_closes_group(initialized, tmp_path, client):

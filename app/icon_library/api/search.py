@@ -5,7 +5,10 @@ Simple / Advanced / Browser 共用同一 pipeline：dispatcher → Candidate Gro
 只做候选有效性验证，不在本阶段 Save。
 """
 
-from flask import jsonify, request
+import time
+from pathlib import Path
+
+from flask import jsonify, request, send_file
 
 from .. import candidates, db, dispatcher, errors, materialize
 from ..search import from_advanced, from_browser, normalize_simple
@@ -137,6 +140,27 @@ def candidate_resolve():
         "fetch_locator": candidate.fetch_locator,
     })
 
+
+@api_bp.get("/candidates/<group_id>/<candidate_id>/thumbnail")
+def candidate_thumbnail(group_id, candidate_id):
+    """候选临时缩略图访问：查内存 CandidateGroupStore，不查 SQLite。
+
+    Group 关闭 / 过期 / 候选未物化 / 临时缩略图已清理时返回 404。
+    """
+    store = candidates.get_store()
+    group = store.get_group(group_id)
+    if group is None:
+        raise errors.ApiError(404, "group_not_found", "候选组不存在或已过期")
+    now_ms = int(time.time() * 1000)
+    if now_ms - group.created_at >= group.ttl * 1000:
+        raise errors.ApiError(404, "group_not_found", "候选组已过期")
+    asset = store.get_materialized(group_id, candidate_id)
+    if asset is None or not asset.thumbnail:
+        raise errors.ApiError(404, "candidate_not_materialized", "候选尚未物化或临时缩略图已失效")
+    thumb = Path(asset.thumbnail)
+    if not thumb.is_file():
+        raise errors.ApiError(404, "candidate_not_materialized", "临时缩略图已失效")
+    return send_file(thumb, mimetype="image/webp")
 
 
 @api_bp.post("/search/cancel")

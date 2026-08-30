@@ -38,6 +38,11 @@ PUBLIC_API_PATHS = frozenset(
     }
 )
 
+# 同时接受管理会话或 Browser Extension 密码的 API 路径（方案 A：双认证）。
+# 这些路径先经 auth_guard 放行，再由 dual_auth_guard 校验任一认证通过。
+EXTENSION_CAPABLE_API_PATHS = frozenset({"/api/search/next"})
+EXTENSION_CAPABLE_API_PREFIXES = ("/api/candidates/",)
+
 _sessions: dict[str, float] = {}
 _login_failures: dict[str, list[float]] = {}
 
@@ -146,6 +151,22 @@ def validate_next(value: str | None) -> str | None:
     return None
 
 
+def _management_or_extension_authorized(paths) -> bool:
+    """双认证（方案 A）：未设管理密码开放；管理会话或 Browser Extension 密码任一通过。"""
+    try:
+        settings = read_settings(paths)
+    except Exception:
+        return False
+    if settings["auth_password_hash"] is None:
+        return True
+    if session_valid(request.cookies.get(SESSION_COOKIE)):
+        return True
+    from .integrations.homepage.auth import check_extension_auth
+
+    ok, _code = check_extension_auth(paths)
+    return ok
+
+
 def register_auth_guard(app) -> None:
     @app.before_request
     def auth_guard():
@@ -156,6 +177,8 @@ def register_auth_guard(app) -> None:
             or path.startswith("/I_")
             or path in PUBLIC_API_PATHS
             or path.startswith("/api/browser/")  # 该前缀由 Browser Extension 专用 guard 负责
+            or path in EXTENSION_CAPABLE_API_PATHS
+            or path.startswith(EXTENSION_CAPABLE_API_PREFIXES)  # 双认证：管理会话或扩展密码
         ):
             return None
         try:
@@ -181,3 +204,21 @@ def register_auth_guard(app) -> None:
                 401,
             )
         return redirect("/login?next=" + quote(path, safe="/"))
+
+    @app.before_request
+    def dual_auth_guard():
+        """方案 A：扩展所需的管理面 API 同时接受管理会话或 X-PIR-Password。"""
+        path = request.path
+        if path not in EXTENSION_CAPABLE_API_PATHS and not path.startswith(
+            EXTENSION_CAPABLE_API_PREFIXES
+        ):
+            return None
+        paths = app.extensions["icon_library"]["paths"]
+        if _management_or_extension_authorized(paths):
+            return None
+        return (
+            jsonify(
+                {"error": {"code": "unauthorized", "message": "未登录或认证失败"}}
+            ),
+            401,
+        )

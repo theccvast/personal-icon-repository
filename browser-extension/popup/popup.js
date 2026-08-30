@@ -11,10 +11,12 @@
   const descEl = document.getElementById("description");
   const { api, getSettings, ensureHostPermission } = window.PIR;
 
+  let settings = { pirUrl: "", password: "" };
   let groupId = null;
   let position = 0;
   let candidates = [];
   let selected = null;
+  let objectUrls = [];
 
   const tab = (await chrome.tabs.query({ active: true, currentWindow: true }))[0];
   const [{ result }] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ["chromium/page-context.js"] });
@@ -29,56 +31,82 @@
   nameEl.value = facts.title || "";
   hrefEl.value = facts.url || "";
 
-  function renderCandidates() {
-    candidateEl.innerHTML = candidates.map((c, i) => `
+  function revokeThumbnails() {
+    objectUrls.forEach((url) => URL.revokeObjectURL(url));
+    objectUrls = [];
+  }
+
+  async function thumbnailUrl(c) {
+    if (!settings.pirUrl || !c.thumbnail) return "";
+    try {
+      const res = await fetch(settings.pirUrl + c.thumbnail, {
+        headers: settings.password ? { "X-PIR-Password": settings.password } : {},
+      });
+      if (!res.ok) return "";
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      objectUrls.push(url);
+      return url;
+    } catch (error) {
+      return "";
+    }
+  }
+
+  async function renderCandidates() {
+    revokeThumbnails();
+    const html = await Promise.all(candidates.map(async (c, i) => {
+      const thumb = await thumbnailUrl(c);
+      return `
       <label class="candidate">
         <input type="radio" name="cand" value="${i}">
-        <img src="${c.thumbnail || ""}" alt="">
+        <img src="${thumb}" alt="">
         <span>${c.display_name} <small>(${c.origin})</small></span>
-      </label>`).join("");
+      </label>`;
+    }));
+    candidateEl.innerHTML = html.join("");
     candidateEl.querySelectorAll("input[name='cand']").forEach((el) => {
       el.addEventListener("change", () => { selected = candidates[Number(el.value)]; });
     });
   }
 
   initBtn.addEventListener("click", async () => {
-    const s = await getSettings();
-    if (!s.pirUrl) { statusEl.textContent = "请先在设置中配置地址"; return; }
-    if (!(await ensureHostPermission(s.pirUrl))) { statusEl.textContent = "未授权地址访问"; return; }
+    settings = await getSettings();
+    if (!settings.pirUrl) { statusEl.textContent = "请先在设置中配置地址"; return; }
+    if (!(await ensureHostPermission(settings.pirUrl))) { statusEl.textContent = "未授权地址访问"; return; }
     statusEl.textContent = "搜索中…";
     try {
-      const data = await api(s.pirUrl, s.password, "/api/browser/init", {
+      const data = await api(settings.pirUrl, settings.password, "/api/browser/init", {
         method: "POST",
         body: JSON.stringify({ url: facts.url, domain: facts.domain, title: facts.title, description: "", icon_hints: hints }),
       });
       groupId = data.candidate_data.group_id;
       position = data.candidate_data.position;
       candidates = data.candidate_data.items || [];
-      renderCandidates();
+      await renderCandidates();
       moreBtn.hidden = position < data.candidate_data.total;
       statusEl.textContent = "共 " + data.candidate_data.total + " 候选，已显示 " + candidates.length;
     } catch (error) { statusEl.textContent = error.message || "搜索失败"; }
   });
 
   moreBtn.addEventListener("click", async () => {
-    const s = await getSettings();
+    settings = await getSettings();
     try {
-      const data = await api(s.pirUrl, s.password, "/api/search/next", {
+      const data = await api(settings.pirUrl, settings.password, "/api/search/next", {
         method: "POST",
         body: JSON.stringify({ group_id: groupId, position }),
       });
       candidates = data.items || [];
       position = data.position;
-      renderCandidates();
+      await renderCandidates();
       moreBtn.hidden = position >= data.total;
     } catch (error) { statusEl.textContent = error.message || "加载失败"; }
   });
 
   submitBtn.addEventListener("click", async () => {
     if (!selected) { statusEl.textContent = "请先选择一个候选"; return; }
-    const s = await getSettings();
+    settings = await getSettings();
     try {
-      const data = await api(s.pirUrl, s.password, "/api/browser/submit", {
+      const data = await api(settings.pirUrl, settings.password, "/api/browser/submit", {
         method: "POST",
         body: JSON.stringify({
           bookmark: {
