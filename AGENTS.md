@@ -2,15 +2,15 @@
 
 ## 项目目标
 
-本项目是本地 Docker 部署的轻量图标仓库，统一管理用户 Upload 图标和通用 Git Library 图标，以 SQLite 管理对象、来源、同步状态和设置，并提供稳定的图标访问链接与管理能力。
+本项目是本地 Docker 部署的轻量图标仓库，围绕「发现 → 搜索 → 候选 → 本地保存 → Local Icon Object → Stable Icon URL」提供个人图标的发现、保存、管理与分发能力；以 SQLite 管理对象、来源、候选与设置，并提供稳定的图标访问链接与管理能力。Browser Extension 是当前网页场景的采集与候选前端，Homepage 是可选的集成对象。
 
-HD-Icons 可以作为预配置的 Git Library，但不是独立领域类型，也不得形成专用的数据模型或同步分支。
+2.0 不再保留旧架构的 Sync / Library 主链（Git Source 是统一 Source/Provider，不是 Mirror/Sync）；HD-Icons 若接入只能作为普通 Git Source，不得形成独立领域类型、专用数据模型或同步分支。
 
 ## 当前开发阶段
 
-当前处于设计落地收尾阶段；实施任务清单 v1.0 已全部完成（见 `docs/tasks/completed/Icon_Repository_实施任务清单_v1.0.md`），后续工作按实际需求与已冻结决策推进。
+当前处于 PIR 2.0 实施阶段：以 `docs/PRD2.0/Personal_Icon_Repository_2.0_PRD_v0.5_正式实现基线.md` 为唯一产品与架构基线，按 `docs/tasks/active/Personal_Icon_Repository_2.0_详细实现任务清单_v1.0.md` 执行，任务完成状态以清单勾选为准；旧的 1.0 实施任务清单已删除，不再作为事实来源。
 
-功能只有在相关业务规则、数据模型和失败边界已经冻结后，才可以开始实现。未冻结事项可以分析、提出方案、验证假设和编写决策草案，但不得直接实现为数据库 Schema、持久化格式、接口、目录结构、设置项、同步状态或兼容逻辑。
+功能只有在相关业务规则、数据模型和失败边界已经冻结后，才可以开始实现。未冻结事项可以分析、提出方案、验证假设和编写决策草案，但不得直接实现为数据库 Schema、持久化格式、接口、目录结构、设置项、候选/物化状态或兼容逻辑。
 
 Schema Migration 仅指本项目 SQLite Schema 的连续版本升级。
 
@@ -27,10 +27,9 @@ PRD 定义产品目标；迁移记录和历史方案仅作参考。若相应决�
 ## 必须遵守
 
 - 全程采用中文交流，提交信息也使用中文。
-- 但凡是图片,全部交给claude-vision-skill这个技能来帮助理解。
 - 只实现已经决定的最小范围，不为迁移、兼容或未来扩展预先增加设计。
 - 相同的业务语义必须复用统一入口，不得因入口不同复制两套规则。
-- 项目代码位于 `app/`。
+- 项目代码位于 `app/`（容器运行）与 `browser-extension/`（浏览器扩展，不进容器镜像）。
 - 修改前读取与该任务直接相关的决策记录、PRD、每日汇总和现有代码。
 
 ## 开发验证环境
@@ -46,8 +45,8 @@ PRD 定义产品目标；迁移记录和历史方案仅作参考。若相应决�
 
 ## apply_patch 工具使用约定
 
-- `apply_patch` 是 Codex 注入 PATH 的 shell 命令包装器，不是 MCP 工具或函数工具；一律通过 `exec_command` 调用，禁止以 `function_call(name="apply_patch")` 形式直接调用。
-- 收到 `unsupported call: apply_patch` 或 `command not found` 时，先执行 `command -v apply_patch` 验证环境，不得断言“环境无此工具”。
+- 当前 Codex 环境中，`apply_patch` 是原生提供的文件编辑工具（函数工具），直接调用即可，无需通过 `exec_command` 执行。
+- 若在其他环境中 `apply_patch` 以 shell 命令包装器形式注入 PATH，再通过 `exec_command` 调用；收到 `unsupported call: apply_patch` 或 `command not found` 时，先执行 `command -v apply_patch` 验证环境，不得断言“环境无此工具”。
 
 ## 工作树同步规则
 
@@ -60,6 +59,7 @@ PRD 定义产品目标；迁移记录和历史方案仅作参考。若相应决�
 - 发布 CI 工作流：`.github/workflows/publish-ghcr.yml`。
 - Docker 构建和部署文件：`app/Dockerfile`、`app/docker-compose.yml`、`app/.dockerignore` 及运行依赖文件（如 `app/requirements.txt`）。
 - 容器运行必需的应用文件：Dockerfile 的 `COPY . .` 所复制、且为应用启动或运行所需的 `app/app.py`、`app/reset-password`、`app/reset_password.py`、`app/icon_library/**` 及其依赖资源。
+- 浏览器扩展代码：`browser-extension/**`（虽不进容器镜像，但属于仓库发布内容，允许同步到 `main`）。
 
 下列内容严禁同步到 `main`：`AGENTS.md`、`.gitignore`、`docs/**`、`app/tests/**`、`app/package.json`、`app/package-lock.json`、`.venv/`、`__pycache__/`、`*.py[cod]`、`node_modules/`，以及其他缓存、迁移记录、本地工具文件和与 Docker 容器运行无关的文件。
 

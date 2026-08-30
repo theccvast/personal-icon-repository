@@ -2,7 +2,7 @@
 
 > 文档类型：代码实现任务清单 / 执行约束  
 > 实现依据：`Personal_Icon_Repository_2.0_PRD_v0.5_正式实现基线.md`  
-> 代码基线：当前工作树 `dev` 分支（容器构建/运行代码与 `main` 逐字节一致；仓库级 `dev` 另含 `main` 没有、且不进镜像的 `docs/`、`app/tests/`、`AGENTS.md`、`.gitignore` 与 Playwright 宽屏测试环境）  
+> 代码基线：当前工作树 `dev` 分支（容器构建/运行代码与 `main` 逐字节一致；仓库级 `dev` 另含 `main` 没有、且不进镜像的 `docs/`、`app/tests/`、`AGENTS.md`、`.gitignore` 与 Playwright 宽屏测试环境；`browser-extension/` 已列入同步白名单，随仓库发布但不进容器镜像）
 > 当前技术栈：Python 3.14 + Flask 3.1 + SQLite + Pillow + CairoSVG + 原生 HTML/CSS/JavaScript  
 > 使用方式：**开发者或编码模型应按任务依赖逐项完成，不允许把本清单中的大任务自行扩展成新的产品设计。**
 
