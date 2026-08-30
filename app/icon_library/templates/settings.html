@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <a class="btn btn-ghost btn-sm" href="/icons">‹ 返回图标</a>
+  <div>
+    <h1 class="page-title">设置</h1>
+    <p class="page-subtitle">扩展与集成配置</p>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-pad">
+    <h2 class="card-title">Browser Extension Access</h2>
+    <p class="pager-info">允许 Chrome / Edge 浏览器扩展通过专用密码访问。启用后在插件“设置”页填入同一服务地址与密码即可；该密码与管理密码相互独立，保存时自动转为哈希，不显示明文。</p>
+    <div class="form-row">
+      <label class="form-label">启用扩展访问</label>
+      <label><input id="be-enabled" type="checkbox"> 允许浏览器扩展访问</label>
+    </div>
+    <div class="form-row">
+      <label class="form-label" for="be-password">扩展专用密码（留空表示不修改）</label>
+      <input id="be-password" class="input" type="password" autocomplete="new-password" placeholder="输入密码">
+    </div>
+    <div class="form-row">
+      <button id="be-save" class="btn btn-primary" type="button">保存</button>
+      <button id="be-clear" class="btn btn-outline" type="button">清除已保存密码</button>
+    </div>
+    <p id="be-status" class="pager-info"></p>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}<script src="/static/js/settings.js?v=2"></script>{% endblock %}

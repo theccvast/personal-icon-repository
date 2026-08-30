@@ -84,6 +84,24 @@ services:
 - 添加 Library：填写公开 HTTPS Git 仓库地址，首次同步成功后即可浏览与引用；同一仓库不能重复添加；
 - 待处理与通知：待处理事项（远端先删、路径冲突、重复候选）需要用户决定；通知中心保留同步失败等已发生事实。
 
+## Browser Extension Access 启用（可选）
+
+在管理页「设置 → Browser Extension Access」中启用，并填写一个扩展专用密码即可；保存时由服务端自动转为哈希存储，不会显示明文。之后在插件“设置”页填入同一服务地址与密码即可连接。该密码与管理密码相互独立。
+
+未启用时 `/api/browser/*` 返回 404，插件不可用。
+
+若需脱离管理页面直接配置（仅高级使用），可编辑 `/app/config/homepage_adapter.json`：
+
+```json
+{
+  "homepage_icon_base_url": "",
+  "browser_extension_enabled": true,
+  "browser_extension_password_hash": "<扩展密码的 scrypt 哈希>"
+}
+```
+
+`homepage_icon_base_url` 可选：填写后写入 `bookmarks.yaml` 的 icon 使用该前缀；留空则使用 PIR 默认图标地址（相对 `/I_<id>` 或 `ICON_REPOSITORY_BASE_URL`）。Homepage 写入还需容器挂载完整 Homepage 配置目录并设置 `ICON_REPOSITORY_HOMEPAGE_CONFIG_DIR` 指向含 `bookmarks.yaml` 的目录。
+
 ## 复制图标地址
 
 复制图标链接时使用的服务根地址按以下优先级确定：

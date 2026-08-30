@@ -70,9 +70,19 @@ def register_extension_guard(app) -> None:
         if not path.startswith("/api/browser/"):
             return None
         paths = app.extensions["icon_library"]["paths"]
-        # 仅在 Enable 时才由本 guard 接管；否则回退原 auth guard（向后兼容）。
+        # 未启用 Browser Extension Access 时功能关闭，避免无认证写入口（Phase S 复查收口）。
         if not extension_enabled(paths):
-            return None
+            return (
+                jsonify(
+                    {
+                        "error": {
+                            "code": "extension_disabled",
+                            "message": "Browser Extension Access 未启用",
+                        }
+                    }
+                ),
+                404,
+            )
         if not is_allowed_endpoint():
             return (
                 jsonify(

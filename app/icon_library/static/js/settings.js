@@ -833,6 +833,54 @@
     }
   });
 
+  /* ---- 独立设置页（/settings）：Browser Extension Access（Phase S 复查 9.6） ---- */
+  const beSave = document.getElementById("be-save");
+  if (beSave) {
+    const beEnabled = document.getElementById("be-enabled");
+    const bePassword = document.getElementById("be-password");
+    const beStatus = document.getElementById("be-status");
+    const beClear = document.getElementById("be-clear");
+    const renderStatus = (status) => {
+      beEnabled.checked = status.enabled;
+      beStatus.textContent =
+        "当前状态：" + (status.enabled ? "已启用" : "未启用") +
+        "；扩展密码：" + (status.has_password ? "已设置" : "未设置");
+    };
+    api("/api/extensions/browser-access")
+      .then(renderStatus)
+      .catch((error) => {
+        beStatus.textContent = "读取状态失败：" + (error.message || "未知错误");
+      });
+    beSave.addEventListener("click", async () => {
+      const body = { enabled: beEnabled.checked };
+      const password = bePassword.value.trim();
+      if (password) body.password = password;
+      try {
+        const status = await api("/api/extensions/browser-access", {
+          method: "POST",
+          body: JSON.stringify(body),
+        });
+        bePassword.value = "";
+        renderStatus(status);
+        toast("已保存");
+      } catch (error) {
+        toast(error.message, "error");
+      }
+    });
+    beClear.addEventListener("click", async () => {
+      try {
+        const status = await api("/api/extensions/browser-access", {
+          method: "POST",
+          body: JSON.stringify({ password: "" }),
+        });
+        renderStatus(status);
+        toast("已清除密码");
+      } catch (error) {
+        toast(error.message, "error");
+      }
+    });
+  }
+
   if (settingsButton) {
     settingsButton.addEventListener("click", openSettings);
   }

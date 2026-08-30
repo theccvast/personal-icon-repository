@@ -1,22 +1,30 @@
-/* 页面事实收集（S-003~S-005）：Native favicon 优先；DOM / manifest 兜底。 */
+/* 页面事实收集（S-003~S-005、S-007/Z-001）：只收集确定性页面事实；
+   favicon hint 收集见 page-hints.js（原生 favicon 优先由 popup 决定）。 */
 (() => {
-  const url = location.href;
-  const domain = location.hostname;
-  const title = document.title || "";
-  const hints = [];
-
-  function add(href, rel, type, sizes) {
-    if (!href) return;
-    try { href = new URL(href, location.href).href; } catch (e) { return; }
-    if (!/^https?:/i.test(href)) return;
-    hints.push({ url: href, rel: rel || "", type: type || "", sizes: sizes || "" });
-  }
-
-  document.querySelectorAll('link[rel~="icon"]').forEach((l) => add(l.href, l.rel, l.type, l.getAttribute("sizes")));
-  document.querySelectorAll('link[rel="apple-touch-icon"]').forEach((l) => add(l.href, l.rel, l.type, l.getAttribute("sizes")));
-  const manifest = document.querySelector('link[rel="manifest"]');
-  if (manifest && manifest.href) add(manifest.href, "manifest", "application/manifest+json", "");
-
-  // 浏览器已解析 favicon 优先（chrome://favicon 作为兜底已有值）；交给 popup 做去重
-  return { url, domain, title, icon_hints: hints };
+  const meta = (selector) => {
+    const el = document.querySelector(selector);
+    return el && el.content ? el.content.trim() : "";
+  };
+  const keywords = (() => {
+    const raw = meta('meta[name="keywords"]');
+    if (!raw) return [];
+    const seen = new Set();
+    const result = [];
+    for (const part of raw.split(/[,;]/)) {
+      const item = part.trim();
+      if (item && !seen.has(item.toLowerCase())) {
+        seen.add(item.toLowerCase());
+        result.push(item);
+      }
+    }
+    return result;
+  })();
+  return {
+    url: location.href,
+    domain: location.hostname,
+    title: document.title || "",
+    description: meta('meta[property="og:description"]') || meta('meta[name="description"]'),
+    name: meta('meta[property="og:site_name"]'),
+    keywords,
+  };
 })();

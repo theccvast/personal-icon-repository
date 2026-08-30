@@ -16,8 +16,8 @@ def current_paths():
 
 
 from . import (  # noqa: E402  （依赖上方已定义的 api_bp）
-    auth, browser, checks, icons, notifications, pending, search, settings,
-    sources, uploads,
+    auth, browser, checks, extensions, icons, notifications, pending, search,
+    settings, sources, uploads,
 )
 
 

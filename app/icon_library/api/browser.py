@@ -41,6 +41,8 @@ def browser_init():
         domain=body.get("domain"),
         title=body.get("title"),
         description=body.get("description"),
+        name=body.get("name"),
+        keywords=body.get("keywords"),
         icon_hints=body.get("icon_hints"),
     )
     dispatch_result = dispatcher.dispatch_search(paths, context)

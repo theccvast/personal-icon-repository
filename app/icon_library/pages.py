@@ -55,3 +55,7 @@ def register_pages(app) -> None:
     @app.get("/notifications")
     def notifications_page():
         return render_template("notifications.html", active="notifications")
+
+    @app.get("/settings")
+    def settings_page():
+        return render_template("settings.html", active="settings")

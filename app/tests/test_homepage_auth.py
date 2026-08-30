@@ -156,13 +156,14 @@ def test_dual_auth_candidate_thumbnail_management_or_extension(app, app_paths, e
     assert resp.status_code == 404
 
 
-def test_extension_disabled_returns_not_intercepted(app, app_paths):
+def test_extension_disabled_returns_404(app, app_paths):
     resp = app.test_client().post(
         "/api/browser/init",
         json={"url": "https://github.com", "title": "GitHub"},
     )
-    # 未启用时沿原 auth guard；未设全局密码则放行
-    assert resp.status_code != 401
+    # 未启用 Browser Extension Access 时功能关闭，不允许无认证访问
+    assert resp.status_code == 404
+    assert resp.get_json()["error"]["code"] == "extension_disabled"
 
 
 def test_extension_full_surface_documented():

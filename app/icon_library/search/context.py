@@ -54,15 +54,36 @@ def from_advanced(
     )
 
 
+def _normalize_keywords(values) -> list[str]:
+    """去空、trim、大小写不敏感去重（保留首次出现形式）。"""
+    seen = set()
+    result = []
+    for value in values or []:
+        item = (value or "").strip()
+        if item and item.lower() not in seen:
+            seen.add(item.lower())
+            result.append(item)
+    return result
+
+
 def from_browser(
-    *, url=None, domain=None, title=None, description=None, icon_hints=None
+    *,
+    url=None,
+    domain=None,
+    title=None,
+    description=None,
+    name=None,
+    keywords=None,
+    icon_hints=None,
 ) -> CanonicalSearchContext:
-    """Browser Extension：已知结构化字段直接提交，不压回 raw string（J-004）。"""
+    """Browser Extension：已知结构化字段直接提交，不压回 raw string（J-004 / Z-001）。"""
     return CanonicalSearchContext(
         input_origin="browser_extension",
         url=url or None,
         domain=domain or None,
         title=title or None,
+        name=name or None,
+        keywords=_normalize_keywords(keywords),
         description=description or None,
         icon_hints=list(icon_hints or []),
     )

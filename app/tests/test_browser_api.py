@@ -7,6 +7,8 @@ import pytest
 from PIL import Image
 
 from icon_library import candidates, db, schema
+from icon_library.auth import hash_password
+from icon_library.integrations.homepage import config as homepage_config
 from icon_library.publish import publish_create
 
 
@@ -20,6 +22,21 @@ def _no_builtin_resolver(app):
         conn.commit()
     finally:
         conn.close()
+
+
+@pytest.fixture(autouse=True)
+def _enable_extension(app, app_paths):
+    """启用 Browser Extension Access：/api/browser/* 只接受扩展专用密码。"""
+    homepage_config.update_config(
+        app_paths,
+        {
+            "browser_extension_enabled": True,
+            "browser_extension_password_hash": hash_password("extension-secret"),
+        },
+    )
+
+
+EXT_HEADERS = {"X-PIR-Password": "extension-secret"}
 
 
 def _png() -> bytes:
@@ -50,7 +67,7 @@ def _create(initialized, tmp_path, filename):
 
 def test_browser_init_returns_candidate_and_preflight(initialized, tmp_path, client):
     _create(initialized, tmp_path, "github.png")
-    resp = client.post("/api/browser/init", json={
+    resp = client.post("/api/browser/init", headers=EXT_HEADERS, json={
         "url": "https://github.com",
         "domain": "github.com",
         "title": "GitHub",
@@ -65,13 +82,13 @@ def test_browser_init_returns_candidate_and_preflight(initialized, tmp_path, cli
 
 def test_browser_init_supersedes_previous_group(initialized, tmp_path, client):
     _create(initialized, tmp_path, "github.png")
-    first = client.post("/api/browser/init", json={
+    first = client.post("/api/browser/init", headers=EXT_HEADERS, json={
         "url": "https://github.com",
         "domain": "github.com",
         "title": "GitHub",
         "icon_hints": [],
     }).get_json()
-    second = client.post("/api/browser/init", json={
+    second = client.post("/api/browser/init", headers=EXT_HEADERS, json={
         "url": "https://github.com",
         "domain": "github.com",
         "title": "GitHub",
@@ -86,7 +103,7 @@ def test_browser_submit_expired_group(initialized, tmp_path, client, monkeypatch
     import time as _time
 
     _create(initialized, tmp_path, "github.png")
-    init_body = client.post("/api/browser/init", json={
+    init_body = client.post("/api/browser/init", headers=EXT_HEADERS, json={
         "url": "https://github.com",
         "domain": "github.com",
         "title": "GitHub",
@@ -95,7 +112,7 @@ def test_browser_submit_expired_group(initialized, tmp_path, client, monkeypatch
     candidate_id = init_body["candidate_data"]["items"][0]["candidate_id"]
     future_seconds = _time.time() + candidates.get_store().ttl + 60
     monkeypatch.setattr("icon_library.materialize.time.time", lambda: future_seconds)
-    resp = client.post("/api/browser/submit", json={
+    resp = client.post("/api/browser/submit", headers=EXT_HEADERS, json={
         "bookmark": {
             "group": "dev",
             "name": "GitHub",
@@ -110,14 +127,14 @@ def test_browser_submit_expired_group(initialized, tmp_path, client, monkeypatch
 
 def test_browser_submit_uses_candidate(initialized, tmp_path, client):
     icon_id = _create(initialized, tmp_path, "github.png")
-    init_body = client.post("/api/browser/init", json={
+    init_body = client.post("/api/browser/init", headers=EXT_HEADERS, json={
         "url": "https://github.com",
         "domain": "github.com",
         "title": "GitHub",
         "icon_hints": [],
     }).get_json()
     candidate_id = init_body["candidate_data"]["items"][0]["candidate_id"]
-    resp = client.post("/api/browser/submit", json={
+    resp = client.post("/api/browser/submit", headers=EXT_HEADERS, json={
         "bookmark": {
             "group": "dev",
             "name": "GitHub",
