@@ -40,6 +40,7 @@ PUBLIC_API_PATHS = frozenset(
 
 # 同时接受管理会话或 Browser Extension 密码的 API 路径（方案 A：双认证）。
 # 这些路径先经 auth_guard 放行，再由 dual_auth_guard 校验任一认证通过。
+# 属于 T-013 Browser Extension 固定 surface：与 ALLOWED_ENDPOINTS 共同构成完整扩展面。
 EXTENSION_CAPABLE_API_PATHS = frozenset({"/api/search/next"})
 EXTENSION_CAPABLE_API_PREFIXES = ("/api/candidates/",)
 

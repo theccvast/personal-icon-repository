@@ -28,6 +28,7 @@
   let pageSize = 60;
   let total = 0;
   let candidates = [];
+  let lastGroupId = null;
 
   function escapeHtml(value) {
     return String(value == null ? "" : value).replace(/[&<>"']/g, (ch) => ({
@@ -93,7 +94,10 @@
 
   async function runSearch(payload) {
     mode = "search";
-    const data = await api("/api/search", { method: "POST", body: JSON.stringify(payload) });
+    const body = { ...payload };
+    if (lastGroupId) body.supersede_group_id = lastGroupId;
+    const data = await api("/api/search", { method: "POST", body: JSON.stringify(body) });
+    lastGroupId = data.group_id;
     candidates = data.items || [];
     renderCandidates(candidates);
     total = candidates.length;

@@ -4,17 +4,25 @@
 ``browser_extension_password_hash``（存于 Homepage Adapter 独立配置）。
 
 范围：
-- 只作用于 ``/api/browser/`` 前缀，且仅允许 Extension 所需 endpoint；
+- ``/api/browser/`` 前缀固定端点（见 ALLOWED_ENDPOINTS），仅允许 Extension 所需 endpoint；
+- 双认证端点 ``/api/search/next`` 与 ``/api/candidates/*/thumbnail``
+  （auth.EXTENSION_CAPABLE_API_*），同时接受管理会话或扩展密码；
 - 不引入 role / scope / OAuth / refresh token / device flow；
 - 通过 Extension 认证无法触及 PIR 管理面（删除 Source / Icon 等）。
 """
 
 from flask import jsonify, request
 
-from ...auth import verify_password
+from ...auth import (
+    EXTENSION_CAPABLE_API_PATHS,
+    EXTENSION_CAPABLE_API_PREFIXES,
+    verify_password,
+)
 from .config import read_config
 
-# Extension 允许调用的固定 API surface（method, path 前缀幂等判断）
+# Extension 允许调用的固定 API surface（method, path 前缀幂等判断）。
+# 仅覆盖 /api/browser/*；/api/search/next 与 /api/candidates/*/thumbnail
+# 属于双认证端点（auth.EXTENSION_CAPABLE_API_*），由 auth.dual_auth_guard 校验。
 ALLOWED_ENDPOINTS = {
     ("POST", "/api/browser/init"),
     ("POST", "/api/browser/submit"),

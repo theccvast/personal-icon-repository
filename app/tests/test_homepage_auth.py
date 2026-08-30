@@ -163,3 +163,15 @@ def test_extension_disabled_returns_not_intercepted(app, app_paths):
     )
     # 未启用时沿原 auth guard；未设全局密码则放行
     assert resp.status_code != 401
+
+
+def test_extension_full_surface_documented():
+    from icon_library.auth import EXTENSION_CAPABLE_API_PATHS, EXTENSION_CAPABLE_API_PREFIXES
+    from icon_library.integrations.homepage.auth import ALLOWED_ENDPOINTS
+
+    # /api/browser/* 固定端点
+    assert ("POST", "/api/browser/init") in ALLOWED_ENDPOINTS
+    assert ("POST", "/api/browser/submit") in ALLOWED_ENDPOINTS
+    # 双认证端点（扩展实际调用的管理面 API）
+    assert "/api/search/next" in EXTENSION_CAPABLE_API_PATHS
+    assert EXTENSION_CAPABLE_API_PREFIXES == ("/api/candidates/",)

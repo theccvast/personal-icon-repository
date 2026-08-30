@@ -93,3 +93,21 @@ def test_candidate_to_dict():
     item = candidates.candidate_to_dict(candidate)
     assert item["candidate_id"] == "cand_aa"
     assert item["origin"] == "remote"
+
+
+def test_build_group_supersedes_only_specified_group():
+    store = candidates.CandidateGroupStore()
+    ctx = from_advanced(name="github")
+    dispatch = {"raw_results": [], "items": []}
+    first = candidates.build_candidate_group(ctx, dispatch, store=store)
+    second = candidates.build_candidate_group(ctx, dispatch, store=store)
+    # 未指定 supersede 时，旧组保留（管理页 / 扩展可并存）
+    assert store.get_group(first["group_id"]) is not None
+    assert store.get_group(second["group_id"]) is not None
+    third = candidates.build_candidate_group(
+        ctx, dispatch, store=store, supersede_group_id=second["group_id"]
+    )
+    # 只关闭指定旧组，不影响其他入口的组
+    assert store.get_group(second["group_id"]) is None
+    assert store.get_group(first["group_id"]) is not None
+    assert store.get_group(third["group_id"]) is not None

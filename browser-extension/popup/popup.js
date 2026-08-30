@@ -77,7 +77,14 @@
     try {
       const data = await api(settings.pirUrl, settings.password, "/api/browser/init", {
         method: "POST",
-        body: JSON.stringify({ url: facts.url, domain: facts.domain, title: facts.title, description: "", icon_hints: hints }),
+        body: JSON.stringify({
+          url: facts.url,
+          domain: facts.domain,
+          title: facts.title,
+          description: "",
+          icon_hints: hints,
+          ...(groupId ? { supersede_group_id: groupId } : {}),
+        }),
       });
       groupId = data.candidate_data.group_id;
       position = data.candidate_data.position;

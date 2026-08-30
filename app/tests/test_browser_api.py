@@ -63,6 +63,25 @@ def test_browser_init_returns_candidate_and_preflight(initialized, tmp_path, cli
     assert "github.png" in body["filename_preflight"]
 
 
+def test_browser_init_supersedes_previous_group(initialized, tmp_path, client):
+    _create(initialized, tmp_path, "github.png")
+    first = client.post("/api/browser/init", json={
+        "url": "https://github.com",
+        "domain": "github.com",
+        "title": "GitHub",
+        "icon_hints": [],
+    }).get_json()
+    second = client.post("/api/browser/init", json={
+        "url": "https://github.com",
+        "domain": "github.com",
+        "title": "GitHub",
+        "icon_hints": [],
+        "supersede_group_id": first["candidate_data"]["group_id"],
+    }).get_json()
+    assert candidates.get_store().get_group(first["candidate_data"]["group_id"]) is None
+    assert candidates.get_store().get_group(second["candidate_data"]["group_id"]) is not None
+
+
 def test_browser_submit_expired_group(initialized, tmp_path, client, monkeypatch):
     import time as _time
 

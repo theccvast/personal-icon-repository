@@ -261,12 +261,20 @@ def candidate_to_dict(candidate: Candidate) -> dict:
 
 
 def build_candidate_group(
-    context: CanonicalSearchContext, dispatch_result: dict, store: CandidateGroupStore | None = None
+    context: CanonicalSearchContext,
+    dispatch_result: dict,
+    store: CandidateGroupStore | None = None,
+    supersede_group_id: str | None = None,
 ) -> dict:
-    """O 阶段对外入口：raw_results + local items → 过滤/排序后的 Candidate Group。"""
+    """O 阶段对外入口：raw_results + local items → 过滤/排序后的 Candidate Group。
+
+    O-006：新 Search 覆盖旧 Group——由调用方传入本次流程的上一个
+    ``supersede_group_id``，只关闭该组；不全局作废其他入口（管理页 / 扩展）
+    正在使用的组。
+    """
     store = store or _store
-    # O-006：新 Search 覆盖旧 Group，关闭全部现存组并清理 Temporary Asset
-    store.close_all_groups()
+    if supersede_group_id:
+        store.close_group(supersede_group_id)
     remote = evaluation.hard_filter_remote(dispatch_result.get("raw_results", []))
     local_items = evaluation.hard_filter_local(dispatch_result.get("items", []))
     candidates: list[Candidate] = []

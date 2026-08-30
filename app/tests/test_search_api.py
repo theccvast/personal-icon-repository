@@ -113,9 +113,22 @@ def test_search_next_invalid_position(initialized, tmp_path, client):
 def test_new_search_supersedes_previous_group(initialized, tmp_path, client):
     _create(initialized, tmp_path, "github.png")
     first = client.post("/api/search", json={"origin": "simple", "input": "github"}).get_json()
-    second = client.post("/api/search", json={"origin": "simple", "input": "github"}).get_json()
+    second = client.post(
+        "/api/search",
+        json={"origin": "simple", "input": "github", "supersede_group_id": first["group_id"]},
+    ).get_json()
     assert first["group_id"] != second["group_id"]
     assert candidates.get_store().get_group(first["group_id"]) is None
+    assert candidates.get_store().get_group(second["group_id"]) is not None
+
+
+def test_search_without_supersede_keeps_previous_group(initialized, tmp_path, client):
+    _create(initialized, tmp_path, "github.png")
+    first = client.post("/api/search", json={"origin": "simple", "input": "github"}).get_json()
+    second = client.post("/api/search", json={"origin": "simple", "input": "github"}).get_json()
+    assert first["group_id"] != second["group_id"]
+    # 未传 supersede_group_id：不全局作废其他组的候选
+    assert candidates.get_store().get_group(first["group_id"]) is not None
     assert candidates.get_store().get_group(second["group_id"]) is not None
 
 

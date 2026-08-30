@@ -63,7 +63,9 @@ def search():
     body = request.get_json(silent=True) or {}
     context = _build_context(body)
     dispatch_result = dispatcher.dispatch_search(paths, context)
-    group = candidates.build_candidate_group(context, dispatch_result)
+    group = candidates.build_candidate_group(
+        context, dispatch_result, supersede_group_id=body.get("supersede_group_id")
+    )
     group_id = group["group_id"]
     store, _group, cand_list = _group_candidates(group_id)
     target = _limit(body.get("target") or DEFAULT_BATCH, MAX_BATCH)
