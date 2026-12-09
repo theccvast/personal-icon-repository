@@ -1,7 +1,7 @@
 # PIR 2.0 Web UI 统一设计与响应式适配草案 v0.1
 
 > 文档角色：开放问题 / 后续设计方案（issues/open）
-> 日期：2026-12-08（2026-12-09 更新至第四轮图标操作设计）
+> 日期：2026-12-08（2026-12-09 更新至第五轮来源管理设计）
 > 状态：讨论草案，非正式实现基线；不得据此直接施工。
 > 范围：PIR 2.0 管理 Web UI，覆盖电脑、平板、手机；浏览器扩展本体暂不纳入本轮重设计。
 > 关联：[2.0 PRD v0.5](../../PRD2.0/Personal_Icon_Repository_2.0_PRD_v0.5_正式实现基线.md)、[详细实现任务清单](../../tasks/active/Personal_Icon_Repository_2.0_详细实现任务清单_v1.0.md)、[Phase R 管理 UI 复查报告](Phase_R_Management_UI_复查与补齐方案报告.md)。
@@ -73,7 +73,7 @@
 
 ![第二轮电脑、平板、手机主页面渲染](PIR_Web_UI_原型/页面预览.svg)
 
-[打开独立 HTML/CSS/JS 原型源文件](PIR_Web_UI_原型/图标卡片原型.html)（下载后直接用浏览器打开）。第 5.6 节保留同一份完整代码。SVG 是布局视觉参考，不是浏览器实测截图；图标和数量为模拟数据，管理、上传入口仅用于说明位置。
+[打开独立 HTML/CSS/JS 原型源文件](PIR_Web_UI_原型/图标卡片原型.html)（下载后直接用浏览器打开）。第 5.6 节保留同一份完整代码。SVG 是布局视觉参考，不是浏览器实测截图；图标和数量为模拟数据；来源管理与上传已接入交互原型，其他管理入口待设计。
 
 ### 4.2 搜索与筛选专题（下一轮重点，未冻结）
 
@@ -178,7 +178,7 @@
 
 以下 HTML 包含完整 CSS、卡片 DOM、示例 SVG 图标以及原生 JavaScript 交互，与[独立原型](PIR_Web_UI_原型/图标卡片原型.html)内容一致。可复制为 .html 文件直接打开。它是后续迭代的实际代码参考，而非由实现者自行重新设计的线框描述。
 
-原型保留前轮主页面与候选卡片，并加入第四轮详情、保存、重命名、冲突和上传交互。输入 docker 搜索可体验远程候选保存，改名为 docker.svg 可模拟同名冲突；保存成功模拟关闭候选组并返回仓库。上传可选择本地文件（仅读取文件名和大小）或填写原图链接。所有业务均为示例，不接后端。高级搜索仍为上一阶段占位，正式 v0.33 入口位置与展开方式待专题原型统一修正。
+原型保留前轮主页面与候选卡片，并加入第四轮详情、保存、重命名、冲突和上传交互。输入 docker 搜索可体验远程候选保存，改名为 docker.svg 可模拟同名冲突；保存成功模拟关闭候选组并返回仓库。上传可选择本地文件（仅读取文件名和大小）或填写原图链接。管理菜单中的来源管理已加入第五轮列表、添加/编辑和来源浏览交互。所有业务均为示例，不接后端。高级搜索仍为上一阶段占位，正式 v0.33 入口位置与展开方式待专题原型统一修正。
 
 ```html
 <!doctype html>
@@ -186,7 +186,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PIR · 第四轮图标操作原型</title>
+<title>PIR · 第五轮来源管理原型</title>
 <style>
 :root { --bg:#f7f8fa;--surface:#ffffff;--border:#e4e7eb;--text:#1f2937;--muted:#64748b;--accent:#5278a3;--hover:#eef2f6; color-scheme:light; }
 :root[data-theme="dark"] { --bg:#141517;--surface:#202226;--border:#34373d;--text:#e5e7eb;--muted:#9ca3af;--accent:#7c9ec5;--hover:#2b3037; color-scheme:dark; }
@@ -331,11 +331,39 @@ dialog::backdrop { background:rgb(0 0 0 / .28); }
 .success-panel strong{display:block;font-size:16px;margin-bottom:8px;}
 .success-panel p{color:var(--muted);overflow-wrap:anywhere;}
 @media(max-width:599px){.operation-dialog{width:100%;max-width:none;}.detail-preview{min-height:110px;}}
+
+/* 第五轮来源管理：复用主题、按钮、表单、弹层与图标网格。 */
+.source-page-head{display:flex;align-items:center;gap:12px;margin-bottom:12px;}
+.source-page-head h1{margin:0;flex:1;min-width:0;font-size:16px;overflow-wrap:anywhere;}
+.source-list{border:1px solid var(--border);border-radius:8px;background:var(--surface);padding:0 12px;}
+.source-row-demo{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--border);}
+.source-row-demo:last-child{border-bottom:0;}
+.source-type-icon{width:34px;height:34px;flex:none;display:grid;place-items:center;background:var(--hover);border-radius:6px;color:var(--muted);}
+.source-meta{flex:1;min-width:0;display:grid;gap:3px;}
+.source-meta strong{font-size:13px;overflow-wrap:anywhere;}
+.source-meta small{font-size:11px;color:var(--muted);}
+.source-address{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.source-control{display:flex;align-items:center;gap:8px;flex:none;}
+.source-toggle{width:34px;height:20px;border:0;border-radius:12px;background:#9ca3af;padding:3px;display:flex;align-items:center;}
+.source-toggle[aria-checked="true"]{background:#5278a3;justify-content:flex-end;}
+.source-toggle span{width:14px;height:14px;background:white;border-radius:50%;}
+.source-form-section{display:grid;gap:10px;}
+.source-dir-list{display:grid;gap:8px;max-height:220px;overflow:auto;padding:10px;border:1px solid var(--border);border-radius:6px;}
+.source-dir-list label{display:flex;gap:8px;align-items:center;}
+.source-dir-list input{width:auto;height:auto;}
+.source-readonly{color:var(--muted);overflow-wrap:anywhere;font-size:12px;}
+.source-menu{display:grid;gap:6px;}
+.source-menu button{text-align:left;min-height:36px;}
+.source-menu .danger{color:#c24141;}
+.source-browse-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:12px 0;color:var(--muted);font-size:12px;}
+.source-load-more{display:flex;justify-content:center;margin-top:12px;}
+@media(max-width:899px){.source-address,.source-browse-wide{display:none!important;}}
+@media(max-width:599px){.source-list{padding:0 9px;}.source-row-demo{gap:8px;}.source-control{gap:5px;}.source-type-icon{width:30px;height:30px;}}
 </style>
 </head>
 <body>
 <header class="topbar"><span class="brand-mark"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><circle cx="17" cy="7" r="4"/><path d="m7 14 4 7H3l4-7ZM14 14h7v7h-7z"/></svg></span><strong class="brand"><span class="brand-full">Personal Icon Repository</span><span class="brand-short">PIR</span></strong><button type="button" id="theme" class="icon-button wide-action" title="切换主题" aria-label="切换主题"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 15A9 9 0 0 1 9 4 9 9 0 1 0 20 15Z"/></svg></button><button type="button" id="notifications" class="icon-button wide-action" title="通知中心" aria-label="通知中心"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg></button><button type="button" id="pending" class="icon-button wide-action" title="待处理中心" aria-label="待处理中心"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 13 6 5h12l3 8v6H3zM3 13h5l2 3h4l2-3h5"/></svg></button><button type="button" id="manage" class="icon-button manage-button" title="管理菜单" aria-label="管理菜单" aria-haspopup="dialog"><span class="desktop-menu"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/></svg></span><span class="mobile-menu"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></span></button></header>
-<main>
+<main id="gallery-page">
   <div class="toolbar">
     <form id="search-form" class="search" role="search"><input type="search" id="search" placeholder="搜索名称、域名或 URL…" aria-label="搜索图标"><button type="submit" class="search-submit" aria-label="搜索"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="m15 15 5 5"/></svg></button></form>
     <button type="button" id="advanced" class="icon-button " title="高级搜索（待细化）" aria-label="高级搜索（待细化）"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="8" cy="6" r="2" fill="var(--surface)"/><circle cx="16" cy="12" r="2" fill="var(--surface)"/><circle cx="10" cy="18" r="2" fill="var(--surface)"/></svg></button>
@@ -471,6 +499,30 @@ dialog::backdrop { background:rgb(0 0 0 / .28); }
   </article>
   </section>
 </main>
+<main id="source-page" hidden>
+<div class="source-page-head"><button type="button" class="small-button" id="source-back">←</button><h1>来源管理</h1><button type="button" class="upload-button" id="source-add">＋ 添加来源</button></div>
+<p class="prototype-note" id="source-status" role="status">示例来源 · 不连接真实服务</p>
+<div class="source-list" id="source-list-demo"></div>
+</main>
+<main id="source-browse-page" hidden>
+<div class="source-page-head"><button type="button" class="small-button" id="source-browse-back">←</button><h1 id="source-browse-name"></h1><span class="prototype-note">远程来源浏览</span></div>
+<div class="source-browse-head"><span id="source-browse-dirs"></span><span id="source-browse-count"></span></div>
+<section class="icon-grid" id="source-browse-grid" aria-label="远程来源图标"></section>
+<div class="source-load-more"><button type="button" class="small-button" id="source-browse-more">加载更多</button></div>
+<p class="prototype-note">仅模拟可展示候选；正式浏览需接入统一候选物化与保存，不直接下载整库。</p>
+</main>
+<dialog id="source-menu-dialog" aria-labelledby="source-menu-name"><div class="sheet-head"><div><strong id="source-menu-name"></strong></div><button type="button" class="icon-button" data-close="source-menu-dialog" aria-label="关闭">×</button></div><div class="source-menu sheet-actions" id="source-menu-actions"></div></dialog>
+<dialog class="operation-dialog" id="source-form-dialog" aria-labelledby="source-form-title"><div class="sheet-head"><div><strong id="source-form-title"></strong></div><button type="button" class="icon-button" data-close="source-form-dialog" aria-label="关闭">×</button></div>
+<div class="upload-tabs" id="source-type-tabs"><button type="button" data-source-type="git" aria-pressed="true">Git 仓库</button><button type="button" data-source-type="resolver" aria-pressed="false">URL 解析器</button></div>
+<form id="source-form" class="prototype-form">
+<div id="git-source-fields" class="source-form-section"><label>仓库地址<input id="git-repo" placeholder="https://github.com/owner/repo"></label><button type="button" class="small-button" id="git-preflight">读取仓库信息</button><p id="git-branch" class="prototype-note" hidden></p></div>
+<div id="source-common-fields" class="source-form-section"><label>来源名称<input id="source-name-input" autocomplete="off"></label></div>
+<div id="git-dirs-fields" class="source-form-section" hidden><label>搜索目录</label><div class="source-dir-list" id="git-dirs-list"></div><p id="git-dirs-hint" class="prototype-note"></p></div>
+<div id="resolver-fields" class="source-form-section" hidden><label>输入方式<select id="resolver-mode"><option value="domain">域名</option><option value="url">完整 URL</option></select></label><label>地址模板<input id="resolver-template-demo"></label><p id="resolver-hint" class="prototype-note"></p><label>响应方式<select id="resolver-response-demo"><option value="direct">直接返回图标</option><option value="redirect">重定向至图标</option></select></label></div>
+<p id="api-source-note" class="prototype-note" hidden>内置 Provider 不开放自定义接口配置。</p>
+<p id="source-form-error" class="inline-error" role="alert" hidden></p>
+<div class="dialog-footer"><button type="button" data-close="source-form-dialog">取消</button><button type="submit" class="primary" id="source-form-submit">添加来源</button></div>
+</form></dialog>
 <dialog id="sheet" aria-labelledby="sheet-name">
   <div class="sheet-head"><div><strong id="sheet-name"></strong><small id="sheet-source"></small></div><button type="button" class="icon-button" id="close" aria-label="关闭"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
   <div id="detail" hidden></div>
@@ -557,7 +609,7 @@ document.querySelector("#advanced").addEventListener("click",()=>advancedDialog.
 document.querySelector("#advanced-form").addEventListener("submit",e=>{e.preventDefault();advancedDialog.close();});
 document.querySelector("#advanced-form").addEventListener("reset",()=>{demoLetter="";applyDemoBrowse();});
 document.querySelectorAll("[data-close]").forEach(b=>b.addEventListener("click",()=>document.getElementById(b.dataset.close).close()));
-document.querySelectorAll("[data-entry]").forEach(b=>b.addEventListener("click",()=>{if(b.dataset.entry==="切换主题"){document.querySelector("#theme").click();manageDialog.close();}else{manageDialog.close();showNotice(b.dataset.entry);}}));
+document.querySelectorAll("[data-entry]").forEach(b=>b.addEventListener("click",()=>{if(b.dataset.entry==="切换主题"){document.querySelector("#theme").click();manageDialog.close();}else{manageDialog.close();if(b.dataset.entry==="来源管理")showSourcePage();else showNotice(b.dataset.entry);}}));
 [["notifications","通知中心"],["pending","待处理中心"]].forEach(([id,label])=>document.getElementById(id).addEventListener("click",()=>showNotice(label)));
 
 
@@ -600,7 +652,7 @@ document.querySelector("#edit-form").addEventListener("submit",e=>{
   if(existingDemoName(name,editMode==="rename"?editCard:null)&&!editOverwrite.checked){editConflict=true;editError.textContent="该文件名已被占用，请修改名称。";editError.hidden=false;document.querySelector("#overwrite-row").hidden=editMode==="rename";updateEditButton();return;}
   editDialog.close();
   if(editMode==="rename"){if(sheet.open)feedback.textContent="模拟重命名完成，未修改真实数据。";return;}
-  if(sheet.open)sheet.close();returnBrowse();savedLink="https://pir.example.com/I_demo-saved";document.querySelector("#saved-name").textContent=name;document.querySelector("#saved-feedback").textContent="";savedDialog.showModal();
+  if(sheet.open)sheet.close();showGallery();returnBrowse();savedLink="https://pir.example.com/I_demo-saved";document.querySelector("#saved-name").textContent=name;document.querySelector("#saved-feedback").textContent="";savedDialog.showModal();
 });
 document.querySelector("#saved-copy").addEventListener("click",()=>copyDemo(savedLink,document.querySelector("#saved-feedback")));
 const uploadDialog=document.querySelector("#upload-dialog"),fileList=document.querySelector("#file-list"),uploadFeedback=document.querySelector("#upload-feedback"),uploadOverwrite=document.querySelector("#upload-overwrite"),uploadSubmit=document.querySelector("#upload-submit-demo");
@@ -629,6 +681,62 @@ document.querySelector("#upload-form").addEventListener("submit",e=>{
   const conflicts=names.filter(n=>existingDemoName(n,null));if(conflicts.length&&!uploadOverwrite.checked){uploadConflicts=conflicts;setUploadFeedback("同名冲突："+conflicts.join("、")+"。请移除冲突文件、修改导入文件名或明确确认覆盖。");document.querySelector("#upload-overwrite-row").hidden=false;updateUploadButton();return;}
   setUploadFeedback("模拟提交完成：未上传、下载或修改任何真实文件。");uploadConflicts=[];uploadOverwrite.checked=false;document.querySelector("#upload-overwrite-row").hidden=true;updateUploadButton();
 });
+
+
+/* 所有数据为内存示例。来源 ID 仅用于原型关联，不是正式 Schema。 */
+const demoSources=[
+{id:"s1",name:"Dashboard Icons",type:"git",address:"https://github.com/homarr-labs/dashboard-icons",branch:"main",dirs:["svg","png"],builtin:true,enabled:true,browsable:true},
+{id:"s2",name:"HD-Icons",type:"git",address:"https://github.com/xushier/HD-Icons",branch:"main",dirs:["icons"],builtin:false,enabled:true,browsable:true},
+{id:"s3",name:"Iconify",type:"api",address:"api.iconify.design",builtin:true,enabled:true,browsable:false},
+{id:"s4",name:"Grida Icons",type:"api",address:"icons.grida.co",builtin:true,enabled:true,browsable:false},
+{id:"s5",name:"Open Icon",type:"api",address:"api.open-icon.org",builtin:true,enabled:false,browsable:false},
+{id:"s6",name:"DuckDuckGo Icons",type:"resolver",address:"https://icons.duckduckgo.com/ip3/{domain}.ico",mode:"domain",response:"direct",builtin:true,enabled:true,browsable:false},
+{id:"s7",name:"favicon.vip",type:"resolver",address:"https://www.favicon.vip/get.php?url={url}",mode:"url",response:"direct",builtin:true,enabled:true,browsable:false},
+{id:"s8",name:"bqb.cool",type:"resolver",address:"https://icon.bqb.cool/?url={url}",mode:"url",response:"direct",builtin:true,enabled:true,browsable:false}];
+let nextSource=9,sourceEditing=null,sourceFormType="git",sourcePreflight=false,sourceBrowsing=null,sourceShown=0;
+const sourcePage=document.querySelector("#source-page"),sourceBrowsePage=document.querySelector("#source-browse-page"),galleryPage=document.querySelector("#gallery-page"),sourceListDemo=document.querySelector("#source-list-demo"),sourceMenuDialog=document.querySelector("#source-menu-dialog"),sourceFormDialog=document.querySelector("#source-form-dialog");
+const $s=id=>document.getElementById(id);
+cards.forEach(c=>{const s=demoSources.find(s=>s.name===c.querySelector(".source").textContent);if(s)c.dataset.sourceId=s.id;});
+function sourceStatus(message){$s("source-status").textContent=message;}
+function sourceTypeLabel(s){return s.type==="git"?"Git":s.type==="api"?"API":"URL Resolver";}
+function showSourcePage(){galleryPage.hidden=true;sourceBrowsePage.hidden=true;sourcePage.hidden=false;renderSourceList();}
+function showGallery(){sourcePage.hidden=true;sourceBrowsePage.hidden=true;galleryPage.hidden=false;sourceBrowsing=null;}
+function sourceGlyph(type){const v=document.createElement("span");v.className="source-type-icon";v.innerHTML=type==="git"?'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 6h7l2 2h9v12H3z"/><path d="M8 12v5m0-3h6"/></svg>':type==="api"?'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 4 16 4 16 0V5M4 12c0 4 16 4 16 0"/></svg>':'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg>';return v;}
+function renderSourceList(){
+ sourceListDemo.replaceChildren();
+ demoSources.forEach(s=>{const row=document.createElement("div");row.className="source-row-demo";
+ const meta=document.createElement("div");meta.className="source-meta";const name=document.createElement("strong");name.textContent=s.name+(s.builtin?" · 内置":"");const summary=document.createElement("small");summary.textContent=sourceTypeLabel(s)+(s.type==="git"?" · "+(s.dirs.length?s.dirs.length+" 个目录":"根目录"):"");const address=document.createElement("small");address.className="source-address";address.textContent=s.address;address.title=s.address;meta.append(name,summary,address);
+ const controls=document.createElement("div");controls.className="source-control";if(s.browsable){const browse=makeButton("浏览",()=>openSourceBrowse(s));browse.className="small-button source-browse-wide";controls.append(browse);}
+ const toggle=makeButton("",()=>{s.enabled=!s.enabled;renderSourceList();sourceStatus(s.name+(s.enabled?" 已启用（模拟）":" 已停用（模拟）"));});toggle.className="source-toggle";toggle.setAttribute("role","switch");toggle.setAttribute("aria-label",s.name+" 参与搜索");toggle.setAttribute("aria-checked",String(s.enabled));toggle.append(document.createElement("span"));
+ const menu=makeButton("⋯",()=>openSourceMenu(s));menu.className="small-button";menu.setAttribute("aria-label",s.name+" 更多操作");controls.append(toggle,menu);row.append(sourceGlyph(s.type),meta,controls);sourceListDemo.append(row);});
+}
+function openSourceMenu(s){$s("source-menu-name").textContent=s.name;const actions=$s("source-menu-actions");actions.replaceChildren(makeButton("编辑来源",()=>{sourceMenuDialog.close();openSourceForm(s);}));
+ if(s.browsable)actions.append(makeButton("浏览来源",()=>{sourceMenuDialog.close();openSourceBrowse(s);}));
+ if(!s.builtin){const del=makeButton("删除来源",()=>{sourceMenuDialog.close();sourceStatus("删除入口已预留；来源删除后的引用处理按 V1.13 延后，不执行模拟删除。");});del.className="danger";actions.append(del);}sourceMenuDialog.showModal();}
+function setSourceError(message){$s("source-form-error").textContent=message;$s("source-form-error").hidden=!message;}
+function renderDirChoices(selected){const dirs=[...new Set(["svg","png","webp","icons","docs","screenshots",...selected])];const list=$s("git-dirs-list");list.replaceChildren();dirs.forEach(d=>{const label=document.createElement("label"),c=document.createElement("input");c.type="checkbox";c.value=d;c.checked=selected.includes(d);c.addEventListener("change",updateDirsHint);label.append(c,document.createTextNode(d+"/"));list.append(label);});updateDirsHint();}
+function checkedDirs(){return [...$s("git-dirs-list").querySelectorAll("input:checked")].map(x=>x.value);}
+function updateDirsHint(){const n=checkedDirs().length;$s("git-dirs-hint").textContent=n?"已选择 "+n+" 个目录；仅搜索所选目录。":"未选择子目录，仅搜索仓库根目录文件。";}
+function updateResolverHint(){const url=$s("resolver-mode").value==="url";const ph=url?"{url}":"{domain}";$s("resolver-template-demo").placeholder=url?"https://example.com/icon?url="+ph:"https://example.com/icon/"+ph+".png";$s("resolver-hint").textContent="HTTP(S) 地址模板必须包含 "+ph+" 占位符。";}
+function updateSourceForm(){const git=sourceFormType==="git",resolver=sourceFormType==="resolver";$s("git-source-fields").hidden=!git;$s("git-dirs-fields").hidden=!git||!sourcePreflight;$s("source-common-fields").hidden=git&&!sourcePreflight;$s("resolver-fields").hidden=!resolver;$s("api-source-note").hidden=sourceFormType!=="api";$s("git-branch").hidden=!git||!sourcePreflight;$s("git-preflight").hidden=!!sourceEditing||sourcePreflight;$s("git-repo").readOnly=!!sourceEditing;$s("source-type-tabs").hidden=!!sourceEditing;$s("source-form-submit").disabled=(git&&!sourcePreflight)||!$s("source-name-input").value.trim();document.querySelectorAll("[data-source-type]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.sourceType===sourceFormType)));updateResolverHint();}
+function openSourceForm(s=null){sourceEditing=s;sourceFormType=s?s.type:"git";sourcePreflight=!!s&&s.type==="git";$s("source-form").reset();$s("source-form-title").textContent=s?"编辑来源":"添加来源";$s("source-form-submit").textContent=s?"保存":"添加来源";$s("source-name-input").value=s?s.name:"";$s("git-repo").value=s&&s.type==="git"?s.address:"";$s("git-branch").textContent=s&&s.type==="git"?"默认分支："+s.branch+"（示例）":"";renderDirChoices(s?.dirs||[]);$s("resolver-template-demo").value=s&&s.type==="resolver"?s.address:"";$s("resolver-mode").value=s?.mode||"domain";$s("resolver-response-demo").value=s?.response||"direct";setSourceError("");updateSourceForm();sourceFormDialog.showModal();}
+document.querySelectorAll("[data-source-type]").forEach(b=>b.addEventListener("click",()=>{sourceFormType=b.dataset.sourceType;sourcePreflight=false;$s("source-name-input").value="";setSourceError("");updateSourceForm();}));
+$s("git-repo").addEventListener("input",()=>{if(!sourceEditing){sourcePreflight=false;updateSourceForm();}});
+$s("git-preflight").addEventListener("click",()=>{try{const u=new URL($s("git-repo").value);if(u.protocol!=="https:"||u.hostname!=="github.com"||u.pathname.split("/").filter(Boolean).length!==2)throw Error();sourcePreflight=true;$s("source-name-input").value=u.pathname.split("/").filter(Boolean).pop().replace(/\.git$/,"");$s("git-branch").textContent="默认分支：main（模拟读取）";renderDirChoices([]);setSourceError("");updateSourceForm();}catch(e){setSourceError("请输入公开 GitHub 仓库的 HTTPS 地址（模拟检查）。");}});
+$s("source-name-input").addEventListener("input",updateSourceForm);$s("resolver-mode").addEventListener("change",updateResolverHint);
+$s("source-form").addEventListener("submit",e=>{e.preventDefault();const name=$s("source-name-input").value.trim();if(!name)return;const s=sourceEditing||{id:"s"+nextSource++,type:sourceFormType,builtin:false,enabled:true,browsable:sourceFormType==="git"};if(s.type==="git"&&!sourcePreflight)return;
+ if(s.type==="resolver"){const template=$s("resolver-template-demo").value.trim(),mode=$s("resolver-mode").value;if(!/^https?:\/\//i.test(template)||!template.includes(mode==="url"?"{url}":"{domain}")){setSourceError("地址模板必须为 HTTP(S)，且包含相应占位符。");return;}s.address=template;s.mode=mode;s.response=$s("resolver-response-demo").value;}
+ if(s.type==="git"){if(!sourceEditing){s.address=$s("git-repo").value.trim();s.branch="main";}s.dirs=checkedDirs();}
+ s.name=name;if(!sourceEditing)demoSources.push(s);
+ // 展示通过示例 ID 关联；不按下载域名推断。
+ cards.filter(c=>c.dataset.sourceId===s.id).forEach(c=>{const node=c.querySelector(".source");node.textContent=s.name;node.title=s.name;});
+ const oldOption=sourceFilter.value,selectedId=sourceFilter.selectedOptions[0]?.dataset.sourceId;const unmatched=[...sourceFilter.options].filter(o=>!o.dataset.sourceId&&!demoSources.some(x=>x.name===o.value)&&o.value);sourceFilter.replaceChildren(new Option("全部来源",""));demoSources.forEach(x=>{const o=new Option(x.name,x.name);o.dataset.sourceId=x.id;sourceFilter.append(o);});unmatched.forEach(o=>sourceFilter.append(o));sourceFilter.value=selectedId===s.id?s.name:oldOption;
+ sourceFormDialog.close();renderSourceList();sourceStatus(s.name+" 已"+(sourceEditing?"修改":"添加")+"（模拟）");applyDemoBrowse();});
+function openSourceBrowse(s){sourceBrowsing=s;sourceShown=0;sourcePage.hidden=true;galleryPage.hidden=true;sourceBrowsePage.hidden=false;$s("source-browse-name").textContent=s.name;$s("source-browse-dirs").textContent="搜索范围："+(s.dirs.length?s.dirs.join("、"):"根目录");$s("source-browse-grid").replaceChildren();appendSourceBatch();}
+function appendSourceBatch(){const samples=cards.filter(c=>c.dataset.origin==="local");const template=cards.find(c=>c.dataset.origin==="remote");const end=Math.min(sourceShown+5,samples.length);
+ for(let i=sourceShown;i<end;i++){const sample=samples[i],c=template.cloneNode(true);c.hidden=false;c.dataset.index="browse-"+sourceBrowsing.id+"-"+i;c.dataset.sourceId=sourceBrowsing.id;const name=sample.querySelector(".filename").textContent;c.querySelector(".icon-preview").replaceChildren(sample.querySelector(".icon-preview svg").cloneNode(true));const fn=c.querySelector(".filename");fn.textContent=name;fn.title=name;const sn=c.querySelector(".source");sn.textContent=sourceBrowsing.name;sn.title=sourceBrowsing.name;c.querySelector(".card-body").setAttribute("aria-label","查看 "+name);c.querySelector(".card-actions").setAttribute("aria-label",name+" 快捷操作");c.querySelector(".card-body").addEventListener("click",()=>openSheet(c,inputType!=="touch"));c.querySelectorAll("[data-action]").forEach(b=>b.addEventListener("click",()=>action(c,b.dataset.action)));$s("source-browse-grid").append(c);}
+ sourceShown=end;$s("source-browse-count").textContent="已展示 "+sourceShown+" 个 · 模拟";$s("source-browse-more").hidden=sourceShown>=samples.length;}
+$s("source-back").addEventListener("click",showGallery);$s("source-browse-back").addEventListener("click",showSourcePage);$s("source-add").addEventListener("click",()=>openSourceForm());$s("source-browse-more").addEventListener("click",appendSourceBatch);
 
 function openSheet(card,showDetail=false){
   current=card; if(!sheet.open)trigger=document.activeElement;
@@ -722,6 +830,21 @@ sheet.addEventListener("close",()=>{if(trigger&&trigger.isConnected)trigger.focu
 
 所有区域应考虑正常、加载、空、失败、禁用及必要的确认状态。哪些使用独立页面、弹窗、底部操作面板或其他布局，逐项讨论。
 
+### 6.1 来源管理与来源浏览【已认可方向】
+
+依据 [v0.29 Git Source](../../PRD2.0/决策记录/Personal_Icon_Repository_2.0_决策记录_v0.29.md)、[V1.11 Browse](../../PRD2.0/决策记录/决策记录_V1.11.md)、[V1.12 Resolver](../../PRD2.0/决策记录/决策记录_V1.12.md)、[V1.13 名称](../../PRD2.0/决策记录/决策记录_V1.13.md) 及现有 Source API/Provider。
+
+![来源管理及配置视觉参考](PIR_Web_UI_原型/来源管理预览.svg)
+
+- 统一紧凑列表；每项显示名称、类型、内置属性、必要配置摘要、常驻启停开关及更多操作。宽屏展示地址和可浏览来源的独立浏览按钮；窄屏地址收纳至编辑表单，浏览入口收纳至更多菜单。启停不影响已保存资产。仅非内置来源显示删除入口，删除引用后续处理。
+- 添加入口只提供 Git 仓库和 URL 解析器。内置 API 不开放用户任意添加或通用接口配置。所有类型均可改显示名称（V1.13 已确认方向，实际 API 待补齐）。
+- Git 添加：公开 HTTPS 仓库地址 → 读取仓库信息、自动默认分支、根目录一级子目录 → 用户选择搜索目录、确认/编辑名称 → 正式添加。未读取成功不得创建 Source。目录列表仅一级，不创建复杂目录树；按现有 Provider 行为，空选择只搜索仓库根目录文件，并明确提示。编辑复用表单，仓库地址、分支只读，名称和搜索目录可修改。
+- Resolver 添加/编辑：名称、输入方式（域名/完整 URL）、HTTP(S) 地址模板（对应 `{domain}` / `{url}`）、响应方式（直接返回图标/重定向）。仅展示已定义字段，不增加 JSON、任意请求头、脚本或认证配置。API 来源编辑只需名称，启停在列表处理。
+- 来源浏览从管理列表进入，按后端实际 browsable 能力显示入口（当前 Git，三个 API 及 Resolver 不显示）。复用现有网格、远程候选卡片、详情及保存弹层；显示来源名称、配置搜索范围、已展示数量及加载更多，返回列表。保存成功沿用 5.7 的候选组结束及返回仓库方向。不重新建立下载、验证或保存管线；不全量下载原图。
+- 不展示同步时间、同步进度、远程版本或已同步图标数。Source 不是图标所有权或镜像。
+
+原型从主页面管理菜单 → 来源管理进入，可进行模拟添加、编辑名称与配置、启停、浏览及分批展示；删除仅说明待议边界，不实际删除。Git 仓库信息、目录、来源清单及浏览结果均为示例，不代表实际内置来源清单或网络读取结果。来源名称通过示例 ID 更新卡片显示。实际 Browse API 目前只返回 Raw Result，尚未完整接入候选物化、缩略图及保存流程；正式实施须核对并补齐，不据原型发明接口。SVG 为布局参考，非浏览器截图。
+
 ## 7. UI 与业务职责隔离
 
 【已认可方向】UI 表现部分独立，不能因后端开发随意改变。保持现有轻量化产品方向。
@@ -783,6 +906,8 @@ UI 表现层（模板 / 样式 / 组件 / 响应式）
 - [x] 第二轮主页面总体布局、导航位置和三端收纳方向（仅方向认可，非实施完成）。
 - [ ] 基于正式 PRD 与相关决策记录专题核对搜索、筛选、Source Browse、Candidate 展示及加载的详细交互。
 - [ ] 全局视觉变量、浅色 / 深色主题及通用组件规范。
+- [x] 来源管理、Git/Resolver 添加与编辑、启停及来源浏览复用方向（未实施）。
+- [ ] 来源管理改名 API 与 Browse 候选物化/保存接入缺口。
 - [ ] 其余页面、弹层、状态和错误反馈的设计。
 - [ ] UI 代码隔离边界、原型交付形式及视觉回归验收规范。
 
