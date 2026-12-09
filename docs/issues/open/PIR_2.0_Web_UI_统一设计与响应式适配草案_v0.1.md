@@ -1,7 +1,7 @@
 # PIR 2.0 Web UI 统一设计与响应式适配草案 v0.1
 
 > 文档角色：开放问题 / 后续设计方案（issues/open）
-> 日期：2026-12-08（2026-12-09 更新至第十轮系统设置设计）
+> 日期：2026-12-08（2026-12-09 更新至第十一轮访问认证设计）
 > 状态：讨论草案，非正式实现基线；不得据此直接施工。
 > 范围：PIR 2.0 管理 Web UI，覆盖电脑、平板、手机；浏览器扩展本体暂不纳入本轮重设计。
 > 关联：[2.0 PRD v0.5](../../PRD2.0/Personal_Icon_Repository_2.0_PRD_v0.5_正式实现基线.md)、[详细实现任务清单](../../tasks/active/Personal_Icon_Repository_2.0_详细实现任务清单_v1.0.md)、[Phase R 管理 UI 复查报告](Phase_R_Management_UI_复查与补齐方案报告.md)。
@@ -186,7 +186,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PIR · 第十轮系统设置原型</title>
+<title>PIR · 第十一轮认证原型</title>
 <style>
 :root { --bg:#f7f8fa;--surface:#ffffff;--border:#e4e7eb;--text:#1f2937;--muted:#64748b;--accent:#5278a3;--hover:#eef2f6; color-scheme:light; }
 :root[data-theme="dark"] { --bg:#141517;--surface:#202226;--border:#34373d;--text:#e5e7eb;--muted:#9ca3af;--accent:#7c9ec5;--hover:#2b3037; color-scheme:dark; }
@@ -519,6 +519,32 @@ dialog::backdrop { background:rgb(0 0 0 / .28); }
 .settings-password{font-size:12px;}
 .settings-confirm-copy{font-size:13px;line-height:1.6;}
 @media(max-width:599px){.settings-content{gap:14px;}.settings-panel{padding:12px;}.settings-row{gap:8px;}.settings-number{width:76px;}.settings-row.theme-row{align-items:flex-start;flex-direction:column;}.settings-theme-options{width:100%;}.settings-theme-options button{flex:1;}.settings-actions .prototype-note{flex-basis:100%;}.settings-entry-demo{gap:8px;}}
+
+/* 第十一轮：共用认证表单、管理密码页面与服务故障状态。 */
+.auth-screen{min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;padding:24px 16px;}
+.auth-screen[hidden],#auth-settings-page[hidden]{display:none;}
+.auth-brand{display:grid;justify-items:center;gap:10px;text-align:center;}
+.auth-brand-mark{display:grid;place-items:center;width:48px;height:48px;background:var(--surface);border:1px solid var(--border);border-radius:10px;}
+.auth-brand strong{font-size:18px;font-weight:600;}
+.auth-panel{width:min(360px,100%);border:1px solid var(--border);background:var(--surface);border-radius:12px;padding:22px;display:grid;gap:14px;}
+.auth-panel h1{font-size:19px;margin:0;}
+.auth-panel p{margin:0;}
+.auth-form{display:grid;gap:14px;}
+.auth-password-row{display:flex;align-items:center;gap:6px;}
+.auth-password-row input{flex:1;min-width:0;}
+.auth-password-row button{flex:none;}
+.auth-panel .primary{width:100%;min-height:38px;}
+.auth-skip{width:100%;background:transparent;border:0;padding:8px;color:var(--muted);}
+.auth-inline-error{font-size:12px;color:#b42332;line-height:1.5;}
+:root[data-theme=dark] .auth-inline-error{color:#fca5a5;}
+.auth-demo-tools{width:min(360px,100%);display:flex;flex-wrap:wrap;gap:6px;justify-content:center;}
+.auth-demo-tools[hidden]{display:none;}
+.auth-demo-tools small{width:100%;text-align:center;color:var(--muted);}
+#auth-settings-page .settings-panel{max-width:100%;}
+#auth-settings-page .auth-form{max-width:440px;}
+.auth-failure{align-items:center;text-align:center;}
+.auth-failure svg{width:40px;height:40px;color:var(--muted);}
+@media(max-width:599px){.auth-panel{padding:18px;}.auth-brand strong{font-size:16px;}.auth-screen{gap:16px;}}
 </style>
 </head>
 <body>
@@ -727,7 +753,7 @@ dialog::backdrop { background:rgb(0 0 0 / .28); }
 </div></section>
 <div class="settings-actions"><span id="settings-status" class="prototype-note" role="status"></span><button type="button" class="small-button" id="settings-cancel">取消修改</button><button type="submit" class="primary small-button" id="settings-save">保存设置</button></div>
 </form>
-<section><h2>访问认证与扩展</h2><div class="settings-panel"><button type="button" class="settings-entry-demo" id="settings-auth"><span><strong>管理访问密码</strong><small>管理页面的访问认证</small></span><span class="settings-state">已启用（示例）</span><span>›</span></button><hr class="settings-rule"><button type="button" class="settings-entry-demo" id="settings-homepage"><span><strong>Homepage Adapter</strong><small>集成配置及浏览器扩展访问</small></span><span>›</span></button></div></section>
+<section><h2>访问认证与扩展</h2><div class="settings-panel"><button type="button" class="settings-entry-demo" id="settings-auth"><span><strong>管理访问密码</strong><small>管理页面的访问认证</small></span><span class="settings-state" id="settings-auth-state">已启用（示例）</span><span>›</span></button><hr class="settings-rule"><button type="button" class="settings-entry-demo" id="settings-homepage"><span><strong>Homepage Adapter</strong><small>集成配置及浏览器扩展访问</small></span><span>›</span></button></div></section>
 <p class="prototype-note">所有设置仅为本次原型内存状态，不连接真实服务。</p>
 </div></main>
 <main id="homepage-settings-page" hidden><div class="settings-content">
@@ -746,6 +772,37 @@ dialog::backdrop { background:rgb(0 0 0 / .28); }
 </form></section>
 </div></main>
 <dialog class="operation-dialog" id="settings-confirm-dialog" aria-labelledby="settings-confirm-title"><div class="sheet-head"><div><strong id="settings-confirm-title"></strong></div><button type="button" class="icon-button" data-close="settings-confirm-dialog" aria-label="关闭">×</button></div><div id="settings-confirm-body" class="settings-confirm-copy"></div><div class="dialog-footer"><button type="button" data-close="settings-confirm-dialog">取消</button><button type="button" class="primary" id="settings-confirm-submit">确认</button></div></dialog>
+
+<main id="auth-screen" class="auth-screen" hidden>
+<div class="auth-brand"><span class="auth-brand-mark"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><circle cx="17" cy="7" r="4"/><path d="m7 14 4 7H3l4-7ZM14 14h7v7h-7z"/></svg></span><strong>Personal Icon Repository</strong></div>
+<div class="auth-panel" id="auth-login-panel">
+<h1 id="auth-screen-title">登录</h1><p id="auth-screen-note" class="prototype-note"></p>
+<form class="auth-form" id="auth-login-form" novalidate>
+<div class="settings-field"><label for="auth-login-password" id="auth-password-label">密码</label><div class="auth-password-row"><input id="auth-login-password" type="password" autocomplete="off" placeholder="请输入示例密码"><button type="button" id="auth-password-visible" class="icon-button" aria-label="显示密码" aria-pressed="false"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button></div></div>
+<div class="settings-field" id="auth-login-confirm-field" hidden><label for="auth-login-confirm">确认密码</label><input type="password" id="auth-login-confirm" autocomplete="off" placeholder="再次输入密码"></div>
+<p class="auth-inline-error" id="auth-login-error" role="alert" hidden></p>
+<button type="submit" id="auth-login-submit" class="primary small-button">登录</button>
+</form>
+<div id="auth-skip-area" hidden><button type="button" id="auth-skip" class="auth-skip">暂时跳过</button><p class="prototype-note">未设置密码时，能够访问管理地址的人均可操作仓库。</p></div>
+</div>
+<div class="auth-panel auth-failure" id="auth-failure-panel" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><rect x="3" y="3" width="18" height="7" rx="2"/><rect x="3" y="14" width="18" height="7" rx="2"/><path d="M7 6.5h.01M7 17.5h.01M13 6.5h4M13 17.5h4"/></svg><h1>服务暂不可用</h1><p>PIR 核心服务当前无法正常访问。</p><p class="prototype-note">请检查容器运行状态及服务日志后重试。</p><button type="button" id="auth-reload" class="small-button">重新加载</button></div>
+<p class="prototype-note">Personal Icon Repository · PIR</p>
+<div class="auth-demo-tools"><small>仅原型演示 · 不连接真实服务，请勿输入真实密码</small><button type="button" id="auth-demo-setup" class="small-button">模拟首次启动</button><button type="button" id="auth-demo-login" class="small-button">模拟登录</button><button type="button" id="auth-demo-expired" class="small-button">模拟会话失效</button><button type="button" id="auth-demo-failure" class="small-button">模拟服务故障</button></div>
+</main>
+<main id="auth-settings-page" hidden><div class="settings-content">
+<div class="source-page-head"><button type="button" class="small-button" id="auth-settings-back" aria-label="返回系统设置">←</button><h1>管理访问密码</h1><span class="settings-state" id="auth-enabled-state"></span></div>
+<div class="settings-panel">
+<div class="settings-theme-options" id="auth-action-tabs" role="group" aria-label="管理密码操作"><button type="button" data-auth-action="change" aria-pressed="true">修改密码</button><button type="button" data-auth-action="clear" aria-pressed="false">清除密码</button></div>
+<p id="auth-settings-note" class="prototype-note"></p>
+<form id="auth-settings-form" class="auth-form" novalidate>
+<div class="settings-field" id="auth-current-field"><label for="auth-current-password">当前密码</label><input type="password" id="auth-current-password" autocomplete="off" placeholder="请输入当前密码"></div>
+<div class="settings-field" id="auth-new-field"><label for="auth-new-password" id="auth-new-label">新密码</label><input type="password" id="auth-new-password" autocomplete="off" placeholder="至少 8 个字符"></div>
+<div class="settings-field" id="auth-repeat-field"><label for="auth-repeat-password">确认密码</label><input type="password" id="auth-repeat-password" autocomplete="off" placeholder="再次输入密码"></div>
+<p id="auth-settings-error" class="auth-inline-error" role="alert" hidden></p>
+<div class="settings-actions"><span class="prototype-note" id="auth-settings-status" role="status"></span><button type="submit" id="auth-settings-submit" class="primary small-button">保存新密码</button></div></form>
+</div>
+<div class="settings-panel"><p class="prototype-note">仅原型演示 · 初始示例密码 demo1234；请勿输入真实密码。模拟场景按钮不是正式功能。</p><div class="settings-actions"><button type="button" id="auth-settings-demo-setup" class="small-button">模拟首次启动</button><button type="button" id="auth-settings-demo-expired" class="small-button">模拟会话失效</button><button type="button" id="auth-settings-demo-failure" class="small-button">模拟服务故障</button></div></div>
+</div></main>
 <dialog id="source-menu-dialog" aria-labelledby="source-menu-name"><div class="sheet-head"><div><strong id="source-menu-name"></strong></div><button type="button" class="icon-button" data-close="source-menu-dialog" aria-label="关闭">×</button></div><div class="source-menu sheet-actions" id="source-menu-actions"></div></dialog>
 <dialog class="operation-dialog" id="source-form-dialog" aria-labelledby="source-form-title"><div class="sheet-head"><div><strong id="source-form-title"></strong></div><button type="button" class="icon-button" data-close="source-form-dialog" aria-label="关闭">×</button></div>
 <div class="upload-tabs" id="source-type-tabs"><button type="button" data-source-type="git" aria-pressed="true">Git 仓库</button><button type="button" data-source-type="resolver" aria-pressed="false">URL 解析器</button></div>
@@ -773,7 +830,7 @@ dialog::backdrop { background:rgb(0 0 0 / .28); }
   </div>
   <div id="feedback" role="status"></div>
 </dialog>
-<dialog id="manage-dialog" aria-labelledby="manage-title"><div class="sheet-head"><div><strong id="manage-title">管理</strong><small>布局原型 · 非真实管理入口</small></div><button class="icon-button" type="button" data-close="manage-dialog" aria-label="关闭"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div><div class="sheet-actions"><button type="button" data-entry="来源管理">来源管理</button><button type="button" data-entry="通知中心">通知中心<span id="notification-menu-count" class="notification-menu-count" hidden></span></button><button type="button" data-entry="待处理中心">待处理中心</button><button type="button" data-entry="回收站">回收站</button><button type="button" data-entry="完整性检查">完整性检查</button><button type="button" data-entry="重复图标检测">重复图标检测</button><button type="button" data-entry="系统设置">系统设置</button><button type="button" data-entry="切换主题">切换主题</button></div><p class="prototype-note" id="manage-feedback" role="status"></p></dialog>
+<dialog id="manage-dialog" aria-labelledby="manage-title"><div class="sheet-head"><div><strong id="manage-title">管理</strong><small>布局原型 · 非真实管理入口</small></div><button class="icon-button" type="button" data-close="manage-dialog" aria-label="关闭"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div><div class="sheet-actions"><button type="button" data-entry="来源管理">来源管理</button><button type="button" data-entry="通知中心">通知中心<span id="notification-menu-count" class="notification-menu-count" hidden></span></button><button type="button" data-entry="待处理中心">待处理中心</button><button type="button" data-entry="回收站">回收站</button><button type="button" data-entry="完整性检查">完整性检查</button><button type="button" data-entry="重复图标检测">重复图标检测</button><button type="button" data-entry="系统设置">系统设置</button><button type="button" data-entry="切换主题">切换主题</button><button type="button" data-entry="退出登录" id="auth-logout" class="danger">退出登录</button></div><p class="prototype-note" id="manage-feedback" role="status"></p></dialog>
 <dialog id="advanced-dialog" aria-labelledby="advanced-title"><div class="sheet-head"><div><strong id="advanced-title">高级搜索</strong><small>字段依据正式 PRD，交互待细化</small></div><button class="icon-button" type="button" data-close="advanced-dialog" aria-label="关闭"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div><form id="advanced-form" class="prototype-form"><label>名称<input name="name"></label><label>域名<input name="domain"></label><label>关键词<input name="keywords"></label><label>描述<input name="description"></label><label class="compact-letter">首字母（本地浏览筛选示意，不是 Search 字段）<select id="compact-letter"><option value="">全部</option><option value="A">A</option><option value="B">B</option><option value="C">C</option><option value="D">D</option><option value="E">E</option><option value="F">F</option><option value="G">G</option><option value="H">H</option><option value="I">I</option><option value="J">J</option><option value="K">K</option><option value="L">L</option><option value="M">M</option><option value="N">N</option><option value="O">O</option><option value="P">P</option><option value="Q">Q</option><option value="R">R</option><option value="S">S</option><option value="T">T</option><option value="U">U</option><option value="V">V</option><option value="W">W</option><option value="X">X</option><option value="Y">Y</option><option value="Z">Z</option><option value="#">#</option></select></label><p class="prototype-note">当前仅演示结构，未实现真实统一 Search；筛选与搜索关系待专题核对。</p><div class="dialog-footer"><button type="reset">重置</button><button type="submit" class="primary">完成</button></div></form></dialog>
 <dialog id="notice-dialog" aria-labelledby="notice-title"><div class="sheet-head"><div><strong id="notice-title"></strong><small>入口位置示意，业务界面尚未设计。</small></div><button class="icon-button" type="button" data-close="notice-dialog" aria-label="关闭"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div></dialog>
 <dialog class="operation-dialog" id="edit-dialog" aria-labelledby="edit-title">
@@ -808,7 +865,7 @@ const feedback=document.querySelector("#feedback");
 let current=null, inputType="keyboard", trigger=null;
 document.addEventListener("pointerdown",e=>{inputType=e.pointerType;},true);
 document.addEventListener("keydown",()=>{inputType="keyboard";},true);
-document.querySelector("#theme").addEventListener("click",()=>{const next=document.documentElement.dataset.theme==="dark"?"light":"dark";if(!document.getElementById("settings-page").hidden){demoSettingsDraft.theme_mode=next;renderSettingsDraft();}else{demoSettings.theme_mode=next;applySettingsTheme(next);}});
+document.querySelector("#theme").addEventListener("click",()=>{document.documentElement.dataset.theme=document.documentElement.dataset.theme==="dark"?"light":"dark";});
 let demoQuery="",demoLetter="",demoMode="browse";
 const sourceFilter=document.querySelector("#source-filter");
 const compactLetter=document.querySelector("#compact-letter");
@@ -847,7 +904,7 @@ document.querySelector("#advanced").addEventListener("click",()=>advancedDialog.
 document.querySelector("#advanced-form").addEventListener("submit",e=>{e.preventDefault();advancedDialog.close();});
 document.querySelector("#advanced-form").addEventListener("reset",()=>{demoLetter="";applyDemoBrowse();});
 document.querySelectorAll("[data-close]").forEach(b=>b.addEventListener("click",()=>document.getElementById(b.dataset.close).close()));
-document.querySelectorAll("[data-entry]").forEach(b=>b.addEventListener("click",()=>{if(b.dataset.entry==="切换主题"){document.querySelector("#theme").click();manageDialog.close();}else{manageDialog.close();if(b.dataset.entry==="来源管理")showSourcePage();else if(b.dataset.entry==="回收站")showTrashPage();else if(b.dataset.entry==="待处理中心")showPendingPage();else if(b.dataset.entry==="通知中心")showNotificationPage();else if(b.dataset.entry==="完整性检查")openIntegrityCheck();else if(b.dataset.entry==="重复图标检测")openDuplicateCheck();else if(b.dataset.entry==="系统设置")showSettingsPage();else showNotice(b.dataset.entry);}}));
+document.querySelectorAll("[data-entry]").forEach(b=>b.addEventListener("click",()=>{if(b.dataset.entry==="切换主题"){document.querySelector("#theme").click();manageDialog.close();}else{manageDialog.close();if(b.dataset.entry==="来源管理")showSourcePage();else if(b.dataset.entry==="回收站")showTrashPage();else if(b.dataset.entry==="待处理中心")showPendingPage();else if(b.dataset.entry==="通知中心")showNotificationPage();else if(b.dataset.entry==="完整性检查")openIntegrityCheck();else if(b.dataset.entry==="重复图标检测")openDuplicateCheck();else if(b.dataset.entry==="系统设置")showSettingsPage();else if(b.dataset.entry==="退出登录")demoLogout();else showNotice(b.dataset.entry);}}));
 document.getElementById("notifications").addEventListener("click",showNotificationPage);
 
 
@@ -1322,12 +1379,13 @@ function settingsConfirm(title,lines,confirmLabel,callback){
 }
 $s("settings-confirm-submit").addEventListener("click",()=>{const cb=settingsConfirmCallback;settingsConfirmCallback=null;settingsConfirmDialog.close();if(cb)cb();});
 function leaveSettings(next){
+ if(!authSettingsPage.hidden)clearAuthSettingsFields();authSettingsPage.hidden=true;
  const dirty=(!settingsPage.hidden&&settingsIsDirty())||(!homepageSettingsPage.hidden&&homepageIsDirty());
  if(dirty){settingsConfirm("放弃未保存的修改？",["离开后本次尚未保存的设置将丢失。"],"放弃修改",()=>{demoSettingsDraft={...demoSettings};demoAccessEnabled=demoAccess.enabled;$s("homepage-password-demo").value="";applySettingsTheme(demoSettings.theme_mode);settingsPage.hidden=true;homepageSettingsPage.hidden=true;next();});return false;}
- settingsPage.hidden=true;homepageSettingsPage.hidden=true;return true;
+ settingsPage.hidden=true;homepageSettingsPage.hidden=true;applySettingsTheme(demoSettings.theme_mode);return true;
 }
 function hideSettingsOtherPages(){galleryPage.hidden=true;sourcePage.hidden=true;sourceBrowsePage.hidden=true;trashPage.hidden=true;pendingPage.hidden=true;notificationPage.hidden=true;}
-function showSettingsPage(){if(!leaveSettings(showSettingsPage))return;hideSettingsOtherPages();settingsPage.hidden=false;demoSettingsDraft={...demoSettings};$s("settings-status").textContent="";renderSettingsDraft();}
+function showSettingsPage(){if(!leaveSettings(showSettingsPage))return;hideSettingsOtherPages();settingsPage.hidden=false;demoSettingsDraft={...demoSettings};$s("settings-status").textContent="";refreshDemoAuthState();renderSettingsDraft();}
 function validSettingInt(value,min,max){return /^\d+$/.test(String(value))&&Number(value)>=min&&Number(value)<=max;}
 function validSettingsUrl(value){return !value.trim()||/^https?:\/\/[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?(?::[0-9]{1,5})?\/?$/.test(value.trim());}
 function settingsPreview(){return (validSettingsUrl(demoSettingsDraft.custom_copy_url)&&demoSettingsDraft.custom_copy_url.trim()?demoSettingsDraft.custom_copy_url.trim().replace(/\/$/,""):"https://pir.example.com")+"/I_a1b2c3d4"+(demoSettingsDraft.default_id_link_include_extension?".svg":"");}
@@ -1358,7 +1416,7 @@ $s("settings-copy-preview").addEventListener("click",()=>copyDemo(settingsPrevie
 $s("settings-cancel").addEventListener("click",()=>{demoSettingsDraft={...demoSettings};renderSettingsDraft();$s("settings-status").textContent="已撤销未保存的修改";});
 $s("settings-demo-form").addEventListener("submit",e=>{e.preventDefault();if($s("settings-save").disabled)return;const lines=[];if(Number(demoSettingsDraft.trash_retention_days)<demoSettings.trash_retention_days)lines.push("回收站保留期限将由 "+demoSettings.trash_retention_days+" 天缩短为 "+demoSettingsDraft.trash_retention_days+" 天，已有图标可能提前失去恢复资格并被清理。");if(Number(demoSettingsDraft.notification_retention_limit)<demoSettings.notification_retention_limit)lines.push("通知保留上限将由 "+demoSettings.notification_retention_limit+" 条降低至 "+demoSettingsDraft.notification_retention_limit+" 条，后续写入通知时可能清理超额历史。");if(lines.length)settingsConfirm("确认修改保留规则",lines,"确认保存",saveDemoSettings);else saveDemoSettings();});
 $s("settings-back").addEventListener("click",showGallery);
-$s("settings-auth").addEventListener("click",()=>showNotice("管理访问密码 · 表单在下一轮统一设计"));
+$s("settings-auth").addEventListener("click",showAuthSettings);
 function showHomepageSettings(){if(!leaveSettings(showHomepageSettings))return;hideSettingsOtherPages();homepageSettingsPage.hidden=false;demoAccessEnabled=demoAccess.enabled;$s("homepage-password-demo").value="";$s("homepage-access-status").textContent="";renderHomepageSettings();}
 function renderHomepageSettings(){
  const password=$s("homepage-password-demo"),invalid=demoAccessEnabled&&!demoAccess.has_password&&!password.value;
@@ -1372,6 +1430,92 @@ $s("homepage-access-form").addEventListener("submit",e=>{e.preventDefault();if($
 $s("homepage-clear-password").addEventListener("click",()=>settingsConfirm("清除扩展专用密码",["清除密码时同时停用扩展访问；原有扩展将无法调用专用 API。"],"确认清除",()=>{demoAccess={enabled:false,has_password:false};demoAccessEnabled=false;$s("homepage-password-demo").value="";renderHomepageSettings();$s("homepage-access-status").textContent="已停用扩展并清除密码（模拟）";}));
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change",()=>{applySettingsTheme(!settingsPage.hidden?demoSettingsDraft.theme_mode:demoSettings.theme_mode);});
 applySettingsTheme(demoSettings.theme_mode);
+
+
+/* 第十一轮认证演示：只使用内存中的示例凭据，不构成真实安全边界。 */
+const authScreen=$s("auth-screen"),authSettingsPage=$s("auth-settings-page");
+let demoManagementPassword="demo1234",demoAuthMode="login",demoAuthAction="change",demoAuthReturn=()=>showGallery(),demoAuthFailures=0;
+function authError(id,message){const node=$s(id);node.textContent=message||"";node.hidden=!message;}
+function refreshDemoAuthState(){
+ const enabled=!!demoManagementPassword;
+ $s("settings-auth-state").textContent=enabled?"已启用（示例）":"未启用（示例）";
+ $s("auth-logout").hidden=!enabled;
+}
+function clearAuthSettingsFields(){
+ ["auth-current-password","auth-new-password","auth-repeat-password"].forEach(id=>$s(id).value="");
+ authError("auth-settings-error","");$s("auth-settings-status").textContent="";
+}
+function clearDemoLoginFields(){
+ ["auth-login-password","auth-login-confirm"].forEach(id=>{$s(id).value="";$s(id).type="password";});
+ $s("auth-password-visible").setAttribute("aria-pressed","false");$s("auth-password-visible").setAttribute("aria-label","显示密码");authError("auth-login-error","");
+}
+function enterDemoAuth(mode,returnTo=()=>showGallery()){
+ document.querySelectorAll("dialog[open]").forEach(d=>d.close());
+ clearAuthSettingsFields();clearDemoLoginFields();demoAuthMode=mode;demoAuthReturn=returnTo;demoAuthFailures=0;
+ document.querySelectorAll("main").forEach(m=>m.hidden=true);document.querySelector("header.topbar").hidden=true;
+ applySettingsTheme(demoSettings.theme_mode);authScreen.hidden=false;
+ $s("auth-login-panel").hidden=mode==="failure";$s("auth-failure-panel").hidden=mode!=="failure";
+ const setup=mode==="setup";$s("auth-screen-title").textContent=setup?"设置访问密码":"登录";$s("auth-screen-note").textContent=setup?"为管理页面设置访问密码。也可以跳过，稍后在系统设置中启用。":mode==="expired"?"登录会话已失效，请重新登录。":"";$s("auth-screen-note").hidden=!$s("auth-screen-note").textContent;
+ $s("auth-password-label").textContent=setup?"访问密码":"密码";$s("auth-login-password").placeholder=setup?"至少 8 个字符":"请输入示例密码";$s("auth-login-confirm-field").hidden=!setup;$s("auth-skip-area").hidden=!setup;$s("auth-login-submit").textContent=setup?"设置并进入":"登录";
+ if(mode!=="failure")$s("auth-login-password").focus();
+}
+function finishDemoAuth(){
+ clearDemoLoginFields();authScreen.hidden=true;document.querySelector("header.topbar").hidden=false;refreshDemoAuthState();const next=demoAuthReturn;demoAuthReturn=()=>showGallery();next();
+}
+function demoLogout(){if(!leaveSettings(demoLogout))return;enterDemoAuth("login");}
+function showAuthSettings(){
+ if(!leaveSettings(showAuthSettings))return;hideSettingsOtherPages();authSettingsPage.hidden=false;demoAuthAction="change";clearAuthSettingsFields();renderAuthSettings();
+}
+function renderAuthSettings(){
+ const enabled=!!demoManagementPassword,clear=enabled&&demoAuthAction==="clear";
+ refreshDemoAuthState();$s("auth-enabled-state").textContent=enabled?"已启用":"未启用";$s("auth-action-tabs").hidden=!enabled;
+ document.querySelectorAll("[data-auth-action]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.authAction===demoAuthAction)));
+ $s("auth-current-field").hidden=!enabled;$s("auth-new-field").hidden=clear;$s("auth-repeat-field").hidden=clear;
+ $s("auth-new-label").textContent=enabled?"新密码":"访问密码";
+ $s("auth-settings-note").textContent=clear?"清除密码后，管理页面将恢复为无密码访问。":enabled?"修改成功后，所有管理会话均会失效，需要重新登录。":"设置密码后，访问管理页面将需要认证。";
+ const submit=$s("auth-settings-submit");submit.textContent=clear?"清除密码":enabled?"保存新密码":"设置密码";submit.className=(clear?"danger":"primary")+" small-button";
+}
+document.querySelectorAll("[data-auth-action]").forEach(b=>b.addEventListener("click",()=>{demoAuthAction=b.dataset.authAction;clearAuthSettingsFields();renderAuthSettings();}));
+["auth-current-password","auth-new-password","auth-repeat-password"].forEach(id=>$s(id).addEventListener("input",()=>authError("auth-settings-error","")));
+$s("auth-settings-back").addEventListener("click",showSettingsPage);
+$s("auth-settings-form").addEventListener("submit",e=>{
+ e.preventDefault();const enabled=!!demoManagementPassword,cur=$s("auth-current-password").value,pw=$s("auth-new-password").value,repeat=$s("auth-repeat-password").value;
+ if(enabled&&cur!==demoManagementPassword){authError("auth-settings-error","当前密码错误。");return;}
+ if(enabled&&demoAuthAction==="clear"){
+  settingsConfirm("确认清除访问密码？",["能够访问管理地址的人此后无需登录即可操作仓库。已有图标、设置及扩展密码不会被删除。"],"确认清除",()=>{demoManagementPassword="";demoAuthAction="change";clearAuthSettingsFields();renderAuthSettings();$s("auth-settings-status").textContent="已清除密码，恢复无密码访问（模拟）";});return;
+ }
+ if(Array.from(pw).length<8){authError("auth-settings-error","新密码至少需要 8 个字符。");return;}
+ if(pw!==repeat){authError("auth-settings-error","两次输入的密码不一致。");return;}
+ demoManagementPassword=pw;clearAuthSettingsFields();refreshDemoAuthState();
+ if(enabled){enterDemoAuth("expired",showAuthSettings);}else{renderAuthSettings();$s("auth-settings-status").textContent="密码已设置并建立新会话（模拟）";}
+});
+$s("auth-password-visible").addEventListener("click",()=>{const show=$s("auth-login-password").type==="password";["auth-login-password","auth-login-confirm"].forEach(id=>$s(id).type=show?"text":"password");$s("auth-password-visible").setAttribute("aria-pressed",String(show));$s("auth-password-visible").setAttribute("aria-label",show?"隐藏密码":"显示密码");});
+["auth-login-password","auth-login-confirm"].forEach(id=>$s(id).addEventListener("input",()=>authError("auth-login-error","")));
+$s("auth-login-form").addEventListener("submit",e=>{
+ e.preventDefault();const pw=$s("auth-login-password").value;
+ if(demoAuthMode==="setup"){
+  if(Array.from(pw).length<8){authError("auth-login-error","密码至少需要 8 个字符。");return;}
+  if(pw!==$s("auth-login-confirm").value){authError("auth-login-error","两次输入的密码不一致。");return;}
+  demoManagementPassword=pw;finishDemoAuth();return;
+ }
+ if(!pw){authError("auth-login-error","密码不能为空。");return;}
+ if(demoAuthFailures>=10){authError("auth-login-error","尝试过于频繁，请稍后再试（模拟）。");return;}
+ if(pw!==demoManagementPassword){demoAuthFailures++;authError("auth-login-error","密码错误，请重新输入。");return;}
+ finishDemoAuth();
+});
+$s("auth-skip").addEventListener("click",()=>{demoManagementPassword="";finishDemoAuth();});
+function demoFirstStart(){demoManagementPassword="";enterDemoAuth("setup");}
+function demoExpired(returnTo=()=>showGallery()){if(!demoManagementPassword)demoManagementPassword="demo1234";enterDemoAuth("expired",returnTo);}
+function demoCoreFailure(returnTo=()=>showGallery()){enterDemoAuth("failure",returnTo);}
+$s("auth-reload").addEventListener("click",()=>{if(demoManagementPassword)enterDemoAuth("login",demoAuthReturn);else finishDemoAuth();});
+$s("auth-demo-setup").addEventListener("click",demoFirstStart);
+$s("auth-demo-login").addEventListener("click",()=>{demoManagementPassword="demo1234";enterDemoAuth("login");});
+$s("auth-demo-expired").addEventListener("click",()=>demoExpired());
+$s("auth-demo-failure").addEventListener("click",()=>demoCoreFailure());
+$s("auth-settings-demo-setup").addEventListener("click",demoFirstStart);
+$s("auth-settings-demo-expired").addEventListener("click",()=>demoExpired(showAuthSettings));
+$s("auth-settings-demo-failure").addEventListener("click",()=>demoCoreFailure(showAuthSettings));
+refreshDemoAuthState();
 
 function openSheet(card,showDetail=false){
   current=card; if(!sheet.open)trigger=document.activeElement;
@@ -1572,13 +1716,32 @@ sheet.addEventListener("close",()=>{if(trigger&&trigger.isConnected)trigger.focu
 - 自定义复制地址仅影响生成链接，校验遵循现有 HTTP(S) 完整服务地址（可含端口、无路径/参数/锚点，去末尾斜杠）；空值回退 CUSTOM_URL，再回退当前请求 Host。预览以真实后端有效地址为准，原型使用明确标注的示例域名。不可通过 UI 写环境变量或改变监听地址。
 - 普通设置独立草稿、字段级校验、显式保存；主题即时预览，取消/放弃恢复已保存主题，未修改或非法值禁用保存。提交变更字段，PATCH 单事务校验，成功按返回值刷新并立即生效，无需重启；失败保留草稿、显示实际错误。离开有未保存修改的页面需提示。
 - 回收站期限缩短、通知上限降低需统一确认弹层；增加或延长无需额外确认。trash_retention_days 更新会唤醒清理器，已有回收站对象按当前期限动态判断；notification_retention_limit 由 Writer 后续写入时裁剪超额旧记录，不承诺立即删除。UI 不自行物理删除或伪造数量。
-- 管理访问密码只展示状态与独立入口，设置/修改/清除表单、会话和登录/初始化流程留至下一轮统一设计，不在普通设置请求中携带密码或哈希。
+- 管理访问密码独立入口及表单详见 6.7 节，不在普通设置请求中携带密码或哈希。
 - Homepage Adapter 独立配置页面：配置目录 ICON_REPOSITORY_HOMEPAGE_CONFIG_DIR 与默认图标基础地址 ICON_REPOSITORY_BASE_URL 为部署提供的只读信息；Homepage 专用图标基础地址 homepage_icon_base_url 留空继承默认地址（默认地址为空则相对 ID 路径），仅影响 Bookmark.icon，不与管理页 custom_copy_url 合并。专用地址已有独立配置存储但缺读写 API，当前原型仅展示，不假装可保存；正式实施补齐既定配置入口，不新增普通 settings 字段。
 - Browser Extension Access 通过现有 /api/extensions/browser-access 独立读写 enabled / has_password；密码只提交、不回传明文/哈希，留空不修改；无已保存密码时启用必须提供新密码，停用不必清除。用户确认清除扩展专用密码需确认并同时停用扩展访问（同一请求 enabled=false、password=""），不可保留启用而无密码状态。管理密码不作为扩展凭据。不增加 Token、OAuth、权限配置或新密码长度规则。
 
 **实现缺口（仅记录，不施工）：** 旧 settings.js 仍提交废弃同步字段而被白名单拒绝，缺少回收站保留期限，并保留旧 Library/通知历史；default_copy_link_mode 仍允许 path，需与当前稳定 URL 统一处理；Homepage 专用基础地址缺独立接口；扩展访问 API 目前先写配置再校验 enabled/has_password，可能在返回 400 时已持久化非法状态，必须先验证最终配置再写入。不得仅靠前端限制。
 
-原型可体验普通设置、主题预览、链接预览及模拟复制、保留期限确认、撤销/放弃修改、扩展启停/保存/清除。普通设置与扩展状态只在内存中变化，不写入真实凭据或服务；示例回收站按保存期限更新恢复资格，不模拟物理清理；通知不模拟 Writer 裁剪。管理认证表单和 Homepage 专用地址真实读写尚未接入，SVG 为布局参考而非浏览器截图。
+原型可体验普通设置、主题预览、链接预览及模拟复制、保留期限确认、撤销/放弃修改、扩展启停/保存/清除。普通设置与扩展状态只在内存中变化，不写入真实凭据或服务；示例回收站按保存期限更新恢复资格，不模拟物理清理；通知不模拟 Writer 裁剪。管理认证表单见 6.7 节，Homepage 专用地址真实读写尚未接入，SVG 为布局参考而非浏览器截图。
+
+### 6.7 登录、初始化与管理访问认证【已认可方向】
+
+依据当前 auth.py、api/auth.py、pages.py、bootstrap.py、static/js/login.js 与 app.js，以及管理认证既有实现。Browser Extension Access 保持 Phase S/T 确定的独立认证边界。
+
+![首次启动、登录及管理密码视觉参考](PIR_Web_UI_原型/访问认证预览.svg)
+
+- 首次创建数据库时显示密码引导（现有 setup_guide_pending）；设置密码并进入或暂时跳过。跳过后未设置密码的管理面开放，明确说明任何能访问管理地址的人均可操作；不新增持久化引导字段，不要求配置来源、Homepage 或扩展，不增加多步初始化向导。已存在数据库且无密码时直接进入管理页。
+- 首次引导与登录使用同一居中认证表单、统一品牌与主题变量。无管理工具栏、搜索、通知及菜单。首次设置包含密码与确认密码；普通登录仅密码；支持显示/隐藏密码、键盘提交、字段错误、请求进行中禁用重复提交。密码长度至少 8 个字符，不自行增加复杂度规则。正式页面使用相应 autocomplete=new-password/current-password，不保存或回传明文/哈希。
+- 首次设置使用 POST /api/settings/password 再 POST /api/auth/login；两步都成功后进入安全校验后的站内 next。设置已成功但登录失败时转普通登录并提示真实错误，不重新设置密码。跳过使用 POST /api/auth/skip-setup。无密码且不需引导时 /login 回到仓库。
+- 系统设置的管理访问密码入口进入独立页面，展示 auth_enabled 实际状态。未启用：新密码、确认密码，设置成功后建立登录会话；已启用：当前密码、新密码、确认密码，修改成功后全部管理会话失效，返回登录。清除密码为独立动作，验证当前密码并二次确认，new_password 为空；成功后恢复无密码访问，不误删图标、普通设置及扩展密码。错误留在当前表单，不因密码错误退出。无用户名、找回流程、强度评分、多用户角色或外部认证占位。
+- 已启用认证才在统一管理菜单末尾显示退出登录；POST /api/auth/logout 仅销毁当前会话。会话为进程内固定 24 小时，容器重启失效；设置/修改/清除密码遵循现有销毁全部管理会话规则。Stable Icon URL 不受管理密码保护；扩展密码与管理密码相互独立。
+- 管理 API 仅在实际 unauthorized（401）时跳转登录并提示会话失效，登录后回到后端校验的站内原页面（默认 /icons），不自动重放失败的写操作；invalid_credentials、password_too_short、login_rate_limited 等错误在原表单反馈。现有登录限速由后端负责，UI 不自建计时/锁定系统，不伪造重试时间。
+- core_unavailable（503）与认证状态分离；服务仍能响应时提供简洁故障页和重新加载，不提供强制初始化、重置数据库或修复操作。容器未启动/HTTP 不可达时不能显示该页。数据库读取失败不能等同于“无密码”。
+- 修正上一轮原型的快捷主题偏差：依据现有 app.js，顶部快捷切换只临时改变当前页面深浅主题，不改变持久设置或草稿；刷新/页面导航恢复已保存 theme_mode，系统设置显式保存才持久化。设置内主题选项仍可预览及撤销。
+
+**实现缺口（仅记录，不施工）：** app.js 对非登录页所有 401 一律跳 /login，误将 invalid_credentials 当作会话过期，且丢失原页面；login.js 首次密码设置成功后登录失败未切换状态；auth/status 与 login_page 数据库异常时将读取失败解释为未启用密码；正式验收需补齐错误码分流、安全 next、异常响应和当前认证测试（部分在 legacy 下）。故障页仅为响应式 UI 设计，不新增核心恢复机制。
+
+原型默认沿用仓库页面；系统设置 → 管理访问密码可体验修改、清除、重新设置及退出登录。该页附明确标注的原型专用按钮用于模拟首次启动、会话失效及服务故障，认证页面也可切换模拟场景；正式 UI 不包含这些按钮。初始示例密码 demo1234，模拟密码仅内存保留，请勿输入真实凭据。原型不调用 API、不实现真实认证、会话或计时限速；首次两次请求及错误分支、故障恢复等真实行为留实施验收。SVG 为布局参考而非浏览器截图。
 
 ## 7. UI 与业务职责隔离
 
@@ -1653,6 +1816,8 @@ UI 表现层（模板 / 样式 / 组件 / 响应式）
 - [ ] 旧检查前端、重复检测 API/任务及持续缺失重新报告的接入缺口。
 - [x] 普通设置、保留规则确认、独立访问认证入口及 Homepage Adapter/扩展访问设计方向（未实施）。
 - [ ] 清理旧设置与路径复制模式、补齐 Homepage 独立配置接口及扩展访问写入前校验。
+- [x] 首次密码引导、登录、管理访问密码、退出登录、会话失效及故障页面方向（未实施）。
+- [ ] 认证错误码分流、next、首次设置部分成功、数据库异常及正式认证验收。
 - [ ] 其余页面、弹层、状态和错误反馈的设计。
 - [ ] UI 代码隔离边界、原型交付形式及视觉回归验收规范。
 
