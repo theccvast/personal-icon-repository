@@ -1,7 +1,7 @@
 # PIR 2.0 Web UI 统一设计与响应式适配草案 v0.1
 
 > 文档角色：开放问题 / 后续设计方案（issues/open）
-> 日期：2026-12-08（2026-12-09 更新至第三轮候选卡片设计）
+> 日期：2026-12-08（2026-12-09 更新至第四轮图标操作设计）
 > 状态：讨论草案，非正式实现基线；不得据此直接施工。
 > 范围：PIR 2.0 管理 Web UI，覆盖电脑、平板、手机；浏览器扩展本体暂不纳入本轮重设计。
 > 关联：[2.0 PRD v0.5](../../PRD2.0/Personal_Icon_Repository_2.0_PRD_v0.5_正式实现基线.md)、[详细实现任务清单](../../tasks/active/Personal_Icon_Repository_2.0_详细实现任务清单_v1.0.md)、[Phase R 管理 UI 复查报告](Phase_R_Management_UI_复查与补齐方案报告.md)。
@@ -170,7 +170,7 @@
 | 电脑悬停 / 键盘聚焦 | 复制稳定链接、下载原图、更多操作 | 保存图标、查看详情 |
 | 触屏单击 | 共用面板：复制链接、下载原图、查看详情、重命名、移入回收站 | 共用面板：保存图标、查看详情 |
 
-远程候选尚未正式保存时没有稳定链接，不提供本地图标管理操作。保存需遵守现有最终校验、命名冲突与 Candidate Materialization 规则。建议保存后不退出搜索、卡片原地转换并保持顺序与位置；该建议涉及 Candidate Group 的 Complete / Cancel / Superseded / Timeout 生命周期（v0.36、正式 PRD），**尚未冻结**，不得直接改写后端生命周期或模拟成正式行为。回收站、缺失图标的操作按实际状态后续设计。
+远程候选尚未正式保存时没有稳定链接，不提供本地图标管理操作。保存需遵守现有最终校验、命名冲突与 Candidate Materialization 规则。已核实当前正式保存成功即关闭 Candidate Group；用户认可保存后返回仓库、展示成功及复制稳定链接入口，不采用原地转换后继续操作旧候选。详见第 5.7 节。回收站、缺失图标的操作按实际状态后续设计。
 
 来源删除后的处理按用户要求延后，V1.13 中保持待讨论，不阻塞 UI 设计。
 
@@ -178,7 +178,7 @@
 
 以下 HTML 包含完整 CSS、卡片 DOM、示例 SVG 图标以及原生 JavaScript 交互，与[独立原型](PIR_Web_UI_原型/图标卡片原型.html)内容一致。可复制为 .html 文件直接打开。它是后续迭代的实际代码参考，而非由实现者自行重新设计的线框描述。
 
-原型保留第二轮主页面布局并新增已认可的候选卡片：输入 docker 并提交可查看混合候选（远程、本地、远程），本地候选角标、两种悬停操作和共用触屏操作面板均可体验；返回仓库恢复本地筛选。保存仅展示入口与提示，不模拟真实保存后的状态转换。高级搜索与来源筛选仍为上一阶段占位交互，不是已确认的 Search 契约；正式 PRD/v0.33 的高级入口位置与展开方式尚待搜索专题原型统一修正。图标、文件名、来源名称及结果均为模拟数据；不接真实后端。
+原型保留前轮主页面与候选卡片，并加入第四轮详情、保存、重命名、冲突和上传交互。输入 docker 搜索可体验远程候选保存，改名为 docker.svg 可模拟同名冲突；保存成功模拟关闭候选组并返回仓库。上传可选择本地文件（仅读取文件名和大小）或填写原图链接。所有业务均为示例，不接后端。高级搜索仍为上一阶段占位，正式 v0.33 入口位置与展开方式待专题原型统一修正。
 
 ```html
 <!doctype html>
@@ -186,7 +186,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PIR · 第三轮候选卡片原型</title>
+<title>PIR · 第四轮图标操作原型</title>
 <style>
 :root { --bg:#f7f8fa;--surface:#ffffff;--border:#e4e7eb;--text:#1f2937;--muted:#64748b;--accent:#5278a3;--hover:#eef2f6; color-scheme:light; }
 :root[data-theme="dark"] { --bg:#141517;--surface:#202226;--border:#34373d;--text:#e5e7eb;--muted:#9ca3af;--accent:#7c9ec5;--hover:#2b3037; color-scheme:dark; }
@@ -289,6 +289,48 @@ dialog::backdrop { background:rgb(0 0 0 / .28); }
 .search-label{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;color:var(--muted);}
 #search-state .count{white-space:nowrap;}
 #sheet[data-origin="remote"] .sheet-actions [data-action="save"]{font-weight:600;color:var(--accent);}
+
+/* 第四轮：统一详情、文件名编辑与上传弹层；不接真实业务。 */
+.operation-dialog{width:min(510px,calc(100% - 32px));}
+.operation-dialog .sheet-head{justify-content:space-between;}
+.operation-dialog .prototype-form{gap:12px;}
+.detail-preview{display:grid;place-items:center;min-height:130px;background:var(--hover);border-radius:7px;}
+.detail-preview svg{width:96px;height:96px;}
+.detail-name{font-size:16px;font-weight:600;margin:8px 0 0;overflow-wrap:anywhere;}
+.detail-source{color:var(--muted);font-size:12px;margin:0 0 12px;}
+.detail-fields{display:grid;gap:8px;border-top:1px solid var(--border);padding:12px 0;text-align:left;}
+.detail-fields>div{display:flex;justify-content:space-between;gap:12px;font-size:13px;overflow-wrap:anywhere;}
+.detail-fields dt{color:var(--muted);flex:none;}
+.detail-fields dd{margin:0;text-align:right;min-width:0;}
+.detail-link{display:flex;gap:6px;align-items:center;}
+.detail-link input{flex:1;min-width:0;border:1px solid var(--border);border-radius:6px;background:var(--surface);padding:8px;font:12px inherit;}
+.detail-link button,.detail-footer button,.small-button{border:1px solid var(--border);border-radius:6px;background:var(--surface);padding:7px 10px;}
+.detail-footer{display:flex;justify-content:flex-end;gap:8px;margin-top:12px;}
+.detail-footer .primary,.dialog-footer .primary{background:#5278a3;color:white;border-color:#5278a3;}
+.edit-summary{display:flex;gap:12px;align-items:center;}
+.edit-summary svg{width:48px;height:48px;flex:none;}
+.edit-summary small{display:block;color:var(--muted);}
+.inline-error{color:#c24141;font-size:12px;margin:0;}
+#overwrite-row{display:flex;align-items:center;gap:8px;}
+#overwrite-row input{width:auto;height:auto;}
+.dialog-footer button:disabled{opacity:.45;cursor:not-allowed;}
+.dialog-footer button.danger{background:#b42332;color:white;border-color:#b42332;}
+.upload-tabs{display:flex;gap:4px;background:var(--hover);padding:3px;border-radius:7px;margin-top:12px;}
+.upload-tabs button{flex:1;border:0;border-radius:5px;background:transparent;padding:7px;}
+.upload-tabs button[aria-pressed="true"]{background:var(--surface);font-weight:600;}
+.drop-area{border:1px dashed var(--muted);border-radius:7px;padding:18px;text-align:center;display:grid;gap:8px;justify-items:center;}
+.drop-area.dragging{border-color:var(--accent);background:var(--hover);}
+.file-list{list-style:none;margin:0;padding:0;max-height:200px;overflow:auto;}
+.file-list li{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--border);}
+.file-list li>div{flex:1;min-width:0;overflow-wrap:anywhere;}
+.file-list small{display:block;color:var(--muted);}
+.file-list button{border:0;background:transparent;padding:6px;}
+.file-summary{display:flex;justify-content:space-between;align-items:center;color:var(--muted);font-size:12px;}
+.name-tools{display:flex;gap:6px;flex-wrap:wrap;}
+.success-panel{text-align:center;padding:20px 0;}
+.success-panel strong{display:block;font-size:16px;margin-bottom:8px;}
+.success-panel p{color:var(--muted);overflow-wrap:anywhere;}
+@media(max-width:599px){.operation-dialog{width:100%;max-width:none;}.detail-preview{min-height:110px;}}
 </style>
 </head>
 <body>
@@ -445,6 +487,27 @@ dialog::backdrop { background:rgb(0 0 0 / .28); }
 <dialog id="manage-dialog" aria-labelledby="manage-title"><div class="sheet-head"><div><strong id="manage-title">管理</strong><small>布局原型 · 非真实管理入口</small></div><button class="icon-button" type="button" data-close="manage-dialog" aria-label="关闭"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div><div class="sheet-actions"><button type="button" data-entry="来源管理">来源管理</button><button type="button" data-entry="通知中心">通知中心</button><button type="button" data-entry="待处理中心">待处理中心</button><button type="button" data-entry="回收站">回收站</button><button type="button" data-entry="手动检查">手动检查</button><button type="button" data-entry="系统设置">系统设置</button><button type="button" data-entry="切换主题">切换主题</button></div><p class="prototype-note" id="manage-feedback" role="status"></p></dialog>
 <dialog id="advanced-dialog" aria-labelledby="advanced-title"><div class="sheet-head"><div><strong id="advanced-title">高级搜索</strong><small>字段依据正式 PRD，交互待细化</small></div><button class="icon-button" type="button" data-close="advanced-dialog" aria-label="关闭"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div><form id="advanced-form" class="prototype-form"><label>名称<input name="name"></label><label>域名<input name="domain"></label><label>关键词<input name="keywords"></label><label>描述<input name="description"></label><label class="compact-letter">首字母（本地浏览筛选示意，不是 Search 字段）<select id="compact-letter"><option value="">全部</option><option value="A">A</option><option value="B">B</option><option value="C">C</option><option value="D">D</option><option value="E">E</option><option value="F">F</option><option value="G">G</option><option value="H">H</option><option value="I">I</option><option value="J">J</option><option value="K">K</option><option value="L">L</option><option value="M">M</option><option value="N">N</option><option value="O">O</option><option value="P">P</option><option value="Q">Q</option><option value="R">R</option><option value="S">S</option><option value="T">T</option><option value="U">U</option><option value="V">V</option><option value="W">W</option><option value="X">X</option><option value="Y">Y</option><option value="Z">Z</option><option value="#">#</option></select></label><p class="prototype-note">当前仅演示结构，未实现真实统一 Search；筛选与搜索关系待专题核对。</p><div class="dialog-footer"><button type="reset">重置</button><button type="submit" class="primary">完成</button></div></form></dialog>
 <dialog id="notice-dialog" aria-labelledby="notice-title"><div class="sheet-head"><div><strong id="notice-title"></strong><small>入口位置示意，业务界面尚未设计。</small></div><button class="icon-button" type="button" data-close="notice-dialog" aria-label="关闭"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div></dialog>
+<dialog class="operation-dialog" id="edit-dialog" aria-labelledby="edit-title">
+<div class="sheet-head"><div><strong id="edit-title">保存图标</strong></div><button type="button" class="icon-button" data-close="edit-dialog" aria-label="关闭">×</button></div>
+<form class="prototype-form" id="edit-form">
+<div class="edit-summary" id="edit-summary"></div>
+<label>文件名<input id="edit-name" required autocomplete="off"></label>
+<p class="prototype-note" id="rename-note" hidden>重命名不会改变 Icon ID 或稳定链接。</p>
+<p class="inline-error" id="edit-error" role="alert" hidden></p>
+<label id="overwrite-row" hidden><input type="checkbox" id="edit-overwrite">覆盖已有图标</label>
+<p class="inline-error" id="overwrite-note" hidden>覆盖将替换已有图标内容，原 Icon ID 与稳定链接保持不变。</p>
+<div class="dialog-footer"><button type="button" data-close="edit-dialog">取消</button><button class="primary" type="submit" id="edit-submit">保存</button></div>
+</form></dialog>
+<dialog class="operation-dialog" id="saved-dialog" aria-labelledby="saved-title"><div class="sheet-head"><div><strong id="saved-title">操作结果</strong></div><button type="button" class="icon-button" data-close="saved-dialog" aria-label="关闭">×</button></div><div class="success-panel"><strong>✓ 图标已保存（模拟）</strong><p id="saved-name"></p><p>候选组已关闭；未修改真实数据。</p></div><div class="dialog-footer"><button type="button" data-close="saved-dialog">返回仓库</button><button type="button" class="primary" id="saved-copy">复制链接</button></div><p class="prototype-note" id="saved-feedback" role="status"></p></dialog>
+<dialog class="operation-dialog" id="upload-dialog" aria-labelledby="upload-title">
+<div class="sheet-head"><div><strong id="upload-title">上传图标</strong></div><button type="button" class="icon-button" data-close="upload-dialog" aria-label="关闭">×</button></div>
+<div class="upload-tabs" role="group" aria-label="上传方式"><button type="button" data-tab="file" aria-pressed="true">本地上传</button><button type="button" data-tab="url" aria-pressed="false">链接导入</button></div>
+<form class="prototype-form" id="upload-form">
+<section id="file-panel"><div class="drop-area" id="drop-area"><strong>拖入图标文件</strong><small class="prototype-note">SVG、PNG、JPG、JPEG、WebP、GIF、ICO、AVIF</small><button type="button" class="small-button" id="choose-files">选择文件</button><input type="file" id="upload-files" multiple accept=".svg,.png,.jpg,.jpeg,.webp,.gif,.ico,.avif" hidden><button type="button" class="small-button" id="demo-files">添加示例文件</button></div><div class="file-summary"><span id="file-count">已选择 0 个文件</span><button type="button" class="small-button" id="clear-files">清空</button></div><ul class="file-list" id="file-list"></ul></section>
+<section id="url-panel" class="prototype-form" hidden><label>图标原图链接<input id="import-url" type="url" placeholder="https://example.com/icon.svg"></label><label>保存文件名<input id="import-name" placeholder="icon.svg"></label><div class="name-tools"><button type="button" class="small-button" data-suggest="filename">使用原文件名</button><button type="button" class="small-button" data-suggest="site">使用网站名称</button></div><p class="prototype-note">后端负责获取及校验原图；普通网站地址请使用搜索。网站名称建议由正式 API 提供，原型不猜测主域。</p></section>
+<p class="inline-error" id="upload-feedback" role="status" hidden></p><label id="upload-overwrite-row" hidden><input type="checkbox" id="upload-overwrite" style="width:auto;height:auto">明确确认覆盖已列出的同名图标</label>
+<div class="dialog-footer"><button type="button" data-close="upload-dialog">取消</button><button type="submit" class="primary" id="upload-submit-demo">上传</button></div>
+</form></dialog>
 <script>
 const cards=[...document.querySelectorAll(".icon-card")];
 const sheet=document.querySelector("#sheet");
@@ -495,7 +558,77 @@ document.querySelector("#advanced-form").addEventListener("submit",e=>{e.prevent
 document.querySelector("#advanced-form").addEventListener("reset",()=>{demoLetter="";applyDemoBrowse();});
 document.querySelectorAll("[data-close]").forEach(b=>b.addEventListener("click",()=>document.getElementById(b.dataset.close).close()));
 document.querySelectorAll("[data-entry]").forEach(b=>b.addEventListener("click",()=>{if(b.dataset.entry==="切换主题"){document.querySelector("#theme").click();manageDialog.close();}else{manageDialog.close();showNotice(b.dataset.entry);}}));
-[["notifications","通知中心"],["pending","待处理中心"],["upload","上传图标"]].forEach(([id,label])=>document.getElementById(id).addEventListener("click",()=>showNotice(label)));
+[["notifications","通知中心"],["pending","待处理中心"]].forEach(([id,label])=>document.getElementById(id).addEventListener("click",()=>showNotice(label)));
+
+
+const editDialog=document.querySelector("#edit-dialog"),editName=document.querySelector("#edit-name"),editError=document.querySelector("#edit-error"),editOverwrite=document.querySelector("#edit-overwrite"),savedDialog=document.querySelector("#saved-dialog");
+let editCard=null,editMode="save",editConflict=false,savedLink="";
+const demoLink=c=>"https://pir.example.com/I_demo-"+c.dataset.index;
+function makeButton(label,fn,primary=false){const b=document.createElement("button");b.type="button";b.textContent=label;if(primary)b.className="primary";b.addEventListener("click",fn);return b;}
+function copyDemo(url,target){if(navigator.clipboard&&window.isSecureContext){navigator.clipboard.writeText(url).then(()=>{target.textContent="已复制模拟链接";}).catch(()=>{target.textContent=url;});}else target.textContent=url;}
+function renderDetails(card){
+  const remote=card.dataset.origin==="remote",name=card.querySelector(".filename").textContent,source=card.querySelector(".source").textContent;
+  const preview=document.createElement("div");preview.className="detail-preview";preview.append(card.querySelector(".icon-preview svg").cloneNode(true));
+  const title=document.createElement("p");title.className="detail-name";title.textContent=name;
+  const sub=document.createElement("p");sub.className="detail-source";sub.textContent=source+" · 示例详情";
+  const fields=document.createElement("dl");fields.className="detail-fields";
+  const format=name.split(".").pop().toUpperCase();
+  const entries=[["文件格式",format],["文件大小",format==="SVG"?"2.4 KB（示例）":"18.6 KB（示例）"]];
+  if(format!=="SVG")entries.push(["图标尺寸","512 × 512（示例）"]);
+  if(!remote)entries.push(["Icon ID","I_demo-"+card.dataset.index]);
+  entries.forEach(([k,v])=>{const row=document.createElement("div"),dt=document.createElement("dt"),dd=document.createElement("dd");dt.textContent=k;dd.textContent=v;row.append(dt,dd);fields.append(row);});
+  detail.replaceChildren(preview,title,sub,fields);
+  if(!remote){const label=document.createElement("label");label.textContent="稳定链接（示例）";label.htmlFor="detail-link-input";const row=document.createElement("div");row.className="detail-link";const input=document.createElement("input");input.id="detail-link-input";input.readOnly=true;input.value=demoLink(card);row.append(input,makeButton("复制",()=>copyDemo(input.value,feedback)));detail.append(label,row);}
+  const footer=document.createElement("div");footer.className="detail-footer";
+  if(remote)footer.append(makeButton("保存图标",()=>openEdit(card,"save"),true));
+  else footer.append(makeButton("重命名",()=>openEdit(card,"rename")),makeButton("复制链接",()=>copyDemo(demoLink(card),feedback),true));
+  detail.append(footer);
+}
+function showDetails(){detail.hidden=false;sheet.querySelector(".sheet-actions").hidden=true;}
+function resetEditConflict(){editConflict=false;editOverwrite.checked=false;editError.hidden=true;document.querySelector("#overwrite-row").hidden=true;document.querySelector("#overwrite-note").hidden=true;updateEditButton();}
+function updateEditButton(){const btn=document.querySelector("#edit-submit");btn.textContent=editOverwrite.checked?"确认覆盖":editMode==="rename"?"确认修改":"保存";btn.classList.toggle("danger",editOverwrite.checked);btn.disabled=!editName.value.trim()||(editConflict&&(!editOverwrite.checked||editMode==="rename"));document.querySelector("#overwrite-note").hidden=!editOverwrite.checked;}
+function openEdit(card,mode){
+  editCard=card;editMode=mode;document.querySelector("#edit-title").textContent=mode==="rename"?"重命名":"保存图标";editName.value=card.querySelector(".filename").textContent;
+  const summary=document.querySelector("#edit-summary"),meta=document.createElement("div"),strong=document.createElement("strong"),small=document.createElement("small");strong.textContent=editName.value;small.textContent=card.querySelector(".source").textContent;meta.append(strong,small);summary.replaceChildren(card.querySelector(".icon-preview svg").cloneNode(true),meta);
+  document.querySelector("#rename-note").hidden=mode!=="rename";resetEditConflict();editDialog.showModal();editName.focus();editName.select();
+}
+editName.addEventListener("input",resetEditConflict);editOverwrite.addEventListener("change",updateEditButton);
+const existingDemoName=(name,except)=>cards.some(c=>c.dataset.origin==="local"&&c!==except&&c.querySelector(".filename").textContent.toLowerCase()===name.toLowerCase());
+document.querySelector("#edit-form").addEventListener("submit",e=>{
+  e.preventDefault();const name=editName.value.trim();if(!name)return;
+  if(!/\.(svg|png|jpe?g|webp|gif|ico|avif)$/i.test(name)||/[\\/]/.test(name)){editError.textContent="请输入带受支持扩展名的单一文件名（模拟校验）。";editError.hidden=false;return;}
+  if(existingDemoName(name,editMode==="rename"?editCard:null)&&!editOverwrite.checked){editConflict=true;editError.textContent="该文件名已被占用，请修改名称。";editError.hidden=false;document.querySelector("#overwrite-row").hidden=editMode==="rename";updateEditButton();return;}
+  editDialog.close();
+  if(editMode==="rename"){if(sheet.open)feedback.textContent="模拟重命名完成，未修改真实数据。";return;}
+  if(sheet.open)sheet.close();returnBrowse();savedLink="https://pir.example.com/I_demo-saved";document.querySelector("#saved-name").textContent=name;document.querySelector("#saved-feedback").textContent="";savedDialog.showModal();
+});
+document.querySelector("#saved-copy").addEventListener("click",()=>copyDemo(savedLink,document.querySelector("#saved-feedback")));
+const uploadDialog=document.querySelector("#upload-dialog"),fileList=document.querySelector("#file-list"),uploadFeedback=document.querySelector("#upload-feedback"),uploadOverwrite=document.querySelector("#upload-overwrite"),uploadSubmit=document.querySelector("#upload-submit-demo");
+let uploadTab="file",demoFiles=[],uploadConflicts=[];
+function setUploadFeedback(message){uploadFeedback.textContent=message;uploadFeedback.hidden=!message;}
+function clearUploadConflict(){uploadConflicts=[];uploadOverwrite.checked=false;document.querySelector("#upload-overwrite-row").hidden=true;setUploadFeedback("");updateUploadButton();}
+function updateUploadButton(){uploadSubmit.textContent=uploadOverwrite.checked?"确认覆盖":uploadTab==="file"?"上传 "+demoFiles.length+" 个图标":"导入图标";uploadSubmit.disabled=(uploadTab==="file"?!demoFiles.length:!document.querySelector("#import-url").value.trim())||(uploadConflicts.length>0&&!uploadOverwrite.checked);uploadSubmit.classList.toggle("danger",uploadOverwrite.checked);}
+function renderFiles(){fileList.replaceChildren();demoFiles.forEach((file,index)=>{const li=document.createElement("li"),meta=document.createElement("div"),name=document.createElement("span"),size=document.createElement("small");name.textContent=file.name;size.textContent=file.size;meta.append(name,size);const remove=makeButton("×",()=>{demoFiles.splice(index,1);renderFiles();clearUploadConflict();});remove.setAttribute("aria-label","移除 "+file.name);li.append(meta,remove);fileList.append(li);});document.querySelector("#file-count").textContent="已选择 "+demoFiles.length+" 个文件";updateUploadButton();}
+function addFiles(files){demoFiles.push(...Array.from(files,f=>({name:f.name,size:(f.size/1024).toFixed(1)+" KB"})));renderFiles();clearUploadConflict();}
+function switchUpload(tab){uploadTab=tab;document.querySelector("#file-panel").hidden=tab!=="file";document.querySelector("#url-panel").hidden=tab!=="url";document.querySelectorAll("[data-tab]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.tab===tab)));clearUploadConflict();}
+document.querySelector("#upload").addEventListener("click",()=>{demoFiles=[];document.querySelector("#upload-form").reset();renderFiles();switchUpload("file");uploadDialog.showModal();});
+document.querySelectorAll("[data-tab]").forEach(b=>b.addEventListener("click",()=>switchUpload(b.dataset.tab)));
+document.querySelector("#choose-files").addEventListener("click",()=>document.querySelector("#upload-files").click());
+document.querySelector("#upload-files").addEventListener("change",e=>{addFiles(e.target.files);e.target.value="";});
+document.querySelector("#demo-files").addEventListener("click",()=>{demoFiles.push({name:"docker.svg",size:"2.4 KB"},{name:"homepage-new.svg",size:"4.2 KB"});renderFiles();clearUploadConflict();});
+document.querySelector("#clear-files").addEventListener("click",()=>{demoFiles=[];renderFiles();clearUploadConflict();});
+const dropArea=document.querySelector("#drop-area");dropArea.addEventListener("dragover",e=>{e.preventDefault();dropArea.classList.add("dragging");});dropArea.addEventListener("dragleave",()=>dropArea.classList.remove("dragging"));dropArea.addEventListener("drop",e=>{e.preventDefault();dropArea.classList.remove("dragging");addFiles(e.dataTransfer.files);});
+["#import-url","#import-name"].forEach(id=>document.querySelector(id).addEventListener("input",clearUploadConflict));
+document.querySelectorAll("[data-suggest]").forEach(b=>b.addEventListener("click",()=>{clearUploadConflict();try{const u=new URL(document.querySelector("#import-url").value);if(!["http:","https:"].includes(u.protocol))throw Error();if(b.dataset.suggest==="site"){setUploadFeedback("网站名称建议由现有后端接口生成；原型不自行推断。");return;}const name=decodeURIComponent(u.pathname.split("/").pop());if(!/\.[^.]+$/.test(name)){setUploadFeedback("无法从地址识别文件名，请手动填写。");return;}document.querySelector("#import-name").value=name;}catch(e){setUploadFeedback("请输入有效的 HTTP(S) 原图地址。");}}));
+uploadOverwrite.addEventListener("change",updateUploadButton);
+document.querySelector("#upload-form").addEventListener("submit",e=>{
+  e.preventDefault();let names=demoFiles.map(f=>f.name);
+  if(uploadTab==="url"){try{const u=new URL(document.querySelector("#import-url").value);if(!["http:","https:"].includes(u.protocol))throw Error();names=[document.querySelector("#import-name").value.trim()||decodeURIComponent(u.pathname.split("/").pop())];}catch(e){setUploadFeedback("请输入有效的 HTTP(S) 原图地址。");return;}}
+  if(names.some(n=>!/\.(svg|png|jpe?g|webp|gif|ico|avif)$/i.test(n))){setUploadFeedback("存在不支持的文件名或格式（模拟检查），请修正后重试。");return;}
+  if(new Set(names.map(n=>n.toLowerCase())).size!==names.length){setUploadFeedback("本批文件存在同名，整批拒绝，请移除重复项。");return;}
+  const conflicts=names.filter(n=>existingDemoName(n,null));if(conflicts.length&&!uploadOverwrite.checked){uploadConflicts=conflicts;setUploadFeedback("同名冲突："+conflicts.join("、")+"。请移除冲突文件、修改导入文件名或明确确认覆盖。");document.querySelector("#upload-overwrite-row").hidden=false;updateUploadButton();return;}
+  setUploadFeedback("模拟提交完成：未上传、下载或修改任何真实文件。");uploadConflicts=[];uploadOverwrite.checked=false;document.querySelector("#upload-overwrite-row").hidden=true;updateUploadButton();
+});
 
 function openSheet(card,showDetail=false){
   current=card; if(!sheet.open)trigger=document.activeElement;
@@ -504,14 +637,15 @@ function openSheet(card,showDetail=false){
   sheet.querySelectorAll(".sheet-actions [data-action]").forEach(b=>{b.hidden=remote?!["save","detail"].includes(b.dataset.action):b.dataset.action==="save";});
   document.querySelector("#sheet-name").textContent=card.querySelector(".filename").textContent;
   document.querySelector("#sheet-source").textContent=card.querySelector(".source").textContent;
-  detail.replaceChildren(card.querySelector(".icon-preview svg").cloneNode(true));
-  detail.hidden=!showDetail; feedback.textContent="";
+  renderDetails(card);
+  detail.hidden=!showDetail; sheet.querySelector(".sheet-actions").hidden=showDetail; feedback.textContent="";
   if(!sheet.open)sheet.showModal();
 }
 function action(card,type){
   if(type==="more"){openSheet(card);return;}
-  if(type==="detail"){if(!sheet.open)openSheet(card,true);else detail.hidden=false;return;}
-  if(type==="save"){if(!sheet.open)openSheet(card);feedback.textContent="保存入口演示：正式保存、命名冲突及候选组生命周期待接入；不修改模拟状态。";return;}
+  if(type==="detail"){if(!sheet.open)openSheet(card,true);else showDetails();return;}
+  if(type==="save"){openEdit(card,"save");return;}
+  if(type==="rename"){openEdit(card,"rename");return;}
   if(card.dataset.origin==="remote")return;
   const name=card.querySelector(".filename").textContent;
   if(type==="copy"){
@@ -542,6 +676,32 @@ sheet.addEventListener("close",()=>{if(trigger&&trigger.isConnected)trigger.focu
 </body>
 </html>
 ```
+
+### 5.7 图标详情、保存、重命名与上传【已认可方向】
+
+依据正式 PRD 的 Filename、Hash、真实内容校验、Rename、Local Upload、URL Import、Candidate Materialization 和 Candidate 选择与正式保存，以及 [v0.35 详情按需获取](../../PRD2.0/决策记录/Personal_Icon_Repository_2.0_决策记录_v0.35.md)、[v0.36 候选生命周期](../../PRD2.0/决策记录/Personal_Icon_Repository_2.0_决策记录_v0.36.md)、[V1.03 Rename](../../PRD2.0/决策记录/决策记录_V1.03.md)。不新建独立页面，共用弹层及文件名输入、反馈组件。
+
+![图标操作视觉参考](PIR_Web_UI_原型/操作预览.svg)
+
+#### 5.7.1 详情
+
+本地与远程复用预览和规格区域。完整名称、实际 Source.name、真实格式、尺寸、文件大小及可取得的其他信息按需显示，不为缺失字段造值或大量留空。仅正式本地图标展示 Icon ID 和稳定链接（可复制）；实际资源 URL 按已允许公开的数据展示，禁止泄露内部 locator。远程候选提供保存入口，本地提供重命名与复制链接；低频动作仍由卡片操作菜单提供。原型数据仅示例，真实规格投影与接口接入待核实。
+
+#### 5.7.2 保存、冲突与重命名
+
+远程候选点击保存后打开简洁弹层：缩略图、来源、可编辑的完整建议文件名、取消/保存。普通保存不显示覆盖选项。后端预检可辅助提示，但最终冲突以数据库校验为准；同名冲突时展示错误及明确覆盖选择，修改名称重置原覆盖确认，覆盖按钮改为“确认覆盖”，说明替换内容但保留原 Icon ID 和稳定链接。不得默认覆盖或依据 Hash 自动合并。重命名共用文件名组件，不提供覆盖其他资产的选项。
+
+#### 5.7.3 保存成功
+
+核对当前 materialize.save_candidate：成功即 close_group(group_id)，清理临时候选。用户认可依照现有规则结束搜索选择流程、返回仓库，并展示成功结果及复制稳定链接入口。不得继续展示可操作的失效候选，不擅自改变候选生命周期；先前原地转换建议不采用。连续保存多个候选如需改变业务规则另议。失败时保留可用输入，候选过期提示重新搜索。
+
+#### 5.7.4 上传
+
+共用上传弹层，以本地上传 / 链接导入切换。本地支持文件多选、拖放、待上传列表、移除和清空；显示真实文件名、大小。已有接口批内重名或校验失败整批拒绝，列出具体问题；与已有图标冲突须明确确认后才可覆盖，不新增逐文件改名、细粒度覆盖或上传管理中心。批量发布过程不能承诺未定义的全批事务原子性。URL Import 输入实际原图 URL 与最终文件名，保留现有原文件名/网站名称建议 API；普通网站地址使用 Search，实际下载和内容校验由后端负责。无来源的归类延后处理。
+
+#### 5.7.5 原型与接入缺口
+
+原型支持详情、保存与重命名弹层、模拟同名冲突、保存后返回仓库与成功反馈、本地选择/拖放文件（只读取文件名大小）、链接导入表单。所有写入均为模拟，网站名称建议只演示入口；无网络请求。原型的模拟规则不是业务校验实现。现有上传 API 与候选保存核心已存在；管理端独立候选保存、按需详情及真实来源数据投影仍需补齐，上传参数与现有接口契约须核对。不在本次 UI 讨论中施工。
 
 ## 6. 三端页面及组件范围
 
@@ -616,7 +776,9 @@ UI 表现层（模板 / 样式 / 组件 / 响应式）
 - [x] 搜索中的本地已有标识、远程候选保存/详情操作及同一网格方向。
 - [x] 已配置来源的卡片名称语义、可编辑显示名称与来源身份引用方向（V1.13；未实施）。
 - [ ] 来源删除、无配置来源的展示与筛选边界（用户要求延后）；候选真实文件名显示及规格投影。
-- [ ] 核对正式保存后的 Candidate Group 生命周期与原地转换可行性，不提前冻结。
+- [x] 保存后遵循现有候选组关闭规则，返回仓库并显示成功结果（不原地转换）。
+- [x] 详情、保存/冲突、重命名、上传弹层方向（仅设计确认）。
+- [ ] 管理端候选保存、详情、上传契约等接入缺口，随实施清单处理。
 - [ ] 卡片尺寸、网格列数、响应式断点、触控尺寸及长名称处理。
 - [x] 第二轮主页面总体布局、导航位置和三端收纳方向（仅方向认可，非实施完成）。
 - [ ] 基于正式 PRD 与相关决策记录专题核对搜索、筛选、Source Browse、Candidate 展示及加载的详细交互。
