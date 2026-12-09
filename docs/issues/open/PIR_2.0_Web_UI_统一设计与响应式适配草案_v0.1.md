@@ -1,7 +1,7 @@
 # PIR 2.0 Web UI 统一设计与响应式适配草案 v0.1
 
 > 文档角色：开放问题 / 后续设计方案（issues/open）
-> 日期：2026-12-08（2026-12-09 更新至第八轮通知中心设计）
+> 日期：2026-12-08（2026-12-09 更新至第九轮检查与重复检测设计）
 > 状态：讨论草案，非正式实现基线；不得据此直接施工。
 > 范围：PIR 2.0 管理 Web UI，覆盖电脑、平板、手机；浏览器扩展本体暂不纳入本轮重设计。
 > 关联：[2.0 PRD v0.5](../../PRD2.0/Personal_Icon_Repository_2.0_PRD_v0.5_正式实现基线.md)、[详细实现任务清单](../../tasks/active/Personal_Icon_Repository_2.0_详细实现任务清单_v1.0.md)、[Phase R 管理 UI 复查报告](Phase_R_Management_UI_复查与补齐方案报告.md)。
@@ -178,7 +178,7 @@
 
 以下 HTML 包含完整 CSS、卡片 DOM、示例 SVG 图标以及原生 JavaScript 交互，与[独立原型](PIR_Web_UI_原型/图标卡片原型.html)内容一致。可复制为 .html 文件直接打开。它是后续迭代的实际代码参考，而非由实现者自行重新设计的线框描述。
 
-原型保留前轮主页面与候选卡片，并加入第四轮详情、保存、重命名、冲突和上传交互。输入 docker 搜索可体验远程候选保存，改名为 docker.svg 可模拟同名冲突；保存成功模拟关闭候选组并返回仓库。上传可选择本地文件（仅读取文件名和大小）或填写原图链接。管理菜单中的来源管理已加入第五轮列表、添加/编辑和来源浏览交互。第六轮回收站支持模拟移入、恢复、永久删除和清空。第七轮待处理中心支持三类问题和模拟处理，第八轮通知中心支持历史分页、未读筛选、详情及已读操作。所有业务均为示例，不接后端。高级搜索仍为上一阶段占位，正式 v0.33 入口位置与展开方式待专题原型统一修正。
+原型保留前轮主页面与候选卡片，并加入第四轮详情、保存、重命名、冲突和上传交互。输入 docker 搜索可体验远程候选保存，改名为 docker.svg 可模拟同名冲突；保存成功模拟关闭候选组并返回仓库。上传可选择本地文件（仅读取文件名和大小）或填写原图链接。管理菜单中的来源管理已加入第五轮列表、添加/编辑和来源浏览交互。第六轮回收站支持模拟移入、恢复、永久删除和清空。第七轮待处理中心支持三类问题和模拟处理，第八轮通知中心支持历史分页、未读筛选、详情及已读操作。第九轮完整性检查及重复检测使用独立菜单入口、模拟结果及回收站交互。所有业务均为示例，不接后端。高级搜索仍为上一阶段占位，正式 v0.33 入口位置与展开方式待专题原型统一修正。
 
 ```html
 <!doctype html>
@@ -186,7 +186,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PIR · 第八轮通知中心原型</title>
+<title>PIR · 第九轮检查与重复检测原型</title>
 <style>
 :root { --bg:#f7f8fa;--surface:#ffffff;--border:#e4e7eb;--text:#1f2937;--muted:#64748b;--accent:#5278a3;--hover:#eef2f6; color-scheme:light; }
 :root[data-theme="dark"] { --bg:#141517;--surface:#202226;--border:#34373d;--text:#e5e7eb;--muted:#9ca3af;--accent:#7c9ec5;--hover:#2b3037; color-scheme:dark; }
@@ -465,6 +465,28 @@ dialog::backdrop { background:rgb(0 0 0 / .28); }
 .notification-detail pre{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--hover);border-radius:6px;padding:10px;font-size:12px;max-height:220px;overflow:auto;}
 .notification-copy-row{display:flex;justify-content:flex-end;}
 @media(max-width:599px){.notification-row{gap:7px;}.notification-tabs button{padding:6px 8px;}.notification-tools .prototype-note{font-size:11px;}.notification-row .icon-button{width:28px;}}
+
+/* 第九轮：手动完整性检查和重复图标检测。 */
+#duplicate-dialog{width:min(720px,calc(100% - 32px));}
+.check-body{display:grid;gap:12px;padding-top:12px;max-height:65dvh;overflow:auto;}
+.check-summary-row{display:flex;justify-content:space-between;gap:12px;font-size:13px;padding:5px 0;}
+.check-group{display:grid;gap:8px;padding:12px 0;border-bottom:1px solid var(--border);}
+.check-group:last-child{border-bottom:0;}
+.check-group-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;}
+.check-group-head details{margin-left:auto;font-size:11px;color:var(--muted);max-width:100%;overflow-wrap:anywhere;}
+.check-group-head summary{cursor:pointer;text-align:right;}
+.check-group-head code{display:block;padding:6px 0;user-select:all;}
+.duplicate-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px;}
+.duplicate-card{height:auto;min-height:174px;display:flex;flex-direction:column;align-items:stretch;padding:6px;gap:5px;}
+.duplicate-card .card-body{height:112px;width:100%;position:relative;}
+.duplicate-card .icon-preview svg{width:48px;height:48px;}
+.duplicate-card .duplicate-spec{font-size:11px;color:var(--muted);text-align:center;min-height:15px;}
+.duplicate-card .duplicate-buttons{display:flex;justify-content:space-evenly;border-top:1px solid var(--border);padding-top:3px;}
+.duplicate-card .duplicate-buttons button{font-size:11px;border:0;background:transparent;padding:6px 4px;}
+.duplicate-card .duplicate-buttons .danger{color:#c24141;}
+.check-result-head{display:flex;align-items:center;justify-content:space-between;gap:8px;}
+#duplicate-confirm-submit{background:#b42332;color:white;border-color:#b42332;}
+@media(max-width:599px){#duplicate-dialog{width:100%;max-width:none;}.duplicate-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;}.duplicate-card .card-body{height:112px;}.duplicate-card .duplicate-buttons button{font-size:10px;}.check-group-head details{max-width:100%;}}
 </style>
 </head>
 <body>
@@ -653,6 +675,10 @@ dialog::backdrop { background:rgb(0 0 0 / .28); }
  <div class="pending-dialog-body" id="pending-dialog-body"></div>
  <div class="pending-dialog-footer" id="pending-dialog-footer"></div>
 </dialog>
+
+<dialog class="operation-dialog" id="integrity-dialog" aria-labelledby="integrity-title"><div class="sheet-head"><div><strong id="integrity-title">完整性检查</strong></div><button type="button" class="icon-button" data-close="integrity-dialog" aria-label="关闭">×</button></div><div class="check-body" id="integrity-body"></div><div class="dialog-footer" id="integrity-footer"></div></dialog>
+<dialog class="operation-dialog" id="duplicate-dialog" aria-labelledby="duplicate-title"><div class="sheet-head"><div><strong id="duplicate-title">重复图标检测</strong></div><button type="button" class="icon-button" data-close="duplicate-dialog" aria-label="关闭">×</button></div><div class="check-body"><div class="check-result-head"><span id="duplicate-count" class="prototype-note"></span><button type="button" class="small-button" id="duplicate-refresh">重新检测</button></div><div id="duplicate-groups"></div><p id="duplicate-status" class="prototype-note" role="status">按示例数据库 Hash 分组；不重新验证文件内容。</p></div></dialog>
+<dialog class="operation-dialog" id="duplicate-confirm" aria-labelledby="duplicate-confirm-title"><div class="sheet-head"><div><strong id="duplicate-confirm-title">移入回收站</strong></div><button type="button" class="icon-button" data-close="duplicate-confirm" aria-label="关闭">×</button></div><p id="duplicate-confirm-text" class="trash-confirm-text"></p><p class="trash-confirm-note">该图标已有的稳定链接将暂时无法正常访问；其他同组图标及其链接不变。</p><div class="dialog-footer"><button type="button" data-close="duplicate-confirm">取消</button><button type="button" id="duplicate-confirm-submit" class="danger">确认移入</button></div></dialog>
 <dialog id="source-menu-dialog" aria-labelledby="source-menu-name"><div class="sheet-head"><div><strong id="source-menu-name"></strong></div><button type="button" class="icon-button" data-close="source-menu-dialog" aria-label="关闭">×</button></div><div class="source-menu sheet-actions" id="source-menu-actions"></div></dialog>
 <dialog class="operation-dialog" id="source-form-dialog" aria-labelledby="source-form-title"><div class="sheet-head"><div><strong id="source-form-title"></strong></div><button type="button" class="icon-button" data-close="source-form-dialog" aria-label="关闭">×</button></div>
 <div class="upload-tabs" id="source-type-tabs"><button type="button" data-source-type="git" aria-pressed="true">Git 仓库</button><button type="button" data-source-type="resolver" aria-pressed="false">URL 解析器</button></div>
@@ -680,7 +706,7 @@ dialog::backdrop { background:rgb(0 0 0 / .28); }
   </div>
   <div id="feedback" role="status"></div>
 </dialog>
-<dialog id="manage-dialog" aria-labelledby="manage-title"><div class="sheet-head"><div><strong id="manage-title">管理</strong><small>布局原型 · 非真实管理入口</small></div><button class="icon-button" type="button" data-close="manage-dialog" aria-label="关闭"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div><div class="sheet-actions"><button type="button" data-entry="来源管理">来源管理</button><button type="button" data-entry="通知中心">通知中心<span id="notification-menu-count" class="notification-menu-count" hidden></span></button><button type="button" data-entry="待处理中心">待处理中心</button><button type="button" data-entry="回收站">回收站</button><button type="button" data-entry="手动检查">手动检查</button><button type="button" data-entry="系统设置">系统设置</button><button type="button" data-entry="切换主题">切换主题</button></div><p class="prototype-note" id="manage-feedback" role="status"></p></dialog>
+<dialog id="manage-dialog" aria-labelledby="manage-title"><div class="sheet-head"><div><strong id="manage-title">管理</strong><small>布局原型 · 非真实管理入口</small></div><button class="icon-button" type="button" data-close="manage-dialog" aria-label="关闭"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div><div class="sheet-actions"><button type="button" data-entry="来源管理">来源管理</button><button type="button" data-entry="通知中心">通知中心<span id="notification-menu-count" class="notification-menu-count" hidden></span></button><button type="button" data-entry="待处理中心">待处理中心</button><button type="button" data-entry="回收站">回收站</button><button type="button" data-entry="完整性检查">完整性检查</button><button type="button" data-entry="重复图标检测">重复图标检测</button><button type="button" data-entry="系统设置">系统设置</button><button type="button" data-entry="切换主题">切换主题</button></div><p class="prototype-note" id="manage-feedback" role="status"></p></dialog>
 <dialog id="advanced-dialog" aria-labelledby="advanced-title"><div class="sheet-head"><div><strong id="advanced-title">高级搜索</strong><small>字段依据正式 PRD，交互待细化</small></div><button class="icon-button" type="button" data-close="advanced-dialog" aria-label="关闭"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div><form id="advanced-form" class="prototype-form"><label>名称<input name="name"></label><label>域名<input name="domain"></label><label>关键词<input name="keywords"></label><label>描述<input name="description"></label><label class="compact-letter">首字母（本地浏览筛选示意，不是 Search 字段）<select id="compact-letter"><option value="">全部</option><option value="A">A</option><option value="B">B</option><option value="C">C</option><option value="D">D</option><option value="E">E</option><option value="F">F</option><option value="G">G</option><option value="H">H</option><option value="I">I</option><option value="J">J</option><option value="K">K</option><option value="L">L</option><option value="M">M</option><option value="N">N</option><option value="O">O</option><option value="P">P</option><option value="Q">Q</option><option value="R">R</option><option value="S">S</option><option value="T">T</option><option value="U">U</option><option value="V">V</option><option value="W">W</option><option value="X">X</option><option value="Y">Y</option><option value="Z">Z</option><option value="#">#</option></select></label><p class="prototype-note">当前仅演示结构，未实现真实统一 Search；筛选与搜索关系待专题核对。</p><div class="dialog-footer"><button type="reset">重置</button><button type="submit" class="primary">完成</button></div></form></dialog>
 <dialog id="notice-dialog" aria-labelledby="notice-title"><div class="sheet-head"><div><strong id="notice-title"></strong><small>入口位置示意，业务界面尚未设计。</small></div><button class="icon-button" type="button" data-close="notice-dialog" aria-label="关闭"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div></dialog>
 <dialog class="operation-dialog" id="edit-dialog" aria-labelledby="edit-title">
@@ -753,7 +779,7 @@ document.querySelector("#advanced").addEventListener("click",()=>advancedDialog.
 document.querySelector("#advanced-form").addEventListener("submit",e=>{e.preventDefault();advancedDialog.close();});
 document.querySelector("#advanced-form").addEventListener("reset",()=>{demoLetter="";applyDemoBrowse();});
 document.querySelectorAll("[data-close]").forEach(b=>b.addEventListener("click",()=>document.getElementById(b.dataset.close).close()));
-document.querySelectorAll("[data-entry]").forEach(b=>b.addEventListener("click",()=>{if(b.dataset.entry==="切换主题"){document.querySelector("#theme").click();manageDialog.close();}else{manageDialog.close();if(b.dataset.entry==="来源管理")showSourcePage();else if(b.dataset.entry==="回收站")showTrashPage();else if(b.dataset.entry==="待处理中心")showPendingPage();else if(b.dataset.entry==="通知中心")showNotificationPage();else showNotice(b.dataset.entry);}}));
+document.querySelectorAll("[data-entry]").forEach(b=>b.addEventListener("click",()=>{if(b.dataset.entry==="切换主题"){document.querySelector("#theme").click();manageDialog.close();}else{manageDialog.close();if(b.dataset.entry==="来源管理")showSourcePage();else if(b.dataset.entry==="回收站")showTrashPage();else if(b.dataset.entry==="待处理中心")showPendingPage();else if(b.dataset.entry==="通知中心")showNotificationPage();else if(b.dataset.entry==="完整性检查")openIntegrityCheck();else if(b.dataset.entry==="重复图标检测")openDuplicateCheck();else showNotice(b.dataset.entry);}}));
 document.getElementById("notifications").addEventListener("click",showNotificationPage);
 
 
@@ -772,6 +798,7 @@ function renderDetails(card){
   const entries=[["文件格式",format],["文件大小",format==="SVG"?"2.4 KB（示例）":"18.6 KB（示例）"]];
   if(format!=="SVG")entries.push(["图标尺寸","512 × 512（示例）"]);
   if(!remote)entries.push(["Icon ID","I_demo-"+card.dataset.index]);
+  if(!trash&&card.dataset.missing==="true"){entries.splice(1,format==="SVG"?1:2);entries.push(["原文件状态","缺失"]);}
   if(trash){entries.push(["移入时间",demoDate(card.dataset.trashedAt)],["保留状态",card.dataset.expired==="true"?"已超过保留期":"保留期内"],["原文件状态",card.dataset.missing==="true"?"缺失":"正常"]);if(card.dataset.missing==="true")entries.splice(1,format==="SVG"?1:2);}
   entries.forEach(([k,v])=>{const row=document.createElement("div"),dt=document.createElement("dt"),dd=document.createElement("dd");dt.textContent=k;dd.textContent=v;row.append(dt,dd);fields.append(row);});
   detail.replaceChildren(preview,title,sub,fields);
@@ -1154,6 +1181,66 @@ $s("notification-read-all").addEventListener("click",()=>{demoNotificationItems.
 $s("notification-read-one").addEventListener("click",()=>{if(notificationSelected)markDemoNotificationRead(notificationSelected);notificationDetail.close();});
 refreshDemoNotificationBadge();
 
+
+/* 第九轮：检查结果为模拟数据，不扫描真实文件、不调用真实 API。 */
+const integrityDialog=$s("integrity-dialog"),duplicateDialog=$s("duplicate-dialog"),duplicateConfirm=$s("duplicate-confirm");
+let duplicateTarget=null;
+function openIntegrityCheck(){
+ const body=$s("integrity-body"),footer=$s("integrity-footer");
+ body.replaceChildren(pendingNode("p","trash-confirm-text","检查已保存的图标与本地文件是否一致，并发现未关联图标对象的文件。"),pendingNode("p","prototype-note","检查不会自动删除、替换或导入正式文件。"));
+ footer.replaceChildren(makeButton("关闭",()=>integrityDialog.close()),makeButton("开始检查",renderIntegrityResult,true));
+ integrityDialog.showModal();
+}
+function renderIntegrityResult(){
+ const body=$s("integrity-body"),footer=$s("integrity-footer");
+ body.replaceChildren(pendingNode("strong","","检查已完成（模拟）"));
+ [["新发现原文件缺失",2],["文件存在状态已恢复",1],["发现未知文件",3]].forEach(([label,num])=>{const row=pendingNode("div","check-summary-row");row.append(pendingNode("span","",label),pendingNode("strong","",String(num)));body.append(row);});
+ body.append(pendingNode("p","prototype-note","需要人工处理的问题由待处理中心统一管理。示例统计不是当前待处理总数，不修改待处理记录。"));
+ footer.replaceChildren(makeButton("关闭",()=>integrityDialog.close()),makeButton("前往待处理中心",()=>{integrityDialog.close();showPendingPage();},true));
+}
+function duplicateDemoSeed(){
+ const groups=[{base:"0",hash:"a84c"+"0".repeat(56)+"9f20",copies:[["docker-blue.svg","HD-Icons",false],["docker-original.svg","本地上传",false]]},{base:"1",hash:"6db2"+"0".repeat(56)+"4e81",copies:[["github-duplicate.png","本地上传",true]]}];
+ groups.forEach((group,g)=>{
+  const base=cards.find(c=>c.dataset.index===group.base);if(!base)return;
+  base.dataset.demoHash=group.hash;
+  group.copies.forEach(([name,source,missing],i)=>{
+   const c=base.cloneNode(true);c.dataset.index="duplicate-"+g+"-"+i;c.dataset.origin="local";c.dataset.state="active";c.dataset.demoHash=group.hash;c.dataset.missing=String(missing);
+   const fn=c.querySelector(".filename"),sn=c.querySelector(".source");fn.textContent=name;fn.title=name;sn.textContent=source;sn.title=source;
+   const s=demoSources.find(x=>x.name===source);if(s)c.dataset.sourceId=s.id;else delete c.dataset.sourceId;
+   if(missing)c.querySelector(".icon-preview").innerHTML=missingIcon;
+   c.querySelector(".card-body").setAttribute("aria-label","查看 "+name);c.querySelector(".card-actions").setAttribute("aria-label",name+" 快捷操作");c.querySelector(".card-body").addEventListener("click",()=>openSheet(c,inputType!=="touch"));c.querySelectorAll("[data-action]").forEach(btn=>btn.addEventListener("click",()=>action(c,btn.dataset.action)));
+   cards.push(c);document.querySelector("#gallery-page .icon-grid").append(c);
+  });
+ });
+ applyDemoBrowse();
+}
+function duplicateGroups(){
+ const groups=new Map();
+ cards.filter(c=>c.dataset.origin==="local"&&c.dataset.state!=="trashed"&&c.dataset.demoHash).forEach(c=>{const key=c.dataset.demoHash;if(!groups.has(key))groups.set(key,[]);groups.get(key).push(c);});
+ return [...groups].filter(([,items])=>items.length>=2);
+}
+function renderDuplicates(){
+ const root=$s("duplicate-groups"),groups=duplicateGroups();
+ root.replaceChildren();$s("duplicate-count").textContent="发现 "+groups.length+" 组 · "+groups.reduce((n,[,items])=>n+items.length,0)+" 个图标";
+ if(!groups.length){const empty=pendingNode("div","pending-empty");empty.append(pendingNode("strong","","未发现重复图标"));root.append(empty);return;}
+ groups.forEach(([hash,items],i)=>{
+  const group=pendingNode("section","check-group"),head=pendingNode("div","check-group-head"),hashDetail=pendingNode("details");
+  hashDetail.append(pendingNode("summary","",hash.slice(0,4)+"…"+hash.slice(-4)),pendingNode("code","",hash));head.append(pendingNode("strong","","重复组 "+(i+1)),pendingNode("span","prototype-note",items.length+" 个"),hashDetail);group.append(head);
+  const grid=pendingNode("div","duplicate-grid");
+  items.forEach(original=>{
+   const card=original.cloneNode(true);card.hidden=false;card.classList.add("duplicate-card");card.querySelector(".local-mark")?.remove();card.querySelector(".card-actions")?.remove();
+   const body=card.querySelector(".card-body");body.addEventListener("click",()=>openSheet(original,true));
+   const name=original.querySelector(".filename").textContent,format=name.split(".").pop().toUpperCase();
+   const spec=pendingNode("div","duplicate-spec",original.dataset.missing==="true"?"原文件缺失":format+" · "+(format==="SVG"?"2.4 KB":"18.6 KB"));
+   const actions=pendingNode("div","duplicate-buttons");const view=makeButton("查看详情",()=>openSheet(original,true)),trash=makeButton("移入回收站",()=>{duplicateTarget=original;$s("duplicate-confirm-text").textContent="确定将 "+name+" 移入回收站？";duplicateConfirm.showModal();});trash.className="danger";actions.append(view,trash);card.append(spec,actions);grid.append(card);
+  });group.append(grid);root.append(group);
+ });
+}
+function openDuplicateCheck(){renderDuplicates();$s("duplicate-status").textContent="按示例数据库 Hash 分组；不重新验证文件内容。";duplicateDialog.showModal();}
+$s("duplicate-refresh").addEventListener("click",()=>{renderDuplicates();$s("duplicate-status").textContent="已重新读取当前模拟检测结果。";});
+$s("duplicate-confirm-submit").addEventListener("click",()=>{if(!duplicateTarget)return;const name=duplicateTarget.querySelector(".filename").textContent;duplicateConfirm.close();moveToTrash(duplicateTarget);duplicateTarget=null;renderDuplicates();$s("duplicate-status").textContent=name+" 已模拟移入回收站，重复组已更新。";});
+duplicateDemoSeed();
+
 function openSheet(card,showDetail=false){
   current=card; if(!sheet.open)trigger=document.activeElement;
   const remote=card.dataset.origin==="remote",trash=card.dataset.origin==="trash";
@@ -1325,6 +1412,22 @@ sheet.addEventListener("close",()=>{if(trigger&&trigger.isConnected)trigger.focu
 
 原型可从全局通知按钮或管理菜单进入，体验全部/未读、单条/全部已读、详情、技术详情复制与分页；事件和状态为内存模拟，不接 API，不模拟真实 Writer 或 Retention。SVG 为布局参考，非浏览器实测截图。
 
+### 6.5 完整性检查与重复图标检测【已认可方向】
+
+依据 [正式 PRD](../../PRD2.0/Personal_Icon_Repository_2.0_PRD_v0.5_正式实现基线.md) 的完整性检查、Filename / Hash / 对象身份，H-001～H-003 及 [Phase V 本地图标重复检测专项报告](Phase_V_本地图标重复检测_手动_功能设计报告.md)。
+
+![检查与重复检测视觉参考](PIR_Web_UI_原型/检查与重复检测预览.svg)
+
+- 两个独立功能，分别从管理菜单的“完整性检查”和“重复图标检测”直接进入，不增加检查类型选择层。本轮用户确认将 Phase V 原定的主页面头部独立重复检测按钮收纳至管理菜单；专项报告同步修正入口，不改变重复检测业务规则。
+- 完整性检查复用 POST /api/scans。弹层说明检查不会自动删除、导入、替换或移入回收站；开始检查后禁用重复提交，真实完成后展示 missing（本次新发现的原文件缺失）、recovered（文件存在状态恢复）、unknown_files（本次发现的未知文件）及关闭/前往待处理中心入口。失败只展示真实错误。三个统计均为 0 不代表全库无待处理事项；刷新真实 Pending 数量及通知角标，不另建检查历史、进度系统或检查配置。不重新计算全库 Hash，不负责缩略图重建，仍由现有机制负责。
+- 重复检测仅手动触发，依据数据库 active 图标的已存 SHA-256 content_hash 分组，仅展示至少两个不同 Icon ID 的组。包含原文件缺失对象时明确标记、缺失的大小不伪造，不声称已重新验证内容。复用拟定 GET /api/icons/duplicates；无定时、自动合并、自动删除、忽略表、视觉相似检测及额外通知/Pending。
+- 结果使用可滚动模态框，复用图标卡片和网格，按组展示数量、可展开的完整 Hash、缩略图、文件名、Source.name、格式、大小与缺失状态；仅提供查看详情和逐个移入回收站。无默认选中/推荐保留项；保留所有图标只需关闭，不需要“保持独立”操作。手机底部弹层两列，宽屏响应式网格。
+- 移入回收站前明确确认，使用现有 Trash API，保留可恢复生命周期；告知该对象原稳定链接暂不可正常访问、其他对象不变。成功后重新请求分组，少于两个 active 对象的组不再显示；失败保留当前真实状态并反馈。无批量全部删除、永久删除及合并入口。无重复显示“未发现重复图标”，查询失败不显示虚假空结果。
+
+**实现缺口（仅记录，不施工）：** 现有 checks.js 仍使用旧 Git Library /api/checks 和 duplicate-ignore 流程；/api/scans 已可用，Phase V /api/icons/duplicates 及对应实施任务尚未完成/纳入正式清单。完整性扫描仅在 available 转 missing 时上报，手动移除 Pending 后持续 missing 的对象可能不能再次报告，与 Pending 的再次发现规则不一致，实施时核对并修复；不通过 UI 人为增加记录。
+
+原型从管理菜单进入，完整性检查显示固定示例统计（不改变待处理数据），重复检测以同一原型仓库的示例 Hash 分组，逐个移入回收站复用现有模拟状态与回收站，查看详情复用原弹层；关闭不保存忽略记录。所有操作为内存模拟，真实 API、执行中/失败状态不接入。SVG 为布局参考，非浏览器实测截图。
+
 ## 7. UI 与业务职责隔离
 
 【已认可方向】UI 表现部分独立，不能因后端开发随意改变。保持现有轻量化产品方向。
@@ -1394,6 +1497,8 @@ UI 表现层（模板 / 样式 / 组件 / 响应式）
 - [ ] 待处理 API 展示字段、失败 context 保留、毫秒时间格式及 Local Candidate 修复能力核对。
 - [x] 通知中心统一历史列表、全部/未读、详情、已读操作、分页和角标方向（未实施）。
 - [ ] 通知前端旧字段、毫秒时间、历史分页及统一入口的接入缺口（R-011）。
+- [x] 完整性检查、重复检测独立菜单入口、结果弹层及单个移入回收站方向（未实施）。
+- [ ] 旧检查前端、重复检测 API/任务及持续缺失重新报告的接入缺口。
 - [ ] 其余页面、弹层、状态和错误反馈的设计。
 - [ ] UI 代码隔离边界、原型交付形式及视觉回归验收规范。
 
