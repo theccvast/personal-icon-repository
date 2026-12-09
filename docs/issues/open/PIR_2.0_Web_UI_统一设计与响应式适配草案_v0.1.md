@@ -1,7 +1,7 @@
 # PIR 2.0 Web UI 统一设计与响应式适配草案 v0.1
 
 > 文档角色：开放问题 / 后续设计方案（issues/open）
-> 日期：2026-12-08（2026-12-09 更新至第十三轮整体设计审阅第二轮修正）
+> 日期：2026-12-08（2026-12-09 更新至第十三轮整体设计复审修正）
 > 状态：讨论草案；第十三轮整体设计与原型待用户验收。正式实现基线仍待确认。
 > 范围：PIR 2.0 管理 Web UI，覆盖电脑、平板、手机；浏览器扩展本体暂不纳入本轮重设计。
 > 关联：[2.0 PRD v0.5](../../PRD2.0/Personal_Icon_Repository_2.0_PRD_v0.5_正式实现基线.md)、[详细实现任务清单](../../tasks/active/Personal_Icon_Repository_2.0_详细实现任务清单_v1.0.md)、[Phase R 管理 UI 复查报告](Phase_R_Management_UI_复查与补齐方案报告.md)。
@@ -1265,28 +1265,28 @@ function writeDemoIcon(name,asset,{target=findDemoName(name),sourceId}={}){
  }
  return card;
 }
-async function demoAssetFromFile(file){
- const header=new Uint8Array(await file.slice(0,32).arrayBuffer());
- const tag=(start,end)=>String.fromCharCode(...header.slice(start,end));
- const signature=tag(0,4);
- let format;
- if(signature==="\x89PNG")format="PNG";
- else if(header[0]===255&&header[1]===216&&header[2]===255)format="JPEG";
- else if(["GIF87a","GIF89a"].includes(tag(0,6)))format="GIF";
- else if(signature==="RIFF"&&tag(8,12)==="WEBP")format="WEBP";
- else if(signature==="\x00\x00\x01\x00")format="ICO";
- else if(tag(4,8)==="ftyp"&&["avif","avis"].some(brand=>tag(8,12)===brand||tag(16,32).includes(brand)))format="AVIF";
- else{
-  const xml=new DOMParser().parseFromString(await file.text(),"image/svg+xml");
-  if(xml.documentElement.localName==="svg")format="SVG";
- }
- if(!format)return null;
- const asset={format,bytes:file.size};
- if(format!=="SVG"){
-  const bitmap=await createImageBitmap(file).catch(()=>null);
-  if(bitmap){asset.width=bitmap.width;asset.height=bitmap.height;bitmap.close();}
- }
- return asset;
+async function demoAssetFromFile(file, name){
+ try{
+  const bytes=file.size;
+  if(/\.svg$/i.test(name)){
+   const xml=new DOMParser().parseFromString(await file.text(),"image/svg+xml");
+   return xml.documentElement.localName==="svg"?{format:"SVG",bytes}:null;
+  }
+  const header=new Uint8Array(await file.slice(0,32).arrayBuffer());
+  const tag=(start,end)=>String.fromCharCode(...header.slice(start,end));
+  const signature=tag(0,4);
+  let format;
+  if(signature==="\x89PNG")format="PNG";
+  else if(header[0]===255&&header[1]===216&&header[2]===255)format="JPEG";
+  else if(["GIF87a","GIF89a"].includes(tag(0,6)))format="GIF";
+  else if(signature==="RIFF"&&tag(8,12)==="WEBP")format="WEBP";
+  else if(signature==="\x00\x00\x01\x00")format="ICO";
+  else if(tag(4,8)==="ftyp"&&["avif","avis"].some(brand=>tag(8,12)===brand||tag(16,32).includes(brand)))format="AVIF";
+  if(!format)return null;
+  const bitmap=await createImageBitmap(file);
+  const {width,height}=bitmap;bitmap.close();
+  return {format,bytes,width,height};
+ }catch(e){return null;}
 }
 function demoCandidateCopy(original){
  const card=original.cloneNode(true);setDemoAsset(card,demoAsset(original));card.hidden=false;
@@ -1467,10 +1467,10 @@ document.querySelector("#edit-form").addEventListener("submit",e=>{
 });
 document.querySelector("#saved-copy").addEventListener("click",()=>copyDemo(savedLink,document.querySelector("#saved-feedback")));
 const uploadDialog=document.querySelector("#upload-dialog"),fileList=document.querySelector("#file-list"),uploadFeedback=document.querySelector("#upload-feedback"),uploadOverwrite=document.querySelector("#upload-overwrite"),uploadSubmit=document.querySelector("#upload-submit-demo");
-let uploadTab="file",demoFiles=[],uploadConflicts=[],uploadBusy=false;
+let uploadTab="file",demoFiles=[],uploadConflicts=[],uploadValidation=null;
 function setUploadFeedback(message){uploadFeedback.textContent=message;uploadFeedback.hidden=!message;}
-function clearUploadConflict(){uploadConflicts=[];uploadOverwrite.checked=false;document.querySelector("#upload-overwrite-row").hidden=true;setUploadFeedback("");updateUploadButton();}
-function updateUploadButton(){uploadSubmit.textContent=uploadOverwrite.checked?"确认覆盖":uploadTab==="file"?"上传 "+demoFiles.length+" 个图标":"导入图标";uploadSubmit.disabled=uploadBusy||(uploadTab==="file"?!demoFiles.length:!document.querySelector("#import-url").value.trim())||(uploadConflicts.length>0&&!uploadOverwrite.checked);uploadSubmit.classList.toggle("danger",uploadOverwrite.checked);}
+function clearUploadConflict(){uploadValidation=null;uploadConflicts=[];uploadOverwrite.checked=false;document.querySelector("#upload-overwrite-row").hidden=true;setUploadFeedback("");updateUploadButton();}
+function updateUploadButton(){uploadSubmit.textContent=uploadValidation?"正在校验…":uploadOverwrite.checked?"确认覆盖":uploadTab==="file"?"上传 "+demoFiles.length+" 个图标":"导入图标";uploadSubmit.disabled=!!uploadValidation||(uploadTab==="file"?!demoFiles.length:!document.querySelector("#import-url").value.trim())||(uploadConflicts.length>0&&!uploadOverwrite.checked);uploadSubmit.classList.toggle("danger",uploadOverwrite.checked);}
 function renderFiles(){fileList.replaceChildren();demoFiles.forEach((file,index)=>{const li=document.createElement("li"),meta=document.createElement("div"),name=document.createElement("span"),size=document.createElement("small");name.textContent=file.name;size.textContent=demoSize(file.size);meta.append(name,size);const remove=makeButton("×",()=>{demoFiles.splice(index,1);renderFiles();clearUploadConflict();});remove.setAttribute("aria-label","移除 "+file.name);li.append(meta,remove);fileList.append(li);});document.querySelector("#file-count").textContent="已选择 "+demoFiles.length+" 个文件";updateUploadButton();}
 function addFiles(files){demoFiles.push(...files);renderFiles();clearUploadConflict();}
 function switchUpload(tab){uploadTab=tab;document.querySelector("#file-panel").hidden=tab!=="file";document.querySelector("#url-panel").hidden=tab!=="url";document.querySelectorAll("[data-tab]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.tab===tab)));clearUploadConflict();}
@@ -1483,20 +1483,22 @@ document.querySelector("#clear-files").addEventListener("click",()=>{demoFiles=[
 const dropArea=document.querySelector("#drop-area");dropArea.addEventListener("dragover",e=>{e.preventDefault();dropArea.classList.add("dragging");});dropArea.addEventListener("dragleave",()=>dropArea.classList.remove("dragging"));dropArea.addEventListener("drop",e=>{e.preventDefault();dropArea.classList.remove("dragging");addFiles(e.dataTransfer.files);});
 ["#import-url","#import-name"].forEach(id=>document.querySelector(id).addEventListener("input",clearUploadConflict));
 document.querySelectorAll("[data-suggest]").forEach(b=>b.addEventListener("click",()=>{clearUploadConflict();try{const u=new URL(document.querySelector("#import-url").value);if(!["http:","https:"].includes(u.protocol))throw Error();if(b.dataset.suggest==="site"){setUploadFeedback("网站名称建议由现有后端接口生成；原型不自行推断。");return;}const name=decodeURIComponent(u.pathname.split("/").pop());if(!/\.[^.]+$/.test(name)){setUploadFeedback("无法从地址识别文件名，请手动填写。");return;}document.querySelector("#import-name").value=name;}catch(e){setUploadFeedback("请输入有效的 HTTP(S) 原图地址。");}}));
-uploadOverwrite.addEventListener("change",updateUploadButton);
+uploadOverwrite.addEventListener("change",()=>{uploadValidation=null;updateUploadButton();});
 document.querySelector("#upload-form").addEventListener("submit",async e=>{
-  e.preventDefault();if(uploadBusy)return;let names=demoFiles.map(f=>f.name);
+  e.preventDefault();if(uploadValidation)return;let names=demoFiles.map(f=>f.name);
   if(uploadTab==="url"){try{const u=new URL(document.querySelector("#import-url").value);if(!["http:","https:"].includes(u.protocol))throw Error();names=[document.querySelector("#import-name").value.trim()||decodeURIComponent(u.pathname.split("/").pop())];}catch(e){setUploadFeedback("请输入有效的 HTTP(S) 原图地址。");return;}}
   if(names.some(n=>!validDemoName(n))){setUploadFeedback("存在不支持的文件名或格式（模拟检查），请修正后重试。");return;}
   if(new Set(names.map(n=>n.toLowerCase())).size!==names.length){setUploadFeedback("本批文件存在同名，整批拒绝，请移除重复项。");return;}
   const targets=names.map(n=>findDemoName(n));
   const conflicts=names.filter((_,i)=>targets[i]);if(conflicts.length&&!uploadOverwrite.checked){uploadConflicts=conflicts;setUploadFeedback("同名冲突："+conflicts.join("、")+"。请移除冲突文件、修改导入文件名或明确确认覆盖。");document.querySelector("#upload-overwrite-row").hidden=false;updateUploadButton();return;}
-  uploadBusy=true;updateUploadButton();
-  const assets=uploadTab==="file"?await Promise.all(demoFiles.map(file=>file.asset||demoAssetFromFile(file))):[{}];
+  const validation={};uploadValidation=validation;setUploadFeedback("");updateUploadButton();
+  const assets=uploadTab==="file"?await Promise.all(demoFiles.map(file=>file.asset||demoAssetFromFile(file,file.name))):[{}];
+  if(uploadValidation!==validation||!uploadDialog.open)return;
+  uploadValidation=null;
   const invalid=names.filter((_,i)=>!assets[i]);
-  if(invalid.length){uploadBusy=false;updateUploadButton();setUploadFeedback("无法识别图标格式："+invalid.join("、"));return;}
+  if(invalid.length){updateUploadButton();setUploadFeedback("无法读取图标内容："+invalid.join("、"));return;}
   const written=names.map((name,i)=>writeDemoIcon(name,assets[i],{target:targets[i]}));
-  uploadBusy=false;demoFiles=[];uploadDialog.close();showGallery();returnBrowse();
+  demoFiles=[];uploadDialog.close();showGallery();returnBrowse();
   showDemoWriteResult(written);
 });
 
@@ -1616,6 +1618,8 @@ seedTrash();
 
 /* 第七轮：待处理中心原型。数据为本地模拟，不连接真实 API。 */
 const pendingPage=$s("pending-page"),pendingList=$s("pending-list"),pendingDialog=$s("pending-dialog"),pendingBody=$s("pending-dialog-body"),pendingFooter=$s("pending-dialog-footer");
+const demoUnknownFiles=new Set(["a2/custom-icon.svg"]);
+let nextDemoPendingId=105;
 let pendingItems=[
  {id:101,kind:"thumbnail_failed",issue_key:"I_demo-0",context:{icon_id:"I_demo-0",filename:"docker.svg"},actions:["regenerate_thumbnail","dismiss"],attempt_count:2,last_error:"WebP 缩略图生成失败：示例编码错误",created_at:Date.now()-3600000,last_attempt_at:Date.now()-1800000,failNext:true},
  {id:102,kind:"icon_missing",issue_key:"I_demo-1",context:{icon_id:"I_demo-1",filename:"github.png",source_url:"https://assets.example.test/github.png"},actions:["restore_from_source","upload_replace","search_candidate","trash","dismiss"],attempt_count:0,last_error:null,created_at:Date.now()-7200000,last_attempt_at:null},
@@ -1628,7 +1632,7 @@ const pendingKindInfo={
  unknown_file:{title:"未知文件",icon:"<svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'><path d='M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z'/><path d='M14 2v6h6M10 13a2 2 0 1 1 3 1.7c-.7.4-1 .8-1 1.3m0 3h.01'/></svg>",primary:"处理"}
 };
 const pendingOrder=["thumbnail_failed","icon_missing","unknown_file"];
-let pendingCurrent=null,pendingCandidateId=null,pendingConfirmAction=null,pendingSelectedFile=null,pendingSearchQuery="",pendingCandidates=[];
+let pendingCurrent=null,pendingCandidateId=null,pendingConfirmAction=null,pendingSearchQuery="",pendingCandidates=[];
 const pendingIcon=item=>cards.find(c=>c.dataset.origin==="local"&&demoId(c)===item.context.icon_id);
 function pendingName(item){
  const card=pendingIcon(item);
@@ -1636,6 +1640,7 @@ function pendingName(item){
 }
 pendingItems.filter(item=>item.kind==="icon_missing").forEach(item=>{
  const card=pendingIcon(item);setDemoAsset(card,demoAsset(card),true);
+ if(item.context.source_url)card.dataset.demoSourceUrl=item.context.source_url;
 });
 function pendingTime(ms){return ms?new Date(ms).toLocaleString("zh-CN",{year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hour12:false}):"—";}
 function pendingActionNames(item){return Array.isArray(item.actions)?item.actions.filter(action=>action!=="dismiss"):[];}
@@ -1695,7 +1700,7 @@ function pendingFooterButtons(cancelLabel,confirmLabel,fn,danger,enabled=true){
  if(confirmLabel){const confirm=pendingButton(confirmLabel,fn,"primary"+(danger?" danger":""));confirm.disabled=!enabled;pendingFooter.append(confirm);}
 }
 function openPendingDialog(item,mode){
- pendingCurrent=item;pendingCandidateId=null;pendingSearchQuery="";pendingCandidates=[];pendingSelectedFile=null;
+ pendingCurrent=item;pendingCandidateId=null;pendingSearchQuery="";pendingCandidates=[];
  renderPendingDialog(mode);if(!pendingDialog.open)pendingDialog.showModal();
 }
 function renderPendingDialog(mode){
@@ -1764,17 +1769,18 @@ function renderPendingDialog(mode){
   const nameLabel=pendingNode("label","pending-file-field","最终文件名"),nameInput=pendingNode("input");nameInput.type="text";nameInput.value=pendingName(item);nameLabel.append(nameInput);
   const error=pendingNode("p","inline-error");error.hidden=true;error.setAttribute("role","alert");pendingBody.append(nameLabel,error);
   pendingFooterButtons("返回","确认替换",async ()=>{
-   const name=nameInput.value.trim(),selected=pendingSelectedFile;
+   const name=nameInput.value.trim(),selected=file.files[0];
+   if(!selected)return;
    if(!validDemoName(name)){error.textContent="请输入带受支持扩展名的单一文件名。";error.hidden=false;nameInput.focus();return;}
    if(findDemoName(name,pendingIcon(item))){error.textContent="该文件名已被占用，请修改名称。";error.hidden=false;nameInput.focus();return;}
-   confirm.disabled=true;file.disabled=true;nameInput.disabled=true;
-   const asset=await demoAssetFromFile(selected);
+   confirm.disabled=true;file.disabled=true;nameInput.disabled=true;error.hidden=true;
+   const asset=await demoAssetFromFile(selected,name);
    if(!pendingDialog.open||!pendingBody.contains(nameInput))return;
-   if(!asset){error.textContent="无法识别替换文件的图标格式。";error.hidden=false;confirm.disabled=false;file.disabled=false;nameInput.disabled=false;return;}
+   if(!asset){error.textContent="无法读取替换文件的图标内容，请重新选择。";error.hidden=false;confirm.disabled=false;file.disabled=false;nameInput.disabled=false;return;}
    runPendingAction("upload_replace",{name,asset});
-  },false,!!pendingSelectedFile);
+  },false,false);
   const confirm=pendingFooter.lastElementChild;
-  file.addEventListener("change",()=>{pendingSelectedFile=file.files[0]||null;confirm.disabled=!pendingSelectedFile;});
+  file.addEventListener("change",()=>{error.hidden=true;confirm.disabled=!file.files[0];});
   nameInput.addEventListener("input",()=>{error.hidden=true;});return;
  }
  if(mode==="confirm"){
@@ -1820,6 +1826,7 @@ function finishPendingConfirm(){
   }
   writeDemoIcon(name,{format:"SVG",bytes:1860});applyDemoBrowse();
  }
+ if(action==="import"||action==="delete")demoUnknownFiles.delete(item.context.path);
  const message={trash:"已移入回收站",import:"已导入为新的图标对象",delete:"未知文件已删除",dismiss:"待处理记录已移除，问题不一定解决"};
  pendingRemoveItem(message[action]||"操作完成");
 }
@@ -1848,7 +1855,7 @@ let demoNotificationItems=[
  [2,"core","publish_recovery_failed",{job_id:12},"发布恢复失败（示例）",1,76],
  [1,"integrity","icon_missing",{filename:"docker.png",icon_id:"I_f6a7b8c9"},"正式原图缺失",1,96]
 ].map(([id,category,event_type,context,technical_detail,is_read,hours])=>({id,category,event_type,result_code:"error",context:JSON.stringify(context),technical_detail,is_read,created_at:Date.now()-hours*3600000}));
-let notificationFilter="all",notificationPageNo=1,notificationSelected=null;
+let nextDemoNotificationId=9,notificationFilter="all",notificationPageNo=1,notificationSelected=null;
 const notificationPageSize=4;
 function notificationContext(item){try{const value=JSON.parse(item.context);return value&&typeof value==="object"&&!Array.isArray(value)?value:{};}catch(e){return {};}}
 function notificationLabels(item){return demoNotificationTypes[[item.category,item.event_type,item.result_code].join("/")]||[item.category,item.event_type];}
@@ -1921,11 +1928,35 @@ function openIntegrityCheck(){
  footer.replaceChildren(makeButton("关闭",()=>integrityDialog.close()),makeButton("开始检查",renderIntegrityResult,true));
  integrityDialog.showModal();
 }
+function scanDemoIntegrity(){
+ const createdAt=Date.now();
+ const alreadyReported=(kind,key)=>pendingItems.some(item=>item.kind===kind&&item.issue_key===key);
+ let missing=0;
+ for(const card of cards){
+  if(card.dataset.origin!=="local"||card.dataset.state==="trashed"||card.dataset.missing!=="true")continue;
+  const id=demoId(card);
+  if(alreadyReported("icon_missing",id))continue;
+  const sourceUrl=card.dataset.demoSourceUrl||null;
+  const context={icon_id:id,filename:demoName(card),source_url:sourceUrl};
+  const actions=["upload_replace","search_candidate","trash","dismiss"];
+  if(sourceUrl)actions.unshift("restore_from_source");
+  pendingItems.push({id:nextDemoPendingId++,kind:"icon_missing",issue_key:id,context,actions,attempt_count:0,created_at:createdAt});
+  demoNotificationItems.unshift({id:nextDemoNotificationId++,category:"integrity",event_type:"icon_missing",result_code:"error",context:JSON.stringify(context),is_read:0,created_at:createdAt});
+  missing++;
+ }
+ for(const path of demoUnknownFiles){
+  if(alreadyReported("unknown_file",path))continue;
+  pendingItems.push({id:nextDemoPendingId++,kind:"unknown_file",issue_key:path,context:{path},actions:["import","delete","dismiss"],attempt_count:0,created_at:createdAt});
+ }
+ renderPendingList();renderNotifications();
+ return {missing,recovered:0,unknownFiles:demoUnknownFiles.size};
+}
 function renderIntegrityResult(){
+ const {missing,recovered,unknownFiles}=scanDemoIntegrity();
  const body=$s("integrity-body"),footer=$s("integrity-footer");
  body.replaceChildren(pendingNode("strong","","检查已完成（模拟）"));
- [["新发现原文件缺失",2],["文件存在状态已恢复",1],["发现未知文件",3]].forEach(([label,num])=>{const row=pendingNode("div","check-summary-row");row.append(pendingNode("span","",label),pendingNode("strong","",String(num)));body.append(row);});
- body.append(pendingNode("p","prototype-note","需要人工处理的问题由待处理中心统一管理。示例统计不是当前待处理总数，不修改待处理记录。"));
+ [["新增原文件缺失待处理",missing],["文件存在状态已恢复",recovered],["发现未知文件",unknownFiles]].forEach(([label,num])=>{const row=pendingNode("div","check-summary-row");row.append(pendingNode("span","",label),pendingNode("strong","",String(num)));body.append(row);});
+ body.append(pendingNode("p","prototype-note","新增数量只统计本次建立的待处理事项，已有问题仍可在待处理中心查看。"));
  footer.replaceChildren(makeButton("关闭",()=>integrityDialog.close()),makeButton("前往待处理中心",()=>{integrityDialog.close();showPendingPage();},true));
 }
 function duplicateDemoSeed(){
@@ -2193,11 +2224,11 @@ sheet.addEventListener("close",()=>{if(trigger&&trigger.isConnected)trigger.focu
 
 #### 5.7.4 上传
 
-共用上传弹层，以本地上传 / 链接导入切换。本地支持文件多选、拖放、待上传列表、移除和清空；显示真实文件名、大小。已有接口批内重名或校验失败整批拒绝，列出具体问题；与已有图标冲突须明确确认后才可覆盖，不新增逐文件改名、细粒度覆盖或上传管理中心。批量发布过程不能承诺未定义的全批事务原子性。URL Import 输入实际原图 URL 与最终文件名，保留现有原文件名/网站名称建议 API；普通网站地址使用 Search，实际下载和内容校验由后端负责。无来源的归类延后处理。
+共用上传弹层，以本地上传 / 链接导入切换。本地支持文件多选、拖放、待上传列表、移除和清空；显示真实文件名、大小。已有接口批内重名或校验失败整批拒绝，列出具体问题；与已有图标冲突须明确确认后才可覆盖，不新增逐文件改名、细粒度覆盖或上传管理中心。文件选择、校验预览和同名确认期间可以取消。正式发布请求发出后，显示处理中并禁用取消和重复提交，收到结果后更新界面。批量发布过程不能承诺未定义的全批事务原子性。URL Import 输入实际原图 URL 与最终文件名，保留现有原文件名/网站名称建议 API；普通网站地址使用 Search，实际下载和内容校验由后端负责。无来源的归类延后处理。
 
 #### 5.7.5 原型与接入缺口
 
-原型支持详情、保存与重命名弹层、模拟同名冲突，以及保存后返回仓库并展示成功结果。本地选择或拖放文件时读取文件名、大小、从文件内容识别的格式和可解码的位图尺寸。链接导入使用模拟数据，未提供的规格留空。保存、重命名、上传及导入会更新本次会话的图标对象；同名覆盖保留原 Icon ID。网站名称建议只演示入口，原型不发送网络请求。原型的模拟规则不是业务校验实现。现有上传 API 与候选保存核心已存在；管理端独立候选保存、按需详情及真实来源数据投影仍需补齐，上传参数与现有接口契约须核对。不在本次 UI 讨论中施工。
+原型支持详情、保存与重命名弹层、模拟同名冲突，以及保存后返回仓库并展示成功结果。文件列表显示名称和大小。校验成功后，图标详情使用已识别的格式、大小及已解码的位图尺寸。取消或变更选择会使当前校验结果失效。无法读取内容时保留文件列表和错误提示，由用户调整后重试。原型校验用于演示交互，正式校验复用后端上传入口。链接导入使用模拟数据，未提供的规格留空。保存、重命名、上传及导入会更新本次会话的图标对象；同名覆盖保留原 Icon ID。网站名称建议只演示入口，原型不发送网络请求。原型的模拟规则不是业务校验实现。现有上传 API 与候选保存核心已存在；管理端独立候选保存、按需详情及真实来源数据投影仍需补齐，上传参数与现有接口契约须核对。不在本次 UI 讨论中施工。
 
 ## 6. 三端页面及组件范围
 
@@ -2242,7 +2273,7 @@ sheet.addEventListener("close",()=>{if(trigger&&trigger.isConnected)trigger.focu
 - 从管理菜单进入回收站页面，复用主页面图标网格。顶部为返回、回收站标题、清空入口；显示真实图标总数与当前系统保留期限，不单独增加设置。空状态禁用清空操作。需要分页时复用已有本地列表分页，不增加专属搜索或批量选择系统。
 - 卡片保留缩略图、文件名、Source.name，增加移入时间和保留状态；缺失文件显示明确状态及占位预览。回收站页面不必重复标记所有对象均已移入回收站。卡片在悬停前后外框和网格位置不变，允许回收站卡片为额外信息预留固定高度。
 - 电脑悬停/键盘聚焦为恢复、永久删除、更多；触屏单击复用操作面板，显示恢复、查看详情、永久删除。详情复用已有预览与规格，增加移入时间、保留状态及文件状态，不提供复制稳定链接、重命名等日常操作。trashed 状态 Stable Icon URL 不提供正常图标（404）。
-- 恢复正常图标不增加二次确认；原文件缺失则说明恢复对象不会恢复文件，确认后仍走现有 Missing 处理，不在回收站另建修复流程。恢复保留 Icon ID 和原引用。永久删除与清空共用危险操作确认弹层，明确不可撤销，清空范围为全部回收站（包括未到期、非当前页对象）。
+- 恢复正常图标不增加二次确认；原文件缺失则说明恢复对象不会恢复文件，确认后仅恢复对象。若下一次完整性检查仍发现缺失，按原 Icon ID 报告到待处理中心，由用户选择现有修复动作。恢复保留 Icon ID 和原引用。永久删除与清空共用危险操作确认弹层，明确不可撤销，清空范围为全部回收站（包括未到期、非当前页对象）。
 - 保留期以 trashed_at + 当前 trash_retention_days 动态判断，以后端资格为准。到期表示恢复资格结束，不等于物理删除完成；到期卡片仍在列表时禁用恢复，提示等待清理，不伪造后台任务进度。永久删除成功后刷新移除对象；失败则按实际状态展示。清空响应使用 deleted / failed 数量，部分失败不得显示“全部清空成功”。
 - 不增加删除历史、回收站专属状态或独立修复系统。统一操作确认及结果反馈组件，手机使用底部弹层，不改变原网格位置。
 
@@ -2275,7 +2306,7 @@ sheet.addEventListener("close",()=>{if(trigger&&trigger.isConnected)trigger.focu
 4. 缩略图失败的 Pending context 当前只含 icon_id；列表若要展示文件名，应由查询层从 icon 表派生，不把展示字段写入 pending_issue。
 5. Local Candidate 修复的临时原图契约尚未闭合，需在实施阶段先决定后端如何安全复用本地正式文件；UI 不自行暴露当前不可执行的候选。
 
-原型可从顶部待处理入口或管理菜单进入，体验三类分组、详情、类型对应动作、候选选择、上传替换、失败保留与手动移除。候选修复复用搜索数据和图标卡片，只允许选择有模拟临时原图的远程候选。上传替换提交可编辑的最终文件名，并在冲突时保留输入。修复更新原对象，移入回收站和导入也会反映在共享对象列表中。种子数据、候选与文件处理均为本地模拟，不连接真实 API；视觉 SVG 为布局参考，非浏览器实测截图。
+原型可从顶部待处理入口或管理菜单进入，体验三类分组、详情、类型对应动作、候选选择、上传替换、失败保留与手动移除。候选修复复用搜索数据和图标卡片，只允许选择有模拟临时原图的远程候选。上传替换提交可编辑的最终文件名。文件内容无法读取或文件名冲突时保留当前输入与待处理记录，替换成功才恢复原对象的可用状态。修复更新原对象，移入回收站和导入也会反映在共享对象列表中。种子数据、候选与文件处理均为本地模拟，不连接真实 API；视觉 SVG 为布局参考，非浏览器实测截图。
 
 ### 6.4 通知中心【已认可方向】
 
@@ -2307,9 +2338,9 @@ sheet.addEventListener("close",()=>{if(trigger&&trigger.isConnected)trigger.focu
 - 结果使用可滚动模态框，复用图标卡片和网格，按组展示数量、可展开的完整 Hash、缩略图、文件名、Source.name、格式、大小与缺失状态；仅提供查看详情和逐个移入回收站。无默认选中/推荐保留项；保留所有图标只需关闭，不需要“保持独立”操作。手机底部弹层两列，宽屏响应式网格。
 - 移入回收站前明确确认，使用现有 Trash API，保留可恢复生命周期；告知该对象原稳定链接暂不可正常访问、其他对象不变。成功后重新请求分组，少于两个 active 对象的组不再显示；失败保留当前真实状态并反馈。无批量全部删除、永久删除及合并入口。无重复显示“未发现重复图标”，查询失败不显示虚假空结果。
 
-**实现缺口（仅记录，不施工）：** 现有 checks.js 仍使用旧 Git Library /api/checks 和 duplicate-ignore 流程；/api/scans 已可用，Phase V /api/icons/duplicates 及对应实施任务尚未完成/纳入正式清单。完整性扫描仅在 available 转 missing 时上报，手动移除 Pending 后持续 missing 的对象可能不能再次报告，与 Pending 的再次发现规则不一致，实施时核对并修复；不通过 UI 人为增加记录。
+**实现缺口（仅记录，不施工）：** 现有 checks.js 仍使用旧 Git Library /api/checks 和 duplicate-ignore 流程；/api/scans 已可用，Phase V /api/icons/duplicates 及对应实施任务尚未完成/纳入正式清单。完整性扫描仅在 available 转 missing 时上报。恢复回收站中的缺失对象或手动移除 Pending 后，持续 missing 的对象可能无法再次报告。正式实施时由扫描器补齐，按问题类型和 Icon ID 去重。
 
-原型从管理菜单打开检查弹层，关闭后回到原页面并保留设置草稿。选择“前往待处理中心”时才执行页面导航。完整性检查显示固定示例统计（不改变待处理数据），重复检测以同一原型仓库的示例 Hash 分组，逐个移入回收站复用现有模拟状态与回收站，查看详情复用原弹层；关闭不保存忽略记录。所有操作为内存模拟，真实 API、执行中/失败状态不接入。SVG 为布局参考，非浏览器实测截图。
+原型从管理菜单打开检查弹层，关闭后回到原页面并保留设置草稿。选择“前往待处理中心”时才执行页面导航。完整性检查读取共享模拟对象，发现 active 且仍然缺失的图标时，按原 Icon ID 创建待处理事项，并更新通知角标。已有事项保持一条；手动移除后，只要问题仍存在，下次检查可以再次报告。未知文件按示例文件是否仍存在统计，并沿用只进入 Pending 的规则。原型未模拟外部文件重新出现，因此检查结果中的“文件存在状态已恢复”为 0。重复检测以同一原型仓库的示例 Hash 分组，逐个移入回收站复用现有模拟状态与回收站，查看详情复用原弹层。原型检查只处理内存示例。SVG 为布局参考，非浏览器实测截图。
 
 ### 6.6 系统设置【已认可方向】
 
@@ -2519,3 +2550,11 @@ SQLite / 文件资产
 - 来源删除及无 Source 引用图标的分类仍待讨论。无引用对象在原型中不显示模拟来源类别。整套 UI 仍为待审阅草案。
 
 Chrome 已检查 1440、1024、768、600、390、320px 下的浅色与深色布局，覆盖仓库和高级筛选、来源及浏览、回收站、设置、两类检查、待处理候选和通知。手机回收站和重复检测截图已复核。自动验证已走通候选保存与覆盖、重命名、上传与覆盖、链接导入、Pending 候选修复、上传替换与未知文件导入。完整交互脚本连续三次中断，后续手动浏览器无法打开本地文件地址。真实设备、完整键盘和触屏交互、其余弹层，以及正式 API 接入仍待验证。
+
+## 14. 正式定案前复审修正
+
+- 校验期间关闭上传弹层或调整文件选择，旧结果失效。同名覆盖仍须明确确认，并保留原 Icon ID。
+- 普通上传和 Pending 上传替换共用原型内容读取。损坏文件保留当前表单和错误反馈，用户可以重新选择后重试。
+- 恢复缺失对象只恢复仓库状态。完整性检查重新报告缺失，重复扫描复用现有 Pending，成功修复后关闭事项。
+
+本次定向 JavaScript 检查覆盖取消与更换文件、损坏位图替换失败与重试、回收站恢复后重新报告及重复扫描去重。JavaScript 语法与 Markdown 内嵌 HTML 同步通过。本次未重新执行六视口浏览器矩阵和完整输入方式验收。
