@@ -1,7 +1,7 @@
 # PIR 2.0 Web UI 统一设计与响应式适配草案 v0.1
 
 > 文档角色：开放问题 / 后续设计方案（issues/open）
-> 日期：2026-12-08（2026-12-09 更新至第七轮待处理中心设计）
+> 日期：2026-12-08（2026-12-09 更新至第八轮通知中心设计）
 > 状态：讨论草案，非正式实现基线；不得据此直接施工。
 > 范围：PIR 2.0 管理 Web UI，覆盖电脑、平板、手机；浏览器扩展本体暂不纳入本轮重设计。
 > 关联：[2.0 PRD v0.5](../../PRD2.0/Personal_Icon_Repository_2.0_PRD_v0.5_正式实现基线.md)、[详细实现任务清单](../../tasks/active/Personal_Icon_Repository_2.0_详细实现任务清单_v1.0.md)、[Phase R 管理 UI 复查报告](Phase_R_Management_UI_复查与补齐方案报告.md)。
@@ -178,7 +178,7 @@
 
 以下 HTML 包含完整 CSS、卡片 DOM、示例 SVG 图标以及原生 JavaScript 交互，与[独立原型](PIR_Web_UI_原型/图标卡片原型.html)内容一致。可复制为 .html 文件直接打开。它是后续迭代的实际代码参考，而非由实现者自行重新设计的线框描述。
 
-原型保留前轮主页面与候选卡片，并加入第四轮详情、保存、重命名、冲突和上传交互。输入 docker 搜索可体验远程候选保存，改名为 docker.svg 可模拟同名冲突；保存成功模拟关闭候选组并返回仓库。上传可选择本地文件（仅读取文件名和大小）或填写原图链接。管理菜单中的来源管理已加入第五轮列表、添加/编辑和来源浏览交互。第六轮回收站支持模拟移入、恢复、永久删除和清空。所有业务均为示例，不接后端。高级搜索仍为上一阶段占位，正式 v0.33 入口位置与展开方式待专题原型统一修正。
+原型保留前轮主页面与候选卡片，并加入第四轮详情、保存、重命名、冲突和上传交互。输入 docker 搜索可体验远程候选保存，改名为 docker.svg 可模拟同名冲突；保存成功模拟关闭候选组并返回仓库。上传可选择本地文件（仅读取文件名和大小）或填写原图链接。管理菜单中的来源管理已加入第五轮列表、添加/编辑和来源浏览交互。第六轮回收站支持模拟移入、恢复、永久删除和清空。第七轮待处理中心支持三类问题和模拟处理，第八轮通知中心支持历史分页、未读筛选、详情及已读操作。所有业务均为示例，不接后端。高级搜索仍为上一阶段占位，正式 v0.33 入口位置与展开方式待专题原型统一修正。
 
 ```html
 <!doctype html>
@@ -186,7 +186,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PIR · 第六轮回收站原型</title>
+<title>PIR · 第八轮通知中心原型</title>
 <style>
 :root { --bg:#f7f8fa;--surface:#ffffff;--border:#e4e7eb;--text:#1f2937;--muted:#64748b;--accent:#5278a3;--hover:#eef2f6; color-scheme:light; }
 :root[data-theme="dark"] { --bg:#141517;--surface:#202226;--border:#34373d;--text:#e5e7eb;--muted:#9ca3af;--accent:#7c9ec5;--hover:#2b3037; color-scheme:dark; }
@@ -437,10 +437,38 @@ dialog::backdrop { background:rgb(0 0 0 / .28); }
  #pending-dialog{position:fixed;inset:auto 0 0;width:100%;max-width:none;max-height:88dvh;margin:0;border-radius:14px 14px 0 0;border-bottom:0;padding:16px;}
  #pending-dialog .pending-dialog-body{max-height:65dvh;}
 }
+
+/* 第八轮通知中心：历史快照与已读操作。 */
+#notifications{position:relative;}
+.notification-count-badge{position:absolute;top:-4px;right:-5px;min-width:16px;height:16px;padding:0 3px;border-radius:9px;background:#5278a3;color:#fff;display:grid;place-items:center;font-size:10px;line-height:16px;pointer-events:none;}
+.notification-menu-count{margin-left:auto;font-size:11px;color:var(--muted);}
+.notification-tools{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:12px 0;}
+.notification-tabs{display:flex;gap:4px;padding:3px;border-radius:7px;background:var(--hover);}
+.notification-tabs button{border:0;background:transparent;padding:6px 10px;border-radius:5px;white-space:nowrap;font-size:12px;}
+.notification-tabs button[aria-pressed=true]{background:var(--surface);font-weight:600;}
+.notification-row{display:flex;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid var(--border);}
+.notification-row:last-child{border-bottom:0;}
+.notification-dot{width:8px;height:8px;border-radius:50%;flex:none;background:transparent;}
+.notification-row[data-unread=true] .notification-dot{background:#5278a3;}
+.notification-open{border:0;background:transparent;padding:0;text-align:left;flex:1;min-width:0;display:grid;gap:4px;}
+.notification-open strong{font-size:13px;font-weight:400;overflow-wrap:anywhere;}
+.notification-row[data-unread=true] .notification-open strong{font-weight:600;}
+.notification-open span{font-size:12px;overflow-wrap:anywhere;}
+.notification-open small{color:var(--muted);font-size:11px;}
+.notification-row .icon-button{flex:none;}
+.notification-pager{display:flex;align-items:center;justify-content:center;gap:12px;margin:16px 0;font-size:12px;color:var(--muted);}
+.notification-pager button:disabled,#notification-read-all:disabled{opacity:.45;cursor:not-allowed;}
+.notification-detail{display:grid;gap:12px;padding-top:14px;}
+.notification-detail h2{font-size:16px;margin:0;}
+.notification-detail .technical{border-top:1px solid var(--border);padding-top:10px;}
+.notification-detail summary{cursor:pointer;font-size:13px;font-weight:500;}
+.notification-detail pre{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--hover);border-radius:6px;padding:10px;font-size:12px;max-height:220px;overflow:auto;}
+.notification-copy-row{display:flex;justify-content:flex-end;}
+@media(max-width:599px){.notification-row{gap:7px;}.notification-tabs button{padding:6px 8px;}.notification-tools .prototype-note{font-size:11px;}.notification-row .icon-button{width:28px;}}
 </style>
 </head>
 <body>
-<header class="topbar"><span class="brand-mark"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><circle cx="17" cy="7" r="4"/><path d="m7 14 4 7H3l4-7ZM14 14h7v7h-7z"/></svg></span><strong class="brand"><span class="brand-full">Personal Icon Repository</span><span class="brand-short">PIR</span></strong><button type="button" id="theme" class="icon-button wide-action" title="切换主题" aria-label="切换主题"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 15A9 9 0 0 1 9 4 9 9 0 1 0 20 15Z"/></svg></button><button type="button" id="notifications" class="icon-button wide-action" title="通知中心" aria-label="通知中心"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg></button><button type="button" id="pending" class="icon-button wide-action" title="待处理中心" aria-label="待处理中心"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 13 6 5h12l3 8v6H3zM3 13h5l2 3h4l2-3h5"/></svg></button><button type="button" id="manage" class="icon-button manage-button" title="管理菜单" aria-label="管理菜单" aria-haspopup="dialog"><span class="desktop-menu"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/></svg></span><span class="mobile-menu"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></span></button></header>
+<header class="topbar"><span class="brand-mark"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><circle cx="17" cy="7" r="4"/><path d="m7 14 4 7H3l4-7ZM14 14h7v7h-7z"/></svg></span><strong class="brand"><span class="brand-full">Personal Icon Repository</span><span class="brand-short">PIR</span></strong><button type="button" id="theme" class="icon-button wide-action" title="切换主题" aria-label="切换主题"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 15A9 9 0 0 1 9 4 9 9 0 1 0 20 15Z"/></svg></button><button type="button" id="notifications" class="icon-button wide-action" title="通知中心" aria-label="通知中心"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg><span id="notification-badge-demo" class="notification-count-badge" hidden></span></button><button type="button" id="pending" class="icon-button wide-action" title="待处理中心" aria-label="待处理中心"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 13 6 5h12l3 8v6H3zM3 13h5l2 3h4l2-3h5"/></svg></button><button type="button" id="manage" class="icon-button manage-button" title="管理菜单" aria-label="管理菜单" aria-haspopup="dialog"><span class="desktop-menu"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/></svg></span><span class="mobile-menu"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></span></button></header>
 <main id="gallery-page">
   <div class="toolbar">
     <form id="search-form" class="search" role="search"><input type="search" id="search" placeholder="搜索名称、域名或 URL…" aria-label="搜索图标"><button type="submit" class="search-submit" aria-label="搜索"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="m15 15 5 5"/></svg></button></form>
@@ -603,6 +631,20 @@ dialog::backdrop { background:rgb(0 0 0 / .28); }
   <div class="pending-empty" id="pending-empty" hidden><strong>暂无待处理事项</strong><span>当前没有需要人工处理的问题。</span></div>
   <p class="pending-status" id="pending-status" role="status">示例数据 · 所有操作仅改变当前原型</p>
 </main>
+<main id="notification-page" hidden>
+ <div class="source-page-head"><button type="button" class="small-button" id="notification-back" aria-label="返回仓库">←</button><h1>通知中心</h1><button type="button" class="small-button" id="notification-read-all">全部已读</button></div>
+ <div class="notification-tools"><div class="notification-tabs" role="group" aria-label="通知筛选"><button type="button" data-notification-filter="all" aria-pressed="true">全部</button><button type="button" data-notification-filter="unread" aria-pressed="false">未读</button></div><span class="prototype-note" id="notification-total"></span></div>
+ <div class="source-list" id="notification-list-demo"></div>
+ <div class="pending-empty" id="notification-empty" hidden><strong id="notification-empty-title"></strong><p id="notification-empty-note"></p><button type="button" class="small-button" id="notification-show-all">查看全部通知</button></div>
+ <div class="notification-pager" id="notification-pager-demo"><button type="button" class="small-button" id="notification-prev" aria-label="上一页">‹</button><span id="notification-page-info"></span><button type="button" class="small-button" id="notification-next" aria-label="下一页">›</button></div>
+ <p class="prototype-note" id="notification-status" role="status">示例数据 · 每页 4 条，仅用于原型体验</p>
+</main>
+<dialog class="operation-dialog" id="notification-detail-dialog" aria-labelledby="notification-detail-title">
+ <div class="sheet-head"><div><strong id="notification-detail-title">通知详情</strong></div><button type="button" class="icon-button" data-close="notification-detail-dialog" aria-label="关闭">×</button></div>
+ <div class="notification-detail" id="notification-detail-body"></div>
+ <div class="dialog-footer"><button type="button" data-close="notification-detail-dialog">关闭</button><button type="button" class="primary" id="notification-read-one">标记已读</button></div>
+</dialog>
+
 
 <dialog class="operation-dialog" id="trash-confirm-dialog" aria-labelledby="trash-confirm-title"><div class="sheet-head"><div><strong id="trash-confirm-title"></strong></div><button type="button" class="icon-button" data-close="trash-confirm-dialog" aria-label="关闭">×</button></div><p class="trash-confirm-text" id="trash-confirm-text"></p><p class="trash-confirm-note" id="trash-confirm-note"></p><div class="dialog-footer"><button type="button" data-close="trash-confirm-dialog">取消</button><button type="button" id="trash-confirm-submit" class="danger"></button></div></dialog>
 
@@ -638,7 +680,7 @@ dialog::backdrop { background:rgb(0 0 0 / .28); }
   </div>
   <div id="feedback" role="status"></div>
 </dialog>
-<dialog id="manage-dialog" aria-labelledby="manage-title"><div class="sheet-head"><div><strong id="manage-title">管理</strong><small>布局原型 · 非真实管理入口</small></div><button class="icon-button" type="button" data-close="manage-dialog" aria-label="关闭"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div><div class="sheet-actions"><button type="button" data-entry="来源管理">来源管理</button><button type="button" data-entry="通知中心">通知中心</button><button type="button" data-entry="待处理中心">待处理中心</button><button type="button" data-entry="回收站">回收站</button><button type="button" data-entry="手动检查">手动检查</button><button type="button" data-entry="系统设置">系统设置</button><button type="button" data-entry="切换主题">切换主题</button></div><p class="prototype-note" id="manage-feedback" role="status"></p></dialog>
+<dialog id="manage-dialog" aria-labelledby="manage-title"><div class="sheet-head"><div><strong id="manage-title">管理</strong><small>布局原型 · 非真实管理入口</small></div><button class="icon-button" type="button" data-close="manage-dialog" aria-label="关闭"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div><div class="sheet-actions"><button type="button" data-entry="来源管理">来源管理</button><button type="button" data-entry="通知中心">通知中心<span id="notification-menu-count" class="notification-menu-count" hidden></span></button><button type="button" data-entry="待处理中心">待处理中心</button><button type="button" data-entry="回收站">回收站</button><button type="button" data-entry="手动检查">手动检查</button><button type="button" data-entry="系统设置">系统设置</button><button type="button" data-entry="切换主题">切换主题</button></div><p class="prototype-note" id="manage-feedback" role="status"></p></dialog>
 <dialog id="advanced-dialog" aria-labelledby="advanced-title"><div class="sheet-head"><div><strong id="advanced-title">高级搜索</strong><small>字段依据正式 PRD，交互待细化</small></div><button class="icon-button" type="button" data-close="advanced-dialog" aria-label="关闭"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div><form id="advanced-form" class="prototype-form"><label>名称<input name="name"></label><label>域名<input name="domain"></label><label>关键词<input name="keywords"></label><label>描述<input name="description"></label><label class="compact-letter">首字母（本地浏览筛选示意，不是 Search 字段）<select id="compact-letter"><option value="">全部</option><option value="A">A</option><option value="B">B</option><option value="C">C</option><option value="D">D</option><option value="E">E</option><option value="F">F</option><option value="G">G</option><option value="H">H</option><option value="I">I</option><option value="J">J</option><option value="K">K</option><option value="L">L</option><option value="M">M</option><option value="N">N</option><option value="O">O</option><option value="P">P</option><option value="Q">Q</option><option value="R">R</option><option value="S">S</option><option value="T">T</option><option value="U">U</option><option value="V">V</option><option value="W">W</option><option value="X">X</option><option value="Y">Y</option><option value="Z">Z</option><option value="#">#</option></select></label><p class="prototype-note">当前仅演示结构，未实现真实统一 Search；筛选与搜索关系待专题核对。</p><div class="dialog-footer"><button type="reset">重置</button><button type="submit" class="primary">完成</button></div></form></dialog>
 <dialog id="notice-dialog" aria-labelledby="notice-title"><div class="sheet-head"><div><strong id="notice-title"></strong><small>入口位置示意，业务界面尚未设计。</small></div><button class="icon-button" type="button" data-close="notice-dialog" aria-label="关闭"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div></dialog>
 <dialog class="operation-dialog" id="edit-dialog" aria-labelledby="edit-title">
@@ -711,8 +753,8 @@ document.querySelector("#advanced").addEventListener("click",()=>advancedDialog.
 document.querySelector("#advanced-form").addEventListener("submit",e=>{e.preventDefault();advancedDialog.close();});
 document.querySelector("#advanced-form").addEventListener("reset",()=>{demoLetter="";applyDemoBrowse();});
 document.querySelectorAll("[data-close]").forEach(b=>b.addEventListener("click",()=>document.getElementById(b.dataset.close).close()));
-document.querySelectorAll("[data-entry]").forEach(b=>b.addEventListener("click",()=>{if(b.dataset.entry==="切换主题"){document.querySelector("#theme").click();manageDialog.close();}else{manageDialog.close();if(b.dataset.entry==="来源管理")showSourcePage();else if(b.dataset.entry==="回收站")showTrashPage();else if(b.dataset.entry==="待处理中心")showPendingPage();else showNotice(b.dataset.entry);}}));
-[["notifications","通知中心"]].forEach(([id,label])=>document.getElementById(id).addEventListener("click",()=>showNotice(label)));
+document.querySelectorAll("[data-entry]").forEach(b=>b.addEventListener("click",()=>{if(b.dataset.entry==="切换主题"){document.querySelector("#theme").click();manageDialog.close();}else{manageDialog.close();if(b.dataset.entry==="来源管理")showSourcePage();else if(b.dataset.entry==="回收站")showTrashPage();else if(b.dataset.entry==="待处理中心")showPendingPage();else if(b.dataset.entry==="通知中心")showNotificationPage();else showNotice(b.dataset.entry);}}));
+document.getElementById("notifications").addEventListener("click",showNotificationPage);
 
 
 const editDialog=document.querySelector("#edit-dialog"),editName=document.querySelector("#edit-name"),editError=document.querySelector("#edit-error"),editOverwrite=document.querySelector("#edit-overwrite"),savedDialog=document.querySelector("#saved-dialog");
@@ -803,8 +845,8 @@ const $s=id=>document.getElementById(id);
 cards.forEach(c=>{const s=demoSources.find(s=>s.name===c.querySelector(".source").textContent);if(s)c.dataset.sourceId=s.id;});
 function sourceStatus(message){$s("source-status").textContent=message;}
 function sourceTypeLabel(s){return s.type==="git"?"Git":s.type==="api"?"API":"URL Resolver";}
-function showSourcePage(){pendingPage.hidden=true;trashPage.hidden=true;galleryPage.hidden=true;sourceBrowsePage.hidden=true;sourcePage.hidden=false;renderSourceList();}
-function showGallery(){pendingPage.hidden=true;trashPage.hidden=true;sourcePage.hidden=true;sourceBrowsePage.hidden=true;galleryPage.hidden=false;sourceBrowsing=null;}
+function showSourcePage(){notificationPage.hidden=true;pendingPage.hidden=true;trashPage.hidden=true;galleryPage.hidden=true;sourceBrowsePage.hidden=true;sourcePage.hidden=false;renderSourceList();}
+function showGallery(){notificationPage.hidden=true;pendingPage.hidden=true;trashPage.hidden=true;sourcePage.hidden=true;sourceBrowsePage.hidden=true;galleryPage.hidden=false;sourceBrowsing=null;}
 function sourceGlyph(type){const v=document.createElement("span");v.className="source-type-icon";v.innerHTML=type==="git"?'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 6h7l2 2h9v12H3z"/><path d="M8 12v5m0-3h6"/></svg>':type==="api"?'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 4 16 4 16 0V5M4 12c0 4 16 4 16 0"/></svg>':'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg>';return v;}
 function renderSourceList(){
  sourceListDemo.replaceChildren();
@@ -836,7 +878,7 @@ $s("source-form").addEventListener("submit",e=>{e.preventDefault();const name=$s
  cards.filter(c=>c.dataset.sourceId===s.id).forEach(c=>{const node=c.querySelector(".source");node.textContent=s.name;node.title=s.name;});
  const oldOption=sourceFilter.value,selectedId=sourceFilter.selectedOptions[0]?.dataset.sourceId;const unmatched=[...sourceFilter.options].filter(o=>!o.dataset.sourceId&&!demoSources.some(x=>x.name===o.value)&&o.value);sourceFilter.replaceChildren(new Option("全部来源",""));demoSources.forEach(x=>{const o=new Option(x.name,x.name);o.dataset.sourceId=x.id;sourceFilter.append(o);});unmatched.forEach(o=>sourceFilter.append(o));sourceFilter.value=selectedId===s.id?s.name:oldOption;
  sourceFormDialog.close();renderSourceList();sourceStatus(s.name+" 已"+(sourceEditing?"修改":"添加")+"（模拟）");applyDemoBrowse();renderTrash();});
-function openSourceBrowse(s){pendingPage.hidden=true;trashPage.hidden=true;sourceBrowsing=s;sourceShown=0;sourcePage.hidden=true;galleryPage.hidden=true;sourceBrowsePage.hidden=false;$s("source-browse-name").textContent=s.name;$s("source-browse-dirs").textContent="搜索范围："+(s.dirs.length?s.dirs.join("、"):"根目录");$s("source-browse-grid").replaceChildren();appendSourceBatch();}
+function openSourceBrowse(s){notificationPage.hidden=true;pendingPage.hidden=true;trashPage.hidden=true;sourceBrowsing=s;sourceShown=0;sourcePage.hidden=true;galleryPage.hidden=true;sourceBrowsePage.hidden=false;$s("source-browse-name").textContent=s.name;$s("source-browse-dirs").textContent="搜索范围："+(s.dirs.length?s.dirs.join("、"):"根目录");$s("source-browse-grid").replaceChildren();appendSourceBatch();}
 function appendSourceBatch(){const samples=cards.filter(c=>c.dataset.origin==="local"&&c.dataset.state!=="trashed");const template=cards.find(c=>c.dataset.origin==="remote");const end=Math.min(sourceShown+5,samples.length);
  for(let i=sourceShown;i<end;i++){const sample=samples[i],c=template.cloneNode(true);c.hidden=false;c.dataset.index="browse-"+sourceBrowsing.id+"-"+i;c.dataset.sourceId=sourceBrowsing.id;const name=sample.querySelector(".filename").textContent;c.querySelector(".icon-preview").replaceChildren(sample.querySelector(".icon-preview svg").cloneNode(true));const fn=c.querySelector(".filename");fn.textContent=name;fn.title=name;const sn=c.querySelector(".source");sn.textContent=sourceBrowsing.name;sn.title=sourceBrowsing.name;c.querySelector(".card-body").setAttribute("aria-label","查看 "+name);c.querySelector(".card-actions").setAttribute("aria-label",name+" 快捷操作");c.querySelector(".card-body").addEventListener("click",()=>openSheet(c,inputType!=="touch"));c.querySelectorAll("[data-action]").forEach(b=>b.addEventListener("click",()=>action(c,b.dataset.action)));$s("source-browse-grid").append(c);}
  sourceShown=end;$s("source-browse-count").textContent="已展示 "+sourceShown+" 个 · 模拟";$s("source-browse-more").hidden=sourceShown>=samples.length;}
@@ -863,7 +905,7 @@ function renderTrash(){
  const meta=document.createElement("div");meta.className="trash-meta";const date=document.createElement("span");date.textContent=trashShortDate(item.at);date.title=demoDate(item.at);const state=document.createElement("span");state.textContent=item.expired?"已超过保留期":item.missing?"原文件缺失 · 保留期内":"保留期内";state.className=item.expired?"expired":item.missing?"missing":"";meta.append(date,state);c.append(meta);bindTrashCard(c);trashGrid.append(c);});
  $s("trash-count").textContent=trashRows.length+" 个图标";$s("trash-empty").hidden=trashRows.length!==0;$s("trash-clear-demo").disabled=trashRows.length===0;
 }
-function showTrashPage(){pendingPage.hidden=true;galleryPage.hidden=true;sourcePage.hidden=true;sourceBrowsePage.hidden=true;trashPage.hidden=false;renderTrash();}
+function showTrashPage(){notificationPage.hidden=true;pendingPage.hidden=true;galleryPage.hidden=true;sourcePage.hidden=true;sourceBrowsePage.hidden=true;trashPage.hidden=false;renderTrash();}
 function trashStatus(t){$s("trash-status").textContent=t;}
 function getTrashRow(card){return trashRows.find(r=>r.original.dataset.index===card.dataset.index);}
 function moveToTrash(card){if(card.dataset.origin!=="local"||card.dataset.state==="trashed")return;createTrashEntry(card,Date.now(),false,card.dataset.missing==="true");if(sheet.open)sheet.close();applyDemoBrowse();trashStatus(card.querySelector(".filename").textContent+" 已移入回收站（模拟）");renderTrash();}
@@ -1028,8 +1070,89 @@ function finishPendingConfirm(){
 $s("pending-dialog-close").addEventListener("click",()=>pendingDialog.close());
 $s("pending-back").addEventListener("click",showGallery);
 document.getElementById("pending").addEventListener("click",showPendingPage);
-function showPendingPage(){galleryPage.hidden=true;sourcePage.hidden=true;sourceBrowsePage.hidden=true;trashPage.hidden=true;pendingPage.hidden=false;renderPendingList();}
+function showPendingPage(){notificationPage.hidden=true;galleryPage.hidden=true;sourcePage.hidden=true;sourceBrowsePage.hidden=true;trashPage.hidden=true;pendingPage.hidden=false;renderPendingList();}
 
+
+
+/* 通知记录使用真实字段语义；内容和操作均为本地模拟。 */
+const notificationPage=$s("notification-page"),notificationList=$s("notification-list-demo"),notificationDetail=$s("notification-detail-dialog");
+const demoNotificationTypes={
+ "thumbnail/generate_failed/error":["缩略图","缩略图生成失败"],
+ "integrity/icon_missing/error":["完整性检查","原文件缺失"],
+ "core/publish_recovery_failed/error":["核心业务","发布恢复失败"]
+};
+let demoNotificationItems=[
+ [8,"thumbnail","generate_failed",{icon_id:"I_a1b2c3d4"},"缩略图生成失败：图像编码异常（示例）",0,0.3],
+ [7,"integrity","icon_missing",{filename:"github.png",icon_id:"I_b2c3d4e5",source_url:"https://assets.example.test/github.png"},"正式原图缺失",0,1.5],
+ [6,"core","publish_recovery_failed",{job_id:18},"发布恢复过程中发生文件操作异常（示例）",0,2.7],
+ [5,"thumbnail","generate_failed",{icon_id:"I_c3d4e5f6"},"图像解码失败（示例）",1,18],
+ [4,"integrity","icon_missing",{filename:"homepage.svg",icon_id:"I_d4e5f6a7",source_url:null},"正式原图缺失",1,21],
+ [3,"thumbnail","generate_failed",{icon_id:"I_e5f6a7b8"},"缩略图编码失败（示例）",1,42],
+ [2,"core","publish_recovery_failed",{job_id:12},"发布恢复失败（示例）",1,76],
+ [1,"integrity","icon_missing",{filename:"docker.png",icon_id:"I_f6a7b8c9"},"正式原图缺失",1,96]
+].map(([id,category,event_type,context,technical_detail,is_read,hours])=>({id,category,event_type,result_code:"error",context:JSON.stringify(context),technical_detail,is_read,created_at:Date.now()-hours*3600000}));
+let notificationFilter="all",notificationPageNo=1,notificationSelected=null;
+const notificationPageSize=4;
+function notificationContext(item){try{const value=JSON.parse(item.context);return value&&typeof value==="object"&&!Array.isArray(value)?value:{};}catch(e){return {};}}
+function notificationLabels(item){return demoNotificationTypes[[item.category,item.event_type,item.result_code].join("/")]||[item.category,item.event_type];}
+function notificationObject(item){const ctx=notificationContext(item);return ctx.filename||ctx.icon_id||(ctx.job_id!==undefined?"发布任务 #"+ctx.job_id:"");}
+function notificationTime(ms,full=false){return new Date(ms).toLocaleString("zh-CN",{...(full?{year:"numeric"}:{}),month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",...(full?{second:"2-digit"}:{}),hour12:false});}
+function refreshDemoNotificationBadge(){
+ const count=demoNotificationItems.filter(x=>x.is_read===0).length,label=count>99?"99+":String(count);
+ $s("notification-badge-demo").textContent=label;$s("notification-badge-demo").hidden=count===0;
+ $s("notification-menu-count").textContent=label;$s("notification-menu-count").hidden=count===0;
+ $s("notifications").setAttribute("aria-label","通知中心，"+count+" 条未读");
+ document.querySelector('[data-entry="通知中心"]').setAttribute("aria-label","通知中心，"+count+" 条未读");
+ $s("notification-read-all").disabled=count===0;
+ document.querySelector('[data-notification-filter="unread"]').textContent="未读 ("+count+")";
+}
+function setNotificationFilter(value){notificationFilter=value;notificationPageNo=1;renderNotifications();}
+function renderNotifications(){
+ refreshDemoNotificationBadge();
+ const rows=demoNotificationItems.filter(x=>notificationFilter==="all"||x.is_read===0);
+ const pages=Math.max(1,Math.ceil(rows.length/notificationPageSize));notificationPageNo=Math.max(1,Math.min(notificationPageNo,pages));
+ $s("notification-total").textContent=rows.length+" 条通知";
+ document.querySelectorAll("[data-notification-filter]").forEach(x=>x.setAttribute("aria-pressed",String(x.dataset.notificationFilter===notificationFilter)));
+ notificationList.replaceChildren();notificationList.hidden=rows.length===0;
+ $s("notification-empty").hidden=rows.length!==0;$s("notification-empty-title").textContent=notificationFilter==="unread"?"暂无未读通知":"暂无通知";
+ $s("notification-empty-note").textContent=notificationFilter==="unread"?"历史通知仍可在全部列表中查看。":"发生的通知事件将在此显示。";
+ $s("notification-show-all").hidden=notificationFilter!=="unread";
+ rows.slice((notificationPageNo-1)*notificationPageSize,notificationPageNo*notificationPageSize).forEach(item=>{
+  const [category,title]=notificationLabels(item),row=pendingNode("article","notification-row");row.dataset.unread=String(item.is_read===0);
+  const dot=pendingNode("span","notification-dot");dot.setAttribute("aria-hidden","true");
+  const open=pendingNode("button","notification-open");open.type="button";open.setAttribute("aria-label",title+" "+notificationObject(item)+(item.is_read?"，已读":"，未读")+"，查看详情");
+  open.append(pendingNode("strong","",title));const object=notificationObject(item);if(object)open.append(pendingNode("span","",object));
+  open.append(pendingNode("small","",category+" · "+notificationTime(item.created_at)));open.addEventListener("click",()=>openNotificationDetail(item));row.append(dot,open);
+  if(!item.is_read){const read=makeButton("✓",()=>markDemoNotificationRead(item));read.className="icon-button";read.setAttribute("aria-label","标记已读："+title);read.title="标记已读";row.append(read);}
+  const next=makeButton("›",()=>openNotificationDetail(item));next.className="icon-button";next.setAttribute("aria-label","查看通知详情："+title);row.append(next);notificationList.append(row);
+ });
+ $s("notification-pager-demo").hidden=rows.length===0;$s("notification-page-info").textContent="第 "+notificationPageNo+" / "+pages+" 页";
+ $s("notification-prev").disabled=notificationPageNo<=1;$s("notification-next").disabled=notificationPageNo>=pages;
+}
+function markDemoNotificationRead(item){item.is_read=1;renderNotifications();$s("notification-status").textContent="已标记已读（模拟），历史记录保留。";}
+function openNotificationDetail(item){
+ notificationSelected=item;const [category,title]=notificationLabels(item),ctx=notificationContext(item),body=$s("notification-detail-body");
+ body.replaceChildren(pendingNode("h2","",title),pendingNode("p","prototype-note",category+" · "+notificationTime(item.created_at,true)));
+ const fields=pendingNode("div","detail-fields"),entries=[];
+ if(notificationObject(item))entries.push(["涉及对象",notificationObject(item)]);
+ if(ctx.filename&&ctx.icon_id)entries.push(["Icon ID",ctx.icon_id]);
+ if(ctx.source_url)entries.push(["原始资源地址",ctx.source_url]);
+ entries.push(["执行结果",item.result_code==="error"?"失败":item.result_code||"—"],["阅读状态",item.is_read?"已读":"未读"]);
+ entries.forEach(([k,v])=>{const row=pendingNode("div");row.append(pendingNode("dt","",k),pendingNode("dd","",String(v)));fields.append(row);});
+ body.append(fields);
+ if(item.technical_detail){const tech=pendingNode("details","technical"),summary=pendingNode("summary","","技术详情"),pre=pendingNode("pre","",item.technical_detail),copyRow=pendingNode("div","notification-copy-row"),status=pendingNode("p","prototype-note");
+  const copy=makeButton("复制",()=>copyDemo(item.technical_detail,status));copy.className="small-button";copyRow.append(copy);tech.append(summary,pre,copyRow,status);body.append(tech);}
+ $s("notification-read-one").hidden=!!item.is_read;if(!notificationDetail.open)notificationDetail.showModal();
+}
+function showNotificationPage(){galleryPage.hidden=true;sourcePage.hidden=true;sourceBrowsePage.hidden=true;trashPage.hidden=true;pendingPage.hidden=true;notificationPage.hidden=false;renderNotifications();}
+$s("notification-back").addEventListener("click",showGallery);
+document.querySelectorAll("[data-notification-filter]").forEach(x=>x.addEventListener("click",()=>setNotificationFilter(x.dataset.notificationFilter)));
+$s("notification-prev").addEventListener("click",()=>{notificationPageNo--;renderNotifications();});
+$s("notification-next").addEventListener("click",()=>{notificationPageNo++;renderNotifications();});
+$s("notification-show-all").addEventListener("click",()=>setNotificationFilter("all"));
+$s("notification-read-all").addEventListener("click",()=>{demoNotificationItems.forEach(x=>x.is_read=1);notificationPageNo=1;renderNotifications();$s("notification-status").textContent="全部通知已标记已读（模拟），历史记录保留。";});
+$s("notification-read-one").addEventListener("click",()=>{if(notificationSelected)markDemoNotificationRead(notificationSelected);notificationDetail.close();});
+refreshDemoNotificationBadge();
 
 function openSheet(card,showDetail=false){
   current=card; if(!sheet.open)trigger=document.activeElement;
@@ -1184,6 +1307,24 @@ sheet.addEventListener("close",()=>{if(trigger&&trigger.isConnected)trigger.focu
 
 原型可从顶部待处理入口或管理菜单进入，体验三类分组、详情、类型对应动作、候选选择、上传替换、失败保留与手动移除。种子数据、候选与文件处理均为本地模拟，不连接真实 API；视觉 SVG 为布局参考，非浏览器实测截图。
 
+### 6.4 通知中心【已认可方向】
+
+依据[正式 PRD Notification Center](../../PRD2.0/Personal_Icon_Repository_2.0_PRD_v0.5_正式实现基线.md)、I-001～I-005、R-011，以及当前 `notifications.py`、`api/notifications.py`。
+
+![通知列表、详情及角标视觉参考](PIR_Web_UI_原型/通知中心预览.svg)
+
+- 通知中心仅负责历史事件快照，不维持当前问题状态。独立页面统一承载全部与未读通知，从全局通知按钮或管理菜单进入；不保留两套气泡/设置历史列表。复用紧凑列表、详情弹层及反馈组件；窄屏沿用单列与底部弹层。
+- 当前合法事件组合仅为 `thumbnail / generate_failed / error`（缩略图生成失败）、`integrity / icon_missing / error`（原文件缺失）、`core / publish_recovery_failed / error`（发布恢复失败）。依实际 category、event_type、result_code 映射中文文案。未知组合可保留实际值，不虚构通知类型或成功结果。
+- 保持 API 倒序（id DESC）排列，不按类型重新分组。列表显示事件标题、context 中的实际对象、分类、发生时间；未读用小圆点和略加粗标题区分。提供显式单条已读按钮与详情入口。context 为 JSON 文本，按实际字段安全解析；缩略图失败快照仅有 Icon ID 时直接显示 ID，完整性事件有原文件名时展示历史文件名，核心事件显示 job_id。不得以当前对象名称覆盖历史快照，不伪造缺失字段。
+- 详情展示事件标题、分类、发生时间、实际 context、结果、阅读状态。technical_detail 有内容才提供默认折叠的技术详情及复制；文本安全呈现，不当作 HTML。查看详情不自动标记已读。历史记录不能因当前资产改名、修复或删除而改变。
+- 筛选仅全部/未读；不增加分类筛选、日期筛选、搜索、标记未读、手动删除、归档或清空通知。单条已读只修改 is_read；全部已读覆盖全库未读而非当前页。未读列表中已读项消失，全部列表中历史仍保留。失败时保持真实状态，显示错误并刷新。
+- 复用现有 limit/offset/total 分页（正式默认 50 条，原型每页 4 条便于体验），两种筛选均可上一页/下一页；已读、保留清理或刷新后超出范围回退最后一页。历史数量上限按 Settings 与后端 Writer 的实际规则维护，UI 不自行裁剪或增加 expires_at。
+- 顶部通知角标展示未读 total，0 隐藏，超过 99 显示 99+；手机在管理菜单通知中心入口显示同一数值。已读操作后刷新，保留现有轻量机制，不引入 WebSocket 或消息服务。通知不出现重新生成、恢复、解决问题等 Pending 操作。
+
+**实现缺口（只记录，不施工）：** 当前 notifications.js 仍读取旧 kind、summary、library_name、detail、read_at 等字段，时间将 UTC Unix 毫秒错误乘以 1000，仍沿用旧气泡和设置历史入口。虽然 Phase R 复查报告及任务补记称分页已完成，但当前 dev 中通知模板 pager 未被现有 JS 渲染；正式实现须重新核实 R-011，按当前 API 字段、毫秒时间、真实历史分页和已读反馈接入。无需新建通知数据表或修改业务事件白名单。
+
+原型可从全局通知按钮或管理菜单进入，体验全部/未读、单条/全部已读、详情、技术详情复制与分页；事件和状态为内存模拟，不接 API，不模拟真实 Writer 或 Retention。SVG 为布局参考，非浏览器实测截图。
+
 ## 7. UI 与业务职责隔离
 
 【已认可方向】UI 表现部分独立，不能因后端开发随意改变。保持现有轻量化产品方向。
@@ -1251,6 +1392,8 @@ UI 表现层（模板 / 样式 / 组件 / 响应式）
 - [ ] 回收站恢复资格后端校验及部分删除失败反馈接入。
 - [x] 待处理中心三类问题、分组列表、详情及类型对应处理动作方向（未实施）。
 - [ ] 待处理 API 展示字段、失败 context 保留、毫秒时间格式及 Local Candidate 修复能力核对。
+- [x] 通知中心统一历史列表、全部/未读、详情、已读操作、分页和角标方向（未实施）。
+- [ ] 通知前端旧字段、毫秒时间、历史分页及统一入口的接入缺口（R-011）。
 - [ ] 其余页面、弹层、状态和错误反馈的设计。
 - [ ] UI 代码隔离边界、原型交付形式及视觉回归验收规范。
 
