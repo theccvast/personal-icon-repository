@@ -1,7 +1,7 @@
 # PIR 2.0 Web UI 统一设计与响应式适配草案 v0.1
 
 > 文档角色：开放问题 / 后续设计方案（issues/open）
-> 日期：2026-12-08（2026-12-09 更新至第二轮主页面设计）
+> 日期：2026-12-08（2026-12-09 更新至第三轮候选卡片设计）
 > 状态：讨论草案，非正式实现基线；不得据此直接施工。
 > 范围：PIR 2.0 管理 Web UI，覆盖电脑、平板、手机；浏览器扩展本体暂不纳入本轮重设计。
 > 关联：[2.0 PRD v0.5](../../PRD2.0/Personal_Icon_Repository_2.0_PRD_v0.5_正式实现基线.md)、[详细实现任务清单](../../tasks/active/Personal_Icon_Repository_2.0_详细实现任务清单_v1.0.md)、[Phase R 管理 UI 复查报告](Phase_R_Management_UI_复查与补齐方案报告.md)。
@@ -112,11 +112,11 @@
 
 【待定】来源删除后如何显示及处理引用、无配置来源的本地上传 / 直接链接 / 浏览器发现的文案与筛选，以及候选文件名/规格与具体来源信息投影。V1.13 核心方向已确认，但 Schema/API 等实施边界尚未收口；当前原型中的来源名称仍是模拟数据，不代表运行代码已具备该能力。
 
-### 5.2 电脑端与鼠标输入【建议】
+### 5.2 电脑端与鼠标输入【已认可方向】
 
-默认只展示三项信息。鼠标悬停时显示快捷操作，离开后恢复；键盘聚焦时同样应能访问操作。
+默认只展示三项信息；搜索结果中本地已有图标额外显示右上角小型已保存标识，远程候选不增加常驻文字标签，日常本地浏览不显示该标识。鼠标悬停时显示快捷操作，离开后恢复；键盘聚焦时同样应能访问操作。标识需提供可访问名称，不能仅依赖颜色。
 
-快捷操作初步为复制稳定链接、下载原图、更多操作。点击图标主体 / 文件名查看详情或放大预览；来源名称暂仅展示。
+本地图标快捷操作为复制稳定链接、下载原图、更多操作；远程候选为保存图标（较宽点击区域）与查看详情。点击图标主体 / 文件名查看详情或放大预览；来源名称暂仅展示。
 
 悬停操作栏应在卡片内部呈现，不向外展开，不改变卡片整体尺寸、网格位置及页面高度。优先验证不遮挡主要信息、不引起图标或文字明显跳动的表现形式。
 
@@ -124,11 +124,11 @@
 
 三个按钮的具体位置、图标预览是否调整、右键菜单与更多操作关系【待定】。
 
-### 5.3 平板与手机触屏【建议】
+### 5.3 平板与手机触屏【已认可方向】
 
 用户明确指出平板与手机的操作频率较低，因此不宜为了保持形式一致而让每张卡片常驻三个按钮。
 
-优先原型方案：
+已认可的交互方向：
 - 默认卡片与电脑端保持相同的三项信息。
 - 单次点击卡片直接打开该图标的操作面板，不采用先激活卡片再点小按钮的多阶段操作。
 - 手机使用底部操作面板（Bottom Sheet），平板根据可用空间使用浮动面板或弹窗。
@@ -136,7 +136,7 @@
 - 不强制依赖长按，不因屏幕小而删减已定义业务能力。
 - 面板打开不改变图标网格高度与位置；关闭后保持浏览位置。
 
-上述触屏交互方案尚需用户确认，尤其是点击卡片直接打开操作面板还是直接打开带主要操作的详情，以及面板内的操作顺序。
+触屏单击直接打开共用操作面板：本地图标依次为复制链接、下载原图、查看详情、重命名、移入回收站；远程候选仅提供保存图标、查看详情。危险操作与普通操作分隔；不为两类对象开发两套面板。具体尺寸、详情内容与业务接线待验证。
 
 ### 5.4 响应式与输入能力
 
@@ -161,17 +161,24 @@
 
 以上仅为紧凑至标准密度的试验起点；手机端需根据真实可用宽度和触控区域调整。名称过长时的截断、完整名称查看方式、三端实际列数、断点及触控尺寸均待原型验证。
 
-### 5.5 对象状态与操作能力【待定】
+### 5.5 对象状态与操作能力【已认可方向】
 
-本地图标、远程候选、回收站图标、缺失图标可以复用卡片视觉结构，但不能套用完全相同的操作集合。
+本地与远程候选共用图标、文件名、来源名称三层卡片及操作面板，保持 Search 后端统一相关性顺序，不分区、不二次排序。仅搜索中本地已有图标右上角显示小型已保存标识（无障碍名称“本地已有”）；远程候选不显示该标识，日常本地浏览也不显示。此处为 V1.07 origin 属性的视觉呈现，不改变业务属性。
 
-本地图标主要操作为复制稳定链接、下载原图、更多管理操作；远程候选主要操作为保存或预览，是否用保存替代复制链接按钮待确认。候选必须在成功保存后才可作为本地图标提供稳定链接。回收站、缺失图标等状态应遵循现有 PRD 和 API 的实际可用操作，不新增业务能力。
+| 操作 | 本地已有 | 远程候选 |
+|---|---|---|
+| 电脑悬停 / 键盘聚焦 | 复制稳定链接、下载原图、更多操作 | 保存图标、查看详情 |
+| 触屏单击 | 共用面板：复制链接、下载原图、查看详情、重命名、移入回收站 | 共用面板：保存图标、查看详情 |
+
+远程候选尚未正式保存时没有稳定链接，不提供本地图标管理操作。保存需遵守现有最终校验、命名冲突与 Candidate Materialization 规则。建议保存后不退出搜索、卡片原地转换并保持顺序与位置；该建议涉及 Candidate Group 的 Complete / Cancel / Superseded / Timeout 生命周期（v0.36、正式 PRD），**尚未冻结**，不得直接改写后端生命周期或模拟成正式行为。回收站、缺失图标的操作按实际状态后续设计。
+
+来源删除后的处理按用户要求延后，V1.13 中保持待讨论，不阻塞 UI 设计。
 
 ### 5.6 可直接运行的 UI 渲染代码（草案）
 
 以下 HTML 包含完整 CSS、卡片 DOM、示例 SVG 图标以及原生 JavaScript 交互，与[独立原型](PIR_Web_UI_原型/图标卡片原型.html)内容一致。可复制为 .html 文件直接打开。它是后续迭代的实际代码参考，而非由实现者自行重新设计的线框描述。
 
-原型覆盖第二轮顶部工具栏、搜索与来源入口、宽屏首字母快捷栏、移动端收纳、响应式图标网格、深浅主题、原有悬停/键盘/触屏卡片操作。高级搜索展示正式 PRD 四个字段，但不执行真实 Search；本地名称、来源、首字母筛选仅为模拟数据交互，不代表正式筛选规则。管理与上传入口为占位反馈。重命名与回收站仅演示入口，不修改真实数据。尺寸与具体操作细节未冻结；不接后端。
+原型保留第二轮主页面布局并新增已认可的候选卡片：输入 docker 并提交可查看混合候选（远程、本地、远程），本地候选角标、两种悬停操作和共用触屏操作面板均可体验；返回仓库恢复本地筛选。保存仅展示入口与提示，不模拟真实保存后的状态转换。高级搜索与来源筛选仍为上一阶段占位交互，不是已确认的 Search 契约；正式 PRD/v0.33 的高级入口位置与展开方式尚待搜索专题原型统一修正。图标、文件名、来源名称及结果均为模拟数据；不接真实后端。
 
 ```html
 <!doctype html>
@@ -179,7 +186,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PIR · 第二轮主页面原型</title>
+<title>PIR · 第三轮候选卡片原型</title>
 <style>
 :root { --bg:#f7f8fa;--surface:#ffffff;--border:#e4e7eb;--text:#1f2937;--muted:#64748b;--accent:#5278a3;--hover:#eef2f6; color-scheme:light; }
 :root[data-theme="dark"] { --bg:#141517;--surface:#202226;--border:#34373d;--text:#e5e7eb;--muted:#9ca3af;--accent:#7c9ec5;--hover:#2b3037; color-scheme:dark; }
@@ -273,6 +280,15 @@ dialog::backdrop { background:rgb(0 0 0 / .28); }
 @media(max-width:899px){.brand-full,.letter-bar{display:none;}.brand-short{display:inline;}}
 @media(min-width:900px){.compact-letter{display:none!important;}}
 @media(max-width:599px){.wide-action,.desktop-menu,.upload-button span{display:none;}.mobile-menu{display:inline;}.upload-button{width:36px;padding:0;}.topbar{gap:6px;}.browse-bar select{max-width:60%;}.count{font-size:11px;}}
+
+/* 第三轮已认可：候选复用卡片；只有搜索中的本地已有图标显示角标。 */
+[hidden]{display:none!important;}
+.local-mark{position:absolute;right:5px;top:5px;line-height:0;pointer-events:none;}
+.card-actions .save-action{display:flex;align-items:center;justify-content:center;gap:3px;flex:1;font-size:12px;}
+.back-button{border:0;background:transparent;color:var(--accent);padding:4px 0;white-space:nowrap;}
+.search-label{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;color:var(--muted);}
+#search-state .count{white-space:nowrap;}
+#sheet[data-origin="remote"] .sheet-actions [data-action="save"]{font-weight:600;color:var(--accent);}
 </style>
 </head>
 <body>
@@ -286,8 +302,16 @@ dialog::backdrop { background:rgb(0 0 0 / .28); }
   <div class="browse-bar"><label class="sr-only" for="source-filter">来源筛选</label><select id="source-filter"><option value="">全部来源</option><option>Dashboard Icons</option><option>HD-Icons</option><option>Iconify</option><option>本地上传</option><option>favicon.vip</option></select><p class="count" id="count">9 个图标 · 模拟数据</p></div>
   <div class="letter-bar" role="group" aria-label="首字母筛选（原型）"><button type="button" data-letter="" aria-pressed="true">全部</button><button type="button" data-letter="A" aria-pressed="false">A</button><button type="button" data-letter="B" aria-pressed="false">B</button><button type="button" data-letter="C" aria-pressed="false">C</button><button type="button" data-letter="D" aria-pressed="false">D</button><button type="button" data-letter="E" aria-pressed="false">E</button><button type="button" data-letter="F" aria-pressed="false">F</button><button type="button" data-letter="G" aria-pressed="false">G</button><button type="button" data-letter="H" aria-pressed="false">H</button><button type="button" data-letter="I" aria-pressed="false">I</button><button type="button" data-letter="J" aria-pressed="false">J</button><button type="button" data-letter="K" aria-pressed="false">K</button><button type="button" data-letter="L" aria-pressed="false">L</button><button type="button" data-letter="M" aria-pressed="false">M</button><button type="button" data-letter="N" aria-pressed="false">N</button><button type="button" data-letter="O" aria-pressed="false">O</button><button type="button" data-letter="P" aria-pressed="false">P</button><button type="button" data-letter="Q" aria-pressed="false">Q</button><button type="button" data-letter="R" aria-pressed="false">R</button><button type="button" data-letter="S" aria-pressed="false">S</button><button type="button" data-letter="T" aria-pressed="false">T</button><button type="button" data-letter="U" aria-pressed="false">U</button><button type="button" data-letter="V" aria-pressed="false">V</button><button type="button" data-letter="W" aria-pressed="false">W</button><button type="button" data-letter="X" aria-pressed="false">X</button><button type="button" data-letter="Y" aria-pressed="false">Y</button><button type="button" data-letter="Z" aria-pressed="false">Z</button><button type="button" data-letter="#" aria-pressed="false">#</button></div>
   <p id="empty" hidden class="empty">没有符合示例条件的图标。</p>
-  <section class="icon-grid" aria-label="图标列表">
-  <article class="icon-card" data-index="0">
+  <div id="search-state" class="browse-bar" hidden><button type="button" id="return-browse" class="back-button">← 返回仓库</button><span id="search-label" class="search-label"></span><span id="candidate-count" class="count"></span></div><section class="icon-grid" aria-label="图标列表">
+  <article class="icon-card" data-index="r1" data-origin="remote" hidden>
+    <button class="card-body" type="button" aria-label="查看 docker.png" aria-haspopup="dialog">
+      <span class="icon-preview"><svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#2496ed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M8 6v12m8-12v12M3 11h18"/></svg></span>
+      <span class="filename" title="docker.png">docker.png</span>
+      <span class="source" title="HD-Icons">HD-Icons</span>
+    </button>
+    <div class="card-actions" role="group" aria-label="docker.png 快捷操作"><button type="button" class="save-action" data-action="save" aria-label="保存图标"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>保存</span></button><button type="button" data-action="detail" title="查看详情" aria-label="查看详情"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10h.01"/></svg></button></div>
+  </article>
+  <article class="icon-card" data-index="0" data-origin="local"><span class="local-mark" title="本地已有" role="img" aria-label="本地已有" hidden><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="#378354" stroke="none"/><path d="m8 12 3 3 5-6" stroke="#fff"/></svg></span>
     <button class="card-body" type="button" aria-label="查看 docker.svg" aria-haspopup="dialog">
       <span class="icon-preview"><svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#2496ed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M8 6v12m8-12v12M3 11h18"/></svg></span>
       <span class="filename" title="docker.svg">docker.svg</span>
@@ -299,7 +323,15 @@ dialog::backdrop { background:rgb(0 0 0 / .28); }
       <button type="button" data-action="more" title="更多操作" aria-label="更多操作" aria-haspopup="dialog"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></button>
     </div>
   </article>
-  <article class="icon-card" data-index="1">
+  <article class="icon-card" data-index="r2" data-origin="remote" hidden>
+    <button class="card-body" type="button" aria-label="查看 docker-dark.svg" aria-haspopup="dialog">
+      <span class="icon-preview"><svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#2496ed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M8 6v12m8-12v12M3 11h18"/></svg></span>
+      <span class="filename" title="docker-dark.svg">docker-dark.svg</span>
+      <span class="source" title="Iconify">Iconify</span>
+    </button>
+    <div class="card-actions" role="group" aria-label="docker-dark.svg 快捷操作"><button type="button" class="save-action" data-action="save" aria-label="保存图标"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>保存</span></button><button type="button" data-action="detail" title="查看详情" aria-label="查看详情"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10h.01"/></svg></button></div>
+  </article>
+  <article class="icon-card" data-index="1" data-origin="local"><span class="local-mark" title="本地已有" role="img" aria-label="本地已有" hidden><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="#378354" stroke="none"/><path d="m8 12 3 3 5-6" stroke="#fff"/></svg></span>
     <button class="card-body" type="button" aria-label="查看 github.png" aria-haspopup="dialog">
       <span class="icon-preview"><svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#777777" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 19c-4 1-4-2-6-2m12 5v-3.9c0-1 .1-1.5-.5-2.1 3.2-.4 6.5-1.6 6.5-7A5.5 5.5 0 0 0 19.5 5 5 5 0 0 0 19.4 1s-1.2-.4-4.4 1.6a15 15 0 0 0-6 0C5.8.6 4.6 1 4.6 1A5 5 0 0 0 4.5 5 5.5 5.5 0 0 0 3 9c0 5.4 3.3 6.6 6.5 7-.5.5-.5 1-.5 2.1V22"/></svg></span>
       <span class="filename" title="github.png">github.png</span>
@@ -311,7 +343,7 @@ dialog::backdrop { background:rgb(0 0 0 / .28); }
       <button type="button" data-action="more" title="更多操作" aria-label="更多操作" aria-haspopup="dialog"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></button>
     </div>
   </article>
-  <article class="icon-card" data-index="2">
+  <article class="icon-card" data-index="2" data-origin="local"><span class="local-mark" title="本地已有" role="img" aria-label="本地已有" hidden><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="#378354" stroke="none"/><path d="m8 12 3 3 5-6" stroke="#fff"/></svg></span>
     <button class="card-body" type="button" aria-label="查看 cloudflare.svg" aria-haspopup="dialog">
       <span class="icon-preview"><svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#f38020" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 18h15a4 4 0 0 0 .5-8A6 6 0 0 0 8 8.5 4.8 4.8 0 0 0 4 18Z"/></svg></span>
       <span class="filename" title="cloudflare.svg">cloudflare.svg</span>
@@ -323,7 +355,7 @@ dialog::backdrop { background:rgb(0 0 0 / .28); }
       <button type="button" data-action="more" title="更多操作" aria-label="更多操作" aria-haspopup="dialog"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></button>
     </div>
   </article>
-  <article class="icon-card" data-index="3">
+  <article class="icon-card" data-index="3" data-origin="local"><span class="local-mark" title="本地已有" role="img" aria-label="本地已有" hidden><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="#378354" stroke="none"/><path d="m8 12 3 3 5-6" stroke="#fff"/></svg></span>
     <button class="card-body" type="button" aria-label="查看 truenas.png" aria-haspopup="dialog">
       <span class="icon-preview"><svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#0095d5" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 4 16 4 16 0V5M4 12c0 4 16 4 16 0"/></svg></span>
       <span class="filename" title="truenas.png">truenas.png</span>
@@ -335,7 +367,7 @@ dialog::backdrop { background:rgb(0 0 0 / .28); }
       <button type="button" data-action="more" title="更多操作" aria-label="更多操作" aria-haspopup="dialog"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></button>
     </div>
   </article>
-  <article class="icon-card" data-index="4">
+  <article class="icon-card" data-index="4" data-origin="local"><span class="local-mark" title="本地已有" role="img" aria-label="本地已有" hidden><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="#378354" stroke="none"/><path d="m8 12 3 3 5-6" stroke="#fff"/></svg></span>
     <button class="card-body" type="button" aria-label="查看 homepage.svg" aria-haspopup="dialog">
       <span class="icon-preview"><svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#6687a8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 10h18M10 10v11"/></svg></span>
       <span class="filename" title="homepage.svg">homepage.svg</span>
@@ -347,7 +379,7 @@ dialog::backdrop { background:rgb(0 0 0 / .28); }
       <button type="button" data-action="more" title="更多操作" aria-label="更多操作" aria-haspopup="dialog"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></button>
     </div>
   </article>
-  <article class="icon-card" data-index="5">
+  <article class="icon-card" data-index="5" data-origin="local"><span class="local-mark" title="本地已有" role="img" aria-label="本地已有" hidden><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="#378354" stroke="none"/><path d="m8 12 3 3 5-6" stroke="#fff"/></svg></span>
     <button class="card-body" type="button" aria-label="查看 openwrt.ico" aria-haspopup="dialog">
       <span class="icon-preview"><svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#0099ba" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="12" width="18" height="8" rx="2"/><path d="M7 12V4m10 8V4M7 16h.01m4 0h.01"/></svg></span>
       <span class="filename" title="openwrt.ico">openwrt.ico</span>
@@ -359,7 +391,7 @@ dialog::backdrop { background:rgb(0 0 0 / .28); }
       <button type="button" data-action="more" title="更多操作" aria-label="更多操作" aria-haspopup="dialog"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></button>
     </div>
   </article>
-  <article class="icon-card" data-index="6">
+  <article class="icon-card" data-index="6" data-origin="local"><span class="local-mark" title="本地已有" role="img" aria-label="本地已有" hidden><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="#378354" stroke="none"/><path d="m8 12 3 3 5-6" stroke="#fff"/></svg></span>
     <button class="card-body" type="button" aria-label="查看 telegram.svg" aria-haspopup="dialog">
       <span class="icon-preview"><svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#229ed9" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m22 2-7 20-4-9-9-4 20-7ZM22 2 11 13"/></svg></span>
       <span class="filename" title="telegram.svg">telegram.svg</span>
@@ -371,7 +403,7 @@ dialog::backdrop { background:rgb(0 0 0 / .28); }
       <button type="button" data-action="more" title="更多操作" aria-label="更多操作" aria-haspopup="dialog"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></button>
     </div>
   </article>
-  <article class="icon-card" data-index="7">
+  <article class="icon-card" data-index="7" data-origin="local"><span class="local-mark" title="本地已有" role="img" aria-label="本地已有" hidden><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="#378354" stroke="none"/><path d="m8 12 3 3 5-6" stroke="#fff"/></svg></span>
     <button class="card-body" type="button" aria-label="查看 adguard.png" aria-haspopup="dialog">
       <span class="icon-preview"><svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#67b279" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11Z"/><path d="m9 12 2 2 4-4"/></svg></span>
       <span class="filename" title="adguard.png">adguard.png</span>
@@ -383,7 +415,7 @@ dialog::backdrop { background:rgb(0 0 0 / .28); }
       <button type="button" data-action="more" title="更多操作" aria-label="更多操作" aria-haspopup="dialog"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></button>
     </div>
   </article>
-  <article class="icon-card" data-index="8">
+  <article class="icon-card" data-index="8" data-origin="local"><span class="local-mark" title="本地已有" role="img" aria-label="本地已有" hidden><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="#378354" stroke="none"/><path d="m8 12 3 3 5-6" stroke="#fff"/></svg></span>
     <button class="card-body" type="button" aria-label="查看 jellyfin.svg" aria-haspopup="dialog">
       <span class="icon-preview"><svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#8b5cce" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 22 20H2L12 3Z"/><path d="m12 10 5 8H7l5-8Z"/></svg></span>
       <span class="filename" title="jellyfin.svg">jellyfin.svg</span>
@@ -401,6 +433,7 @@ dialog::backdrop { background:rgb(0 0 0 / .28); }
   <div class="sheet-head"><div><strong id="sheet-name"></strong><small id="sheet-source"></small></div><button type="button" class="icon-button" id="close" aria-label="关闭"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
   <div id="detail" hidden></div>
   <div class="sheet-actions">
+    <button type="button" data-action="save" hidden><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>保存图标</button>
     <button type="button" data-action="copy"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a4 4 0 0 0 6 .5l3-3a4 4 0 0 0-6-6l-1.5 1.5M14 11a4 4 0 0 0-6-.5l-3 3a4 4 0 0 0 6 6l1.5-1.5"/></svg>复制链接</button>
     <button type="button" data-action="download"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M4 16v4h16v-4"/></svg>下载原图</button>
     <button type="button" data-action="detail"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10h.01"/></svg>查看详情</button>
@@ -423,24 +456,34 @@ document.addEventListener("keydown",()=>{inputType="keyboard";},true);
 document.querySelector("#theme").addEventListener("click",()=>{
   document.documentElement.dataset.theme=document.documentElement.dataset.theme==="dark"?"light":"dark";
 });
-let demoQuery="",demoLetter="";
+let demoQuery="",demoLetter="",demoMode="browse";
 const sourceFilter=document.querySelector("#source-filter");
 const compactLetter=document.querySelector("#compact-letter");
 function applyDemoBrowse(){
+  const searchMode=demoMode==="search";
+  document.querySelector(".browse-bar:not(#search-state)").hidden=searchMode;
+  document.querySelector(".letter-bar").hidden=searchMode;
+  document.querySelector("#search-state").hidden=!searchMode;
   cards.forEach(c=>{
     const name=c.querySelector(".filename").textContent;
     const source=c.querySelector(".source").textContent;
     const initial=name[0].toUpperCase();
-    c.hidden=!(name.toLowerCase().includes(demoQuery)&&(!sourceFilter.value||source===sourceFilter.value)&&(!demoLetter||(demoLetter==="#"?!/^[A-Z]$/.test(initial):initial===demoLetter)));
+    c.hidden=searchMode?!name.toLowerCase().includes(demoQuery):c.dataset.origin!=="local"||(!sourceFilter.value?false:source!==sourceFilter.value)||!!(demoLetter&&(demoLetter==="#"?/^[A-Z]$/.test(initial):initial!==demoLetter));
+    const mark=c.querySelector(".local-mark");if(mark)mark.hidden=!searchMode;
   });
   const count=cards.filter(c=>!c.hidden).length;
   document.querySelector("#count").textContent=count+" 个图标 · 模拟数据";
+  document.querySelector("#candidate-count").textContent="已展示 "+count+" 个";
+  document.querySelector("#search-label").textContent="搜索："+demoQuery+"（模拟）";
   document.querySelector("#empty").hidden=count!==0;
+  document.querySelector("#empty").textContent=searchMode?"未找到合适的图标（模拟）":"没有符合示例条件的图标。";
   document.querySelectorAll("[data-letter]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.letter===demoLetter)));
   compactLetter.value=demoLetter;
 }
-document.querySelector("#search-form").addEventListener("submit",e=>{e.preventDefault();demoQuery=document.querySelector("#search").value.toLowerCase().trim();applyDemoBrowse();});
-document.querySelector("#search").addEventListener("input",e=>{if(!e.target.value){demoQuery="";applyDemoBrowse();}});
+function returnBrowse(){demoMode="browse";demoQuery="";document.querySelector("#search").value="";applyDemoBrowse();}
+document.querySelector("#return-browse").addEventListener("click",returnBrowse);
+document.querySelector("#search-form").addEventListener("submit",e=>{e.preventDefault();demoQuery=document.querySelector("#search").value.toLowerCase().trim();if(!demoQuery){returnBrowse();return;}demoMode="search";applyDemoBrowse();});
+document.querySelector("#search").addEventListener("input",e=>{if(!e.target.value)returnBrowse();});
 sourceFilter.addEventListener("change",applyDemoBrowse);
 document.querySelectorAll("[data-letter]").forEach(b=>b.addEventListener("click",()=>{demoLetter=b.dataset.letter;applyDemoBrowse();}));
 compactLetter.addEventListener("change",()=>{demoLetter=compactLetter.value;applyDemoBrowse();});
@@ -455,7 +498,10 @@ document.querySelectorAll("[data-entry]").forEach(b=>b.addEventListener("click",
 [["notifications","通知中心"],["pending","待处理中心"],["upload","上传图标"]].forEach(([id,label])=>document.getElementById(id).addEventListener("click",()=>showNotice(label)));
 
 function openSheet(card,showDetail=false){
-  current=card; trigger=document.activeElement;
+  current=card; if(!sheet.open)trigger=document.activeElement;
+  const remote=card.dataset.origin==="remote";
+  sheet.dataset.origin=card.dataset.origin;
+  sheet.querySelectorAll(".sheet-actions [data-action]").forEach(b=>{b.hidden=remote?!["save","detail"].includes(b.dataset.action):b.dataset.action==="save";});
   document.querySelector("#sheet-name").textContent=card.querySelector(".filename").textContent;
   document.querySelector("#sheet-source").textContent=card.querySelector(".source").textContent;
   detail.replaceChildren(card.querySelector(".icon-preview svg").cloneNode(true));
@@ -464,7 +510,9 @@ function openSheet(card,showDetail=false){
 }
 function action(card,type){
   if(type==="more"){openSheet(card);return;}
-  if(type==="detail"){detail.hidden=false;return;}
+  if(type==="detail"){if(!sheet.open)openSheet(card,true);else detail.hidden=false;return;}
+  if(type==="save"){if(!sheet.open)openSheet(card);feedback.textContent="保存入口演示：正式保存、命名冲突及候选组生命周期待接入；不修改模拟状态。";return;}
+  if(card.dataset.origin==="remote")return;
   const name=card.querySelector(".filename").textContent;
   if(type==="copy"){
     const url="https://pir.example.com/I_demo-"+card.dataset.index;
@@ -486,6 +534,7 @@ cards.forEach(card=>{
   card.querySelectorAll("[data-action]").forEach(b=>b.addEventListener("click",()=>action(card,b.dataset.action)));
 });
 sheet.querySelectorAll("[data-action]").forEach(b=>b.addEventListener("click",()=>action(current,b.dataset.action)));
+applyDemoBrowse();
 document.querySelector("#close").addEventListener("click",()=>sheet.close());
 sheet.addEventListener("click",e=>{if(e.target===sheet){const r=sheet.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)sheet.close();}});
 sheet.addEventListener("close",()=>{if(trigger&&trigger.isConnected)trigger.focus({preventScroll:true});});
@@ -563,9 +612,11 @@ UI 表现层（模板 / 样式 / 组件 / 响应式）
 ## 10. 当前待讨论清单
 
 - [ ] 电脑端悬停操作栏的具体表现与位置，确保无布局跳动。
-- [ ] 平板 / 手机点击卡片后的操作面板或详情形式及其操作顺序。
+- [x] 平板 / 手机点击卡片直接打开共用操作面板及本地/远程操作集合方向。
+- [x] 搜索中的本地已有标识、远程候选保存/详情操作及同一网格方向。
 - [x] 已配置来源的卡片名称语义、可编辑显示名称与来源身份引用方向（V1.13；未实施）。
-- [ ] 来源删除、无配置来源的展示与筛选边界，以及远程候选与本地图标的操作差异和实际文件名显示。
+- [ ] 来源删除、无配置来源的展示与筛选边界（用户要求延后）；候选真实文件名显示及规格投影。
+- [ ] 核对正式保存后的 Candidate Group 生命周期与原地转换可行性，不提前冻结。
 - [ ] 卡片尺寸、网格列数、响应式断点、触控尺寸及长名称处理。
 - [x] 第二轮主页面总体布局、导航位置和三端收纳方向（仅方向认可，非实施完成）。
 - [ ] 基于正式 PRD 与相关决策记录专题核对搜索、筛选、Source Browse、Candidate 展示及加载的详细交互。
