@@ -1,8 +1,8 @@
 # PIR 2.0 Web UI 统一设计与响应式适配草案 v0.1
 
 > 文档角色：开放问题 / 后续设计方案（issues/open）
-> 日期：2026-12-08（2026-12-09 更新至第十二轮搜索与筛选设计）
-> 状态：讨论草案，非正式实现基线；不得据此直接施工。
+> 日期：2026-12-08（2026-12-09 更新至第十三轮全局视觉规范与响应式设计）
+> 状态：讨论草案；第十三轮全局视觉规范提案待用户审阅，非正式实现基线，不得据此直接施工。
 > 范围：PIR 2.0 管理 Web UI，覆盖电脑、平板、手机；浏览器扩展本体暂不纳入本轮重设计。
 > 关联：[2.0 PRD v0.5](../../PRD2.0/Personal_Icon_Repository_2.0_PRD_v0.5_正式实现基线.md)、[详细实现任务清单](../../tasks/active/Personal_Icon_Repository_2.0_详细实现任务清单_v1.0.md)、[Phase R 管理 UI 复查报告](Phase_R_Management_UI_复查与补齐方案报告.md)。
 
@@ -38,7 +38,152 @@
 - 统一设计变量（颜色、文字、间距、圆角、边框、状态等）以及按钮、表单、菜单、弹层、卡片、反馈等组件。
 - 不引入宣传区、热门推荐、大型统计仪表盘等与主要用途无关的常驻区域。
 
-具体色值、字体尺寸、间距、圆角与主题细节【待定】。
+### 2.1 全局视觉变量与设计基线【本轮方案，待用户审阅】
+
+![全局色彩、组件与三端适配预览](PIR_Web_UI_原型/全局视觉规范预览.svg)
+
+本轮统一既有页面，不新增页面、业务组件或装饰区域。下列值作为统一原型基准；仍属于待审阅设计提案，用户确认前不视为正式冻结值。
+
+| 类别 | 统一规范 |
+|---|---|
+| 主背景 / 卡片 | 浅色 `#F7F8FA` / `#FFFFFF`；深色 `#141517` / `#202226` |
+| 次级背景 | 浅色 `#EEF2F6`；深色 `#2B3037` |
+| 正文 / 次级文字 | 浅色 `#1F2937` / `#64748B`；深色 `#E5E7EB` / `#9CA3AF` |
+| 边框 | 浅色 `#E4E7EB`；深色 `#34373D` |
+| 品牌强调色 | 浅色 `#5278A3`；深色 `#7C9EC5` |
+| 状态色 | 成功、警告、危险分别使用语义变量；不得把状态色当作装饰色 |
+| 字体 | 系统字体栈，不加载远程字体；正文 14px，页面标题 19px，卡片名称 13px，来源/辅助信息 11–12px |
+| 间距 | 4 / 8 / 12 / 16 / 20 / 24 / 32px 七档 |
+| 圆角 | 控件 6px、卡片/列表 8px、对话框 12px |
+| 控件高度 | 桌面常规 36px、紧凑 32px；触屏关键操作目标不小于 44px |
+| 内容宽度 | 主内容最大 1440px；设置区最大 760px；认证面板最大 360px |
+
+颜色、字号、间距和圆角只在根级 token 定义。页面及组件不得重新写入独立的主色、背景色或边框色；图标本身的品牌色属于图标资源，不受 UI 语义色替换。
+
+以下为原型与后续实现共用的变量基线：
+
+```css
+:root {
+  color-scheme: light;
+  --color-canvas: #f7f8fa;
+  --color-surface: #ffffff;
+  --color-surface-muted: #eef2f6;
+  --color-text: #1f2937;
+  --color-text-muted: #64748b;
+  --color-border: #e4e7eb;
+  --color-border-strong: #cbd2da;
+  --color-accent: #5278a3;
+  --color-accent-hover: #456b95;
+  --color-on-accent: #ffffff;
+  --color-success: #378354;
+  --color-warning: #a16207;
+  --color-warning-border: #e8c99b;
+  --color-danger: #b42332;
+  --color-danger-solid: #b42332;
+  --color-danger-on-solid: #ffffff;
+  --color-switch-off: #9ca3af;
+  --color-switch-thumb: #ffffff;
+  --shadow-card: 0 1px 2px rgb(15 23 42 / 0.04);
+  --shadow-dialog: 0 14px 40px rgb(15 23 42 / 0.16);
+  --font-ui: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+  --font-2xs: 11px;
+  --font-xs: 12px;
+  --font-sm: 13px;
+  --font-base: 14px;
+  --font-lg: 16px;
+  --font-xl: 19px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --radius-control: 6px;
+  --radius-card: 8px;
+  --radius-dialog: 12px;
+  --radius-pill: 999px;
+  --height-compact: 32px;
+  --height-control: 36px;
+  --height-touch: 44px;
+  --content-max: 1440px;
+  --settings-max: 760px;
+  --auth-max: 360px;
+  --motion-fast: 120ms;
+  --motion-normal: 150ms;
+  /* 兼容现有页面选择器的语义别名；新样式优先使用 color token。 */
+  --bg: var(--color-canvas);
+  --surface: var(--color-surface);
+  --border: var(--color-border);
+  --text: var(--color-text);
+  --muted: var(--color-text-muted);
+  --accent: var(--color-accent);
+  --hover: var(--color-surface-muted);
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --color-canvas: #141517;
+  --color-surface: #202226;
+  --color-surface-muted: #2b3037;
+  --color-text: #e5e7eb;
+  --color-text-muted: #9ca3af;
+  --color-border: #34373d;
+  --color-border-strong: #4b515a;
+  --color-accent: #7c9ec5;
+  --color-accent-hover: #91b0d1;
+  --color-on-accent: #141517;
+  --color-success: #86d6a3;
+  --color-warning: #f5c17c;
+  --color-warning-border: #795b32;
+  --color-danger: #fca5a5;
+  --color-danger-solid: #991b1b;
+  --color-danger-on-solid: #ffffff;
+  --color-switch-off: #4b5563;
+  --color-switch-thumb: #f8fafc;
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.24);
+  --shadow-dialog: 0 14px 40px rgb(0 0 0 / 0.42);
+}
+```
+
+### 2.2 通用组件规范【本轮方案，待用户审阅】
+
+- **页面外壳：** 所有管理页共享同一全局顶栏、内容宽度、页面标题、主题和反馈体系；登录/初始化页使用独立居中认证布局，不显示管理工具栏。
+- **页面标题与分区：** 页面标题统一层级；标题下方只放必要说明。设置、来源、通知、待处理等页面复用统一列表容器和分区面板，不重复嵌套装饰卡片。
+- **按钮：** 统一主操作、次操作/描边、轻量操作、危险操作四种语义。一个操作组只突出当前主要动作；删除、清空、永久删除等危险色只用于确有破坏性的操作。
+- **输入控件：** 统一边框、圆角、高度、占位符和聚焦样式。表单标签必须可见，不能用 placeholder 代替字段名称；错误必须对应真实字段或真实 API 错误。
+- **列表与图标卡片：** 同一业务对象复用同一行/卡片结构；图标卡片保持紧凑，文件名与扩展名绑定，来源显示使用已确认的 Source.name 语义。不得为不同页面复制近似但不一致的卡片。
+- **弹层：** 桌面居中；窄屏沿用已确认的底部操作面板/底部弹层。破坏性确认与普通详情保持清晰区分，不因统一样式而改变业务确认边界。
+- **状态反馈：** 加载、空结果、真实错误、成功反馈使用同一排版和语义颜色。不能将局部来源/候选静默淘汰渲染成用户可见错误，也不能用虚假成功状态代替 API 结果。
+- **图标：** 操作图标统一采用现有内联 SVG 风格，常规 16–20px、卡片图像按既定 48px 视觉尺寸；图标线宽保持约 1.7–1.8。无需为了统一额外引入图标库。
+- **动效：** 仅保留轻微状态过渡；不使用持续动画、弹跳或装饰动效。遵守 `prefers-reduced-motion`。
+
+### 2.3 三端响应式规范【本轮方案，待用户审阅】
+
+断点统一为 **电脑端 ≥1024px、平板端 600–1023px、手机端 ≤599px**。断点只改变布局密度、入口收纳和输入方式，不复制业务逻辑，也不改变数据规则。
+
+| 区域 | 电脑端（≥1024px） | 平板端（600–1023px） | 手机端（≤599px） |
+|---|---|---|---|
+| 全局顶栏 | 完整项目名称；主题、通知、待处理、管理入口 | 简称 PIR；保留主题、通知、待处理及管理入口 | 简称 PIR；通知、待处理、主题收纳到管理菜单 |
+| 搜索 / 上传 | 完整搜索与高级入口；上传图标+文字 | 与电脑端相同 | 搜索常驻；上传只显示图标 |
+| 来源与首字母 | 来源选择 + A–Z 快捷栏 | 来源选择 + 首字母下拉 | 来源选择 + 首字母下拉 |
+| 图标网格 | 最小卡片列宽约 120px，自动填充 | 最小卡片列宽约 108px，自动填充 | 最小卡片列宽约 96px，自动填充 |
+| 卡片操作 | 鼠标悬停显示操作栏；键盘聚焦同样显示，不引起卡片尺寸跳动 | 触屏点击打开共用操作面板；连接鼠标时可悬停 | 点击打开共用底部操作面板 |
+| 管理列表 | 保留完整必要信息 | 隐藏非必要长地址，保留浏览、编辑、启停等操作 | 单列紧凑布局；必要操作仍可访问 |
+| 弹层 | 居中对话框 | 居中对话框，宽度受视口限制 | 沿用底部弹层，内容可滚动并考虑安全区 |
+
+- 卡片保持此前确认的紧凑尺寸和内容顺序；桌面悬停操作栏覆盖在卡片图像区域，图像轻微缩放上移，不改变卡片布局高度。键盘焦点进入卡片或操作区时显示同一操作栏。
+- 平板和手机不依赖 hover。触屏点击卡片打开同一操作面板；所有已确认的卡片操作仍可在面板中访问。触控关键按钮目标不小于 44px，卡片本身不强行放大。
+- 来源管理在平板和手机仍保留“浏览”入口；仅隐藏不影响识别的完整地址，不隐藏业务操作。
+- 长文件名在卡片内单行省略，完整名称通过详情/可访问名称提供；长 URL、路径和错误文本允许换行或在技术详情内滚动。不得以横向滚动整个页面解决布局溢出。
+- 表格或技术数据确实需要横向查看时，仅允许其自身容器横向滚动。
+
+### 2.4 主题、可访问性与反馈【本轮方案，待用户审阅】
+
+- 继续使用已确认的 system / light / dark 三种主题；所有页面、弹层、控件和错误反馈均通过同一语义 token 适配主题。
+- 主题颜色不得散落在页面 CSS 中；危险/警告/成功色必须使用语义 token，不能只在浅色主题定义。
+- 所有可交互元素提供可见键盘焦点；按钮禁用状态、表单错误状态与当前选择状态必须可辨认。
+- 触屏布局不以 hover 作为唯一操作入口；减少动效设置生效。
+- 视口测试不得出现页面级横向溢出；移动端弹层与认证页考虑安全区和动态视口高度。
 
 ## 3. 参考网站与借鉴范围
 
@@ -190,7 +335,7 @@
 
 以下 HTML 包含完整 CSS、卡片 DOM、示例 SVG 图标以及原生 JavaScript 交互，与[独立原型](PIR_Web_UI_原型/图标卡片原型.html)内容一致。可复制为 .html 文件直接打开。它是后续迭代的实际代码参考，而非由实现者自行重新设计的线框描述。
 
-原型保留前轮主页面与候选卡片，并加入第四轮详情、保存、重命名、冲突和上传交互。输入 docker 搜索可体验远程候选保存，改名为 docker.svg 可模拟同名冲突；保存成功模拟关闭候选组并返回仓库。上传可选择本地文件（仅读取文件名和大小）或填写原图链接。管理菜单中的来源管理已加入第五轮列表、添加/编辑和来源浏览交互。第六轮回收站支持模拟移入、恢复、永久删除和清空。第七轮待处理中心支持三类问题和模拟处理，第八轮通知中心支持历史分页、未读筛选、详情及已读操作。第九轮完整性检查及重复检测使用独立菜单入口、模拟结果及回收站交互。所有业务均为示例，不接后端。第十轮设置、第十一轮认证、第十二轮搜索及筛选均已接入独立交互原型；高级搜索采用 v0.33 同页展开形式。
+原型保留前轮主页面与候选卡片，并加入第四轮详情、保存、重命名、冲突和上传交互。输入 docker 搜索可体验远程候选保存，改名为 docker.svg 可模拟同名冲突；保存成功模拟关闭候选组并返回仓库。上传可选择本地文件（仅读取文件名和大小）或填写原图链接。管理菜单中的来源管理已加入第五轮列表、添加/编辑和来源浏览交互。第六轮回收站支持模拟移入、恢复、永久删除和清空。第七轮待处理中心支持三类问题和模拟处理，第八轮通知中心支持历史分页、未读筛选、详情及已读操作。第九轮完整性检查及重复检测使用独立菜单入口、模拟结果及回收站交互。所有业务均为示例，不接后端。第十轮设置、第十一轮认证、第十二轮搜索及筛选、第十三轮全局视觉变量与三端响应式规范均已接入独立交互原型；高级搜索采用 v0.33 同页展开形式。
 
 ```html
 <!doctype html>
@@ -198,38 +343,87 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PIR · 第十二轮搜索与筛选原型</title>
+<title>PIR · 第十三轮全局视觉规范原型</title>
 <style>
-:root { --bg:#f7f8fa;--surface:#ffffff;--border:#e4e7eb;--text:#1f2937;--muted:#64748b;--accent:#5278a3;--hover:#eef2f6; color-scheme:light; }
-:root[data-theme="dark"] { --bg:#141517;--surface:#202226;--border:#34373d;--text:#e5e7eb;--muted:#9ca3af;--accent:#7c9ec5;--hover:#2b3037; color-scheme:dark; }
-* { box-sizing:border-box; }
-body { margin:0; background:var(--bg); color:var(--text); font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; }
-button,input { font:inherit; color:inherit; }
-button { cursor:pointer; }
-button:focus-visible,input:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
-header { display:flex; gap:12px; align-items:center; padding:12px 20px; background:var(--surface); border-bottom:1px solid var(--border); }
-header strong { flex:1; }
-.icon-button { display:grid; place-items:center; width:36px; height:36px; border:1px solid var(--border); border-radius:7px; background:var(--surface); }
-main { max-width:1440px; padding:20px; margin:auto; }
-h1 { font-size:19px; margin:0 0 12px; font-weight:600; }
-.search { display:flex; align-items:center; gap:8px; background:var(--surface); border:1px solid var(--border); border-radius:7px; padding:8px 12px; }
-.search input { width:100%; min-width:0; border:0; background:transparent; outline:none; }
-.count { color:var(--muted); margin:14px 0 9px; font-size:12px; }
-.icon-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(120px,1fr)); gap:10px; }
-.icon-card { position:relative; height:122px; min-width:0; border:1px solid var(--border); border-radius:8px; background:var(--surface); overflow:hidden; }
-.card-body { display:flex; flex-direction:column; align-items:center; width:100%; height:100%; padding:8px 6px; gap:2px; border:0; background:transparent; text-align:center; }
-.icon-preview { height:76px; width:100%; display:grid; place-items:center; }
-.icon-preview svg { width:48px; height:48px; transition:transform .12s ease; }
-.filename,.source { display:block; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.filename { font-size:13px; font-weight:500; line-height:18px; }
-.source { font-size:11px; color:var(--muted); line-height:15px; }
-.card-actions { position:absolute; display:flex; justify-content:space-evenly; align-items:center; gap:2px; left:8px; right:8px; top:54px; height:30px; border-radius:6px; background:var(--hover); opacity:0; visibility:hidden; pointer-events:none; }
-.card-actions button { display:grid; place-items:center; min-width:30px; height:28px; padding:0; border:0; border-radius:4px; background:transparent; }
-.card-actions button:hover { background:var(--surface); }
-@media (any-hover:hover) and (any-pointer:fine) {
-  .icon-card:hover { border-color:var(--accent); }
-  .icon-card:hover .card-actions { opacity:1; visibility:visible; pointer-events:auto; }
-  .icon-card:hover .icon-preview svg { transform:translateY(-11px) scale(.82); }
+:root {
+  color-scheme: light;
+  --color-canvas: #f7f8fa;
+  --color-surface: #ffffff;
+  --color-surface-muted: #eef2f6;
+  --color-text: #1f2937;
+  --color-text-muted: #64748b;
+  --color-border: #e4e7eb;
+  --color-border-strong: #cbd2da;
+  --color-accent: #5278a3;
+  --color-accent-hover: #456b95;
+  --color-on-accent: #ffffff;
+  --color-success: #378354;
+  --color-warning: #a16207;
+  --color-warning-border: #e8c99b;
+  --color-danger: #b42332;
+  --color-danger-solid: #b42332;
+  --color-danger-on-solid: #ffffff;
+  --color-switch-off: #9ca3af;
+  --color-switch-thumb: #ffffff;
+  --shadow-card: 0 1px 2px rgb(15 23 42 / 0.04);
+  --shadow-dialog: 0 14px 40px rgb(15 23 42 / 0.16);
+  --font-ui: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+  --font-2xs: 11px;
+  --font-xs: 12px;
+  --font-sm: 13px;
+  --font-base: 14px;
+  --font-lg: 16px;
+  --font-xl: 19px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --radius-control: 6px;
+  --radius-card: 8px;
+  --radius-dialog: 12px;
+  --radius-pill: 999px;
+  --height-compact: 32px;
+  --height-control: 36px;
+  --height-touch: 44px;
+  --content-max: 1440px;
+  --settings-max: 760px;
+  --auth-max: 360px;
+  --motion-fast: 120ms;
+  --motion-normal: 150ms;
+  /* 兼容现有页面选择器的语义别名；新样式优先使用 color token。 */
+  --bg: var(--color-canvas);
+  --surface: var(--color-surface);
+  --border: var(--color-border);
+  --text: var(--color-text);
+  --muted: var(--color-text-muted);
+  --accent: var(--color-accent);
+  --hover: var(--color-surface-muted);
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --color-canvas: #141517;
+  --color-surface: #202226;
+  --color-surface-muted: #2b3037;
+  --color-text: #e5e7eb;
+  --color-text-muted: #9ca3af;
+  --color-border: #34373d;
+  --color-border-strong: #4b515a;
+  --color-accent: #7c9ec5;
+  --color-accent-hover: #91b0d1;
+  --color-on-accent: #141517;
+  --color-success: #86d6a3;
+  --color-warning: #f5c17c;
+  --color-warning-border: #795b32;
+  --color-danger: #fca5a5;
+  --color-danger-solid: #991b1b;
+  --color-danger-on-solid: #ffffff;
+  --color-switch-off: #4b5563;
+  --color-switch-thumb: #f8fafc;
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.24);
+  --shadow-dialog: 0 14px 40px rgb(0 0 0 / 0.42);
 }
 /* 键盘访问独立于设备类型；触屏点击不要求先显示操作栏。 */
 .icon-card:has(:focus-visible),.icon-card:has(.card-actions:focus-within) { border-color:var(--accent); }
@@ -265,7 +459,7 @@ dialog::backdrop { background:rgb(0 0 0 / .28); }
 
 /* 第二轮主页面布局；筛选行为只用于原型验证，尚非 Search 契约。 */
 .topbar {gap:8px;}
-.brand-mark {display:grid;place-items:center;width:28px;height:28px;flex:none;background:#5278a3;color:white;border-radius:6px;}
+.brand-mark {display:grid;place-items:center;width:28px;height:28px;flex:none;background:var(--accent);color:var(--color-on-accent);border-radius:6px;}
 .brand {min-width:0;}
 .brand-short,.mobile-menu {display:none;}
 .desktop-menu,.mobile-menu {line-height:0;}
@@ -273,7 +467,7 @@ dialog::backdrop { background:rgb(0 0 0 / .28); }
 .toolbar .search {flex:1;min-width:0;padding:0 0 0 12px;height:36px;}
 .search-submit {height:34px;width:36px;flex:none;display:grid;place-items:center;border:0;border-left:1px solid var(--border);background:transparent;border-radius:0 6px 6px 0;}
 .toolbar .icon-button {flex:none;}
-.upload-button {display:flex;align-items:center;justify-content:center;gap:5px;flex:none;height:36px;padding:0 12px;border:0;border-radius:7px;background:#5278a3;color:white;}
+.upload-button {display:flex;align-items:center;justify-content:center;gap:5px;flex:none;height:36px;padding:0 12px;border:0;border-radius:7px;background:var(--accent);color:var(--color-on-accent);}
 .browse-bar {margin:12px 0 8px;justify-content:space-between;}
 .browse-bar select,.prototype-form select {height:34px;max-width:100%;background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:0 8px;font:inherit;}
 .browse-bar .count {margin:0;text-align:right;}
@@ -288,9 +482,9 @@ dialog::backdrop { background:rgb(0 0 0 / .28); }
 .prototype-note {font-size:12px;color:var(--muted);margin:0;}
 .dialog-footer {display:flex;justify-content:flex-end;gap:8px;}
 .dialog-footer button {border:1px solid var(--border);border-radius:6px;background:var(--surface);padding:7px 12px;}
-.dialog-footer button.primary {background:#5278a3;color:white;border-color:#5278a3;}
-@media(max-width:899px){.brand-full,.letter-bar{display:none;}.brand-short{display:inline;}}
-@media(min-width:900px){.compact-letter{display:none!important;}}
+.dialog-footer button.primary {background:var(--accent);color:var(--color-on-accent);border-color:var(--accent);}
+@media(max-width:1023px){.brand-full,.letter-bar{display:none;}.brand-short{display:inline;}}
+@media(min-width:1024px){.compact-letter{display:none!important;}}
 @media(max-width:599px){.wide-action,.desktop-menu,.upload-button span{display:none;}.mobile-menu{display:inline;}.upload-button{width:36px;padding:0;}.topbar{gap:6px;}.browse-bar select{max-width:60%;}.count{font-size:11px;}}
 
 /* 第三轮已认可：候选复用卡片；只有搜索中的本地已有图标显示角标。 */
@@ -318,15 +512,15 @@ dialog::backdrop { background:rgb(0 0 0 / .28); }
 .detail-link input{flex:1;min-width:0;border:1px solid var(--border);border-radius:6px;background:var(--surface);padding:8px;font:12px inherit;}
 .detail-link button,.detail-footer button,.small-button{border:1px solid var(--border);border-radius:6px;background:var(--surface);padding:7px 10px;}
 .detail-footer{display:flex;justify-content:flex-end;gap:8px;margin-top:12px;}
-.detail-footer .primary,.dialog-footer .primary{background:#5278a3;color:white;border-color:#5278a3;}
+.detail-footer .primary,.dialog-footer .primary{background:var(--accent);color:var(--color-on-accent);border-color:var(--accent);}
 .edit-summary{display:flex;gap:12px;align-items:center;}
 .edit-summary svg{width:48px;height:48px;flex:none;}
 .edit-summary small{display:block;color:var(--muted);}
-.inline-error{color:#c24141;font-size:12px;margin:0;}
+.inline-error{color:var(--color-danger);font-size:12px;margin:0;}
 #overwrite-row{display:flex;align-items:center;gap:8px;}
 #overwrite-row input{width:auto;height:auto;}
 .dialog-footer button:disabled{opacity:.45;cursor:not-allowed;}
-.dialog-footer button.danger{background:#b42332;color:white;border-color:#b42332;}
+.dialog-footer button.danger{background:var(--color-danger-solid);color:var(--color-on-accent);border-color:var(--color-danger-solid);}
 .upload-tabs{display:flex;gap:4px;background:var(--hover);padding:3px;border-radius:7px;margin-top:12px;}
 .upload-tabs button{flex:1;border:0;border-radius:5px;background:transparent;padding:7px;}
 .upload-tabs button[aria-pressed="true"]{background:var(--surface);font-weight:600;}
@@ -356,9 +550,9 @@ dialog::backdrop { background:rgb(0 0 0 / .28); }
 .source-meta small{font-size:11px;color:var(--muted);}
 .source-address{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .source-control{display:flex;align-items:center;gap:8px;flex:none;}
-.source-toggle{width:34px;height:20px;border:0;border-radius:12px;background:#9ca3af;padding:3px;display:flex;align-items:center;}
-.source-toggle[aria-checked="true"]{background:#5278a3;justify-content:flex-end;}
-.source-toggle span{width:14px;height:14px;background:white;border-radius:50%;}
+.source-toggle{width:34px;height:20px;border:0;border-radius:12px;background:var(--color-switch-off);padding:3px;display:flex;align-items:center;}
+.source-toggle[aria-checked="true"]{background:var(--accent);justify-content:flex-end;}
+.source-toggle span{width:14px;height:14px;background:var(--color-switch-thumb);border-radius:50%;}
 .source-form-section{display:grid;gap:10px;}
 .source-dir-list{display:grid;gap:8px;max-height:220px;overflow:auto;padding:10px;border:1px solid var(--border);border-radius:6px;}
 .source-dir-list label{display:flex;gap:8px;align-items:center;}
@@ -366,27 +560,27 @@ dialog::backdrop { background:rgb(0 0 0 / .28); }
 .source-readonly{color:var(--muted);overflow-wrap:anywhere;font-size:12px;}
 .source-menu{display:grid;gap:6px;}
 .source-menu button{text-align:left;min-height:36px;}
-.source-menu .danger{color:#c24141;}
+.source-menu .danger{color:var(--color-danger);}
 .source-browse-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:12px 0;color:var(--muted);font-size:12px;}
 .source-load-more{display:flex;justify-content:center;margin-top:12px;}
-@media(max-width:899px){.source-address,.source-browse-wide{display:none!important;}}
+@media(max-width:1023px){.source-address{display:none!important;}}
 @media(max-width:599px){.source-list{padding:0 9px;}.source-row-demo{gap:8px;}.source-control{gap:5px;}.source-type-icon{width:30px;height:30px;}}
 
 /* 第六轮：回收站卡片复用预览和按需操作区，附加必要的时间与状态。 */
 .trash-card{height:166px;}
 .trash-card .card-body{height:122px;}
 .trash-meta{position:absolute;bottom:0;left:6px;right:6px;height:42px;border-top:1px solid var(--border);display:grid;place-content:center;text-align:center;gap:1px;color:var(--muted);font-size:11px;}
-.trash-meta .expired{color:#c24141;}
-.trash-meta .missing{color:#a66b20;}
-.trash-card .card-actions .danger{color:#c24141;}
+.trash-meta .expired{color:var(--color-danger);}
+.trash-meta .missing{color:var(--color-warning);}
+.trash-card .card-actions .danger{color:var(--color-danger);}
 .trash-card button:disabled,#sheet button:disabled{opacity:.4;cursor:not-allowed;}
-.trash-clear{border:1px solid var(--border);border-radius:7px;background:var(--surface);color:#c24141;display:flex;align-items:center;gap:5px;padding:7px 10px;}
+.trash-clear{border:1px solid var(--border);border-radius:7px;background:var(--surface);color:var(--color-danger);display:flex;align-items:center;gap:5px;padding:7px 10px;}
 .trash-clear:disabled{opacity:.4;cursor:not-allowed;}
 .trash-empty{text-align:center;padding:48px 12px;color:var(--muted);}
 .trash-empty strong{display:block;color:var(--text);margin:8px 0;}
 .trash-confirm-text{font-size:13px;overflow-wrap:anywhere;}
 .trash-confirm-note{color:var(--muted);font-size:12px;}
-#trash-confirm-submit.danger{background:#b42332;color:white;border-color:#b42332;}
+#trash-confirm-submit.danger{background:var(--color-danger-solid);color:var(--color-on-accent);border-color:var(--color-danger-solid);}
 @media(max-width:599px){.trash-card{height:160px;}.trash-card .card-body{height:116px;}.trash-clear{font-size:12px;}.trash-meta{font-size:10px;}}
 
 /* 第七轮：待处理中心。沿用统一列表、操作面板与反馈，不新增业务状态。 */
@@ -404,12 +598,12 @@ dialog::backdrop { background:rgb(0 0 0 / .28); }
 .pending-row-info{min-width:0;display:grid;gap:3px;}
 .pending-row-info strong{font-size:13px;font-weight:550;overflow-wrap:anywhere;}
 .pending-row-info small{font-size:11px;color:var(--muted);overflow-wrap:anywhere;}
-.pending-row-info .pending-error{color:#b45309;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.pending-row-info .pending-error{color:var(--color-warning);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .pending-row-actions{display:flex;align-items:center;gap:6px;}
 .pending-button{min-height:34px;padding:6px 11px;border:1px solid var(--border);border-radius:6px;background:var(--surface);font-size:12px;white-space:nowrap;}
 .pending-button:hover{background:var(--hover);}
-.pending-button.primary{background:var(--accent);border-color:var(--accent);color:white;}
-.pending-button.danger{color:#b42332;}
+.pending-button.primary{background:var(--accent);border-color:var(--accent);color:var(--color-on-accent);}
+.pending-button.danger{color:var(--color-danger);}
 .pending-button:disabled{opacity:.45;cursor:not-allowed;}
 .pending-status{min-height:20px;margin:12px 0 0;color:var(--muted);font-size:12px;}
 .pending-empty{padding:56px 16px;text-align:center;color:var(--muted);}
@@ -426,8 +620,8 @@ dialog::backdrop { background:rgb(0 0 0 / .28); }
 .pending-action-list{display:grid;gap:6px;}
 .pending-action-list button{display:flex;align-items:center;gap:10px;width:100%;min-height:42px;padding:9px 10px;border:1px solid var(--border);border-radius:7px;background:var(--surface);text-align:left;font-size:13px;}
 .pending-action-list button:hover{background:var(--hover);}
-.pending-action-list button.danger{color:#b42332;}
-.pending-inline-error{padding:10px 12px;border:1px solid #e8c99b;border-radius:7px;background:var(--hover);font-size:12px;color:#a16207;}
+.pending-action-list button.danger{color:var(--color-danger);}
+.pending-inline-error{padding:10px 12px;border:1px solid var(--color-warning-border);border-radius:7px;background:var(--hover);font-size:12px;color:var(--color-warning);}
 .pending-search-row{display:flex;gap:8px;}
 .pending-search-row input,.pending-upload-row input[type=text]{min-width:0;flex:1;border:1px solid var(--border);border-radius:6px;background:var(--surface);padding:8px 10px;}
 .pending-candidate-list{display:grid;gap:7px;}
@@ -452,7 +646,7 @@ dialog::backdrop { background:rgb(0 0 0 / .28); }
 
 /* 第八轮通知中心：历史快照与已读操作。 */
 #notifications{position:relative;}
-.notification-count-badge{position:absolute;top:-4px;right:-5px;min-width:16px;height:16px;padding:0 3px;border-radius:9px;background:#5278a3;color:#fff;display:grid;place-items:center;font-size:10px;line-height:16px;pointer-events:none;}
+.notification-count-badge{position:absolute;top:-4px;right:-5px;min-width:16px;height:16px;padding:0 3px;border-radius:9px;background:var(--accent);color:var(--color-on-accent);display:grid;place-items:center;font-size:10px;line-height:16px;pointer-events:none;}
 .notification-menu-count{margin-left:auto;font-size:11px;color:var(--muted);}
 .notification-tools{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:12px 0;}
 .notification-tabs{display:flex;gap:4px;padding:3px;border-radius:7px;background:var(--hover);}
@@ -461,7 +655,7 @@ dialog::backdrop { background:rgb(0 0 0 / .28); }
 .notification-row{display:flex;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid var(--border);}
 .notification-row:last-child{border-bottom:0;}
 .notification-dot{width:8px;height:8px;border-radius:50%;flex:none;background:transparent;}
-.notification-row[data-unread=true] .notification-dot{background:#5278a3;}
+.notification-row[data-unread=true] .notification-dot{background:var(--accent);}
 .notification-open{border:0;background:transparent;padding:0;text-align:left;flex:1;min-width:0;display:grid;gap:4px;}
 .notification-open strong{font-size:13px;font-weight:400;overflow-wrap:anywhere;}
 .notification-row[data-unread=true] .notification-open strong{font-weight:600;}
@@ -495,9 +689,9 @@ dialog::backdrop { background:rgb(0 0 0 / .28); }
 .duplicate-card .duplicate-spec{font-size:11px;color:var(--muted);text-align:center;min-height:15px;}
 .duplicate-card .duplicate-buttons{display:flex;justify-content:space-evenly;border-top:1px solid var(--border);padding-top:3px;}
 .duplicate-card .duplicate-buttons button{font-size:11px;border:0;background:transparent;padding:6px 4px;}
-.duplicate-card .duplicate-buttons .danger{color:#c24141;}
+.duplicate-card .duplicate-buttons .danger{color:var(--color-danger);}
 .check-result-head{display:flex;align-items:center;justify-content:space-between;gap:8px;}
-#duplicate-confirm-submit{background:#b42332;color:white;border-color:#b42332;}
+#duplicate-confirm-submit{background:var(--color-danger-solid);color:var(--color-on-accent);border-color:var(--color-danger-solid);}
 @media(max-width:599px){#duplicate-dialog{width:100%;max-width:none;}.duplicate-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;}.duplicate-card .card-body{height:112px;}.duplicate-card .duplicate-buttons button{font-size:10px;}.check-group-head details{max-width:100%;}}
 
 /* 第十轮：普通设置、独立扩展访问配置。 */
@@ -512,15 +706,15 @@ dialog::backdrop { background:rgb(0 0 0 / .28); }
 .settings-field{display:grid;gap:6px;}
 .settings-field input,.settings-number,.settings-select{border:1px solid var(--border);border-radius:6px;background:var(--surface);color:var(--text);padding:8px;min-width:0;}
 .settings-field input{width:100%;}
-.settings-field input[aria-invalid=true],.settings-number[aria-invalid=true]{border-color:#b42332;}
+.settings-field input[aria-invalid=true],.settings-number[aria-invalid=true]{border-color:var(--color-danger-solid);}
 .settings-number{width:86px;}
 .settings-unit{display:flex;align-items:center;gap:6px;flex:none;font-size:12px;}
 .settings-theme-options{display:flex;gap:4px;flex-wrap:wrap;padding:3px;background:var(--hover);border-radius:7px;}
 .settings-theme-options button{background:transparent;border:0;border-radius:5px;padding:7px 10px;font-size:12px;}
 .settings-theme-options button[aria-pressed=true]{background:var(--surface);font-weight:600;}
 .settings-preview,.settings-readonly{background:var(--hover);padding:10px;border-radius:6px;overflow-wrap:anywhere;font-size:12px;}
-.settings-warning{color:#a16207;font-size:12px;line-height:1.5;}
-:root[data-theme=dark] .settings-warning{color:#f5c17c;}
+.settings-warning{color:var(--color-warning);font-size:12px;line-height:1.5;}
+:root[data-theme=dark] .settings-warning{color:var(--color-warning);}
 .settings-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap;}
 .settings-actions .prototype-note{margin-right:auto;}
 .settings-actions button:disabled{opacity:.4;cursor:not-allowed;}
@@ -547,8 +741,8 @@ dialog::backdrop { background:rgb(0 0 0 / .28); }
 .auth-password-row button{flex:none;}
 .auth-panel .primary{width:100%;min-height:38px;}
 .auth-skip{width:100%;background:transparent;border:0;padding:8px;color:var(--muted);}
-.auth-inline-error{font-size:12px;color:#b42332;line-height:1.5;}
-:root[data-theme=dark] .auth-inline-error{color:#fca5a5;}
+.auth-inline-error{font-size:12px;color:var(--color-danger);line-height:1.5;}
+:root[data-theme=dark] .auth-inline-error{color:var(--color-danger);}
 .auth-demo-tools{width:min(360px,100%);display:flex;flex-wrap:wrap;gap:6px;justify-content:center;}
 .auth-demo-tools[hidden]{display:none;}
 .auth-demo-tools small{width:100%;text-align:center;color:var(--muted);}
@@ -580,6 +774,81 @@ dialog::backdrop { background:rgb(0 0 0 / .28); }
 .search-demo-controls summary{cursor:pointer;}
 .search-demo-controls button{margin:6px 6px 0 0;}
 @media(max-width:599px){#advanced-panel{grid-template-columns:minmax(0,1fr);}.search-label{font-size:11px;}#advanced{padding:0 6px;}.gallery-pagination{gap:6px;}#search-state{flex-wrap:wrap;}}
+
+/* 第十三轮统一视觉层：本层是原型视觉变量与公共组件的唯一规范入口。 */
+body { font-family:var(--font-ui); font-size:var(--font-base); line-height:1.5; }
+header { min-height:52px; padding:10px 20px; gap:12px; }
+main { width:100%; max-width:var(--content-max); padding:20px 24px 40px; }
+h1,.source-page-head h1,.pending-page-head h1 { font-size:var(--font-xl); line-height:1.35; font-weight:600; }
+.page-subtitle,.prototype-note { line-height:1.5; }
+.icon-grid { gap:var(--space-3); }
+.icon-card { border-radius:var(--radius-card); border-color:var(--border); background:var(--surface); box-shadow:none; }
+.icon-card .filename { font-size:var(--font-sm); line-height:18px; }
+.icon-card .source { font-size:var(--font-2xs); line-height:15px; }
+.icon-button { width:36px; height:36px; border-radius:var(--radius-control); }
+.upload-button,.small-button,.pending-button,.trash-clear { min-height:var(--height-control); border-radius:var(--radius-control); }
+.upload-button { background:var(--accent); color:var(--color-on-accent); }
+.primary,.dialog-footer button.primary,.detail-footer .primary,.pending-button.primary { background:var(--accent); border-color:var(--accent); color:var(--color-on-accent); }
+.danger,.dialog-footer button.danger,#trash-confirm-submit.danger,#duplicate-confirm-submit { color:var(--color-danger); }
+.dialog-footer button.danger,#trash-confirm-submit.danger,#duplicate-confirm-submit { background:var(--color-danger-solid); border-color:var(--color-danger-solid); color:var(--color-danger-on-solid); }
+input:not([type="checkbox"]):not([type="radio"]),select,textarea { font-family:var(--font-ui); color:var(--text); }
+input::placeholder,textarea::placeholder { color:var(--muted); opacity:1; }
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+button:disabled,[aria-disabled="true"] { cursor:not-allowed; opacity:.48; }
+dialog { border-radius:var(--radius-dialog); box-shadow:var(--shadow-dialog); max-height:90dvh; }
+.settings-panel,.source-list,.pending-list { border-radius:var(--radius-card); }
+.settings-panel { padding:14px; }
+.settings-content { max-width:var(--settings-max); }
+.auth-panel { max-width:var(--auth-max); border-radius:var(--radius-dialog); }
+.source-page-head,.pending-page-head { gap:var(--space-3); }
+.source-page-head h1,.pending-page-head h1 { margin:0; }
+.source-toggle { width:40px; height:24px; background:var(--color-switch-off); border-radius:var(--radius-pill); }
+.source-toggle[aria-checked="true"] { background:var(--accent); }
+.source-toggle span { width:16px; height:16px; background:var(--color-switch-thumb); }
+.notification-tabs { border-radius:var(--radius-control); }
+.notification-tabs button { min-height:32px; border-radius:var(--radius-control); }
+.notification-row[data-unread=true] .notification-dot { background:var(--accent); }
+.trash-meta .expired,.trash-card .card-actions .danger,.trash-clear,.inline-error,.source-menu .danger,.pending-button.danger,.pending-action-list button.danger,.duplicate-card .duplicate-buttons .danger,.auth-inline-error { color:var(--color-danger); }
+.trash-meta .missing,.pending-row-info .pending-error,.pending-inline-error,.settings-warning { color:var(--color-warning); }
+.pending-inline-error { border-color:var(--color-warning-border); }
+.settings-field input[aria-invalid=true],.settings-number[aria-invalid=true] { border-color:var(--color-danger); }
+.auth-screen { min-height:100vh; min-height:100dvh; }
+@media(max-width:1023px) {
+  header { padding:10px 16px; }
+  main { padding:18px 16px 36px; }
+  .brand-full,.letter-bar { display:none; }
+  .brand-short { display:inline; }
+}
+@media(min-width:1024px) {
+  .compact-letter { display:none!important; }
+}
+@media(min-width:600px) and (max-width:1023px) {
+  .icon-grid { grid-template-columns:repeat(auto-fill,minmax(108px,1fr)); gap:10px; }
+  .source-page-head { gap:10px; }
+}
+@media(max-width:599px) {
+  header { min-height:48px; padding:10px 12px; gap:6px; }
+  main { padding:12px 12px 32px; }
+  .icon-grid { grid-template-columns:repeat(auto-fill,minmax(96px,1fr)); gap:8px; }
+  .icon-card { height:116px; }
+  .icon-preview { height:70px; }
+  .source-page-head { gap:8px; }
+  .source-page-head h1,.pending-page-head h1 { font-size:17px; }
+  .settings-panel { padding:12px; }
+  .auth-screen { padding-top:max(24px,env(safe-area-inset-top)); padding-bottom:max(24px,env(safe-area-inset-bottom)); }
+  dialog { max-height:88dvh; padding-bottom:max(16px,env(safe-area-inset-bottom)); }
+}
+@media(any-pointer:coarse) {
+  .icon-button { min-width:44px; min-height:44px; }
+  .small-button,.pending-button,.trash-clear,.upload-button { min-height:44px; }
+  .notification-tabs button,.settings-theme-options button { min-height:40px; }
+  .source-toggle { width:44px; height:26px; }
+  .source-toggle span { width:18px; height:18px; }
+  .sheet-actions button { min-height:48px; }
+}
+@media(prefers-reduced-motion:reduce) {
+  *,*::before,*::after { scroll-behavior:auto!important; transition:none!important; animation:none!important; }
+}
 </style>
 </head>
 <body>
@@ -1845,28 +2114,46 @@ sheet.addEventListener("close",()=>{if(trigger&&trigger.isConnected)trigger.focu
 
 ## 7. UI 与业务职责隔离
 
-【已认可方向】UI 表现部分独立，不能因后端开发随意改变。保持现有轻量化产品方向。
-
-【建议】采用逻辑层面的前后端隔离，不等同于更换框架或拆分部署：
+【已认可方向】UI 表现部分独立，不能因后端开发随意改变。保持现有轻量化产品方向。本轮以当前真实 Flask + Jinja + 原生 CSS/JavaScript 结构为基础明确职责，不引入新框架或拆分部署。
 
 ```text
-UI 表现层（模板 / 样式 / 组件 / 响应式）
-        ↕
-前端交互层（事件 / 状态 / 数据绑定）
-        ↕
-统一 API 契约
-        ↕
-后端业务层（Search / Source / Icon / SQLite 等）
+UI 表现层
+  base.html / 页面模板 / 统一 CSS token 与公共组件
+        ↓ 绑定真实数据与状态
+前端交互层
+  app.js / 页面控制器 / API 请求适配 / 页面状态
+        ↓ 请求与响应
+API 边界
+  明确的字段、对象 ID、状态和错误码
+        ↓
+后端业务层
+  Python API / Search、Source、Icon、Pending、Notification 等服务
+        ↓
+SQLite / 文件资产
 ```
 
-- UI 表现层负责布局、视觉、组件、呈现与可访问性。
-- 前端交互层负责事件、请求、页面状态与数据绑定，不自行重复实现后端业务规则。
-- 后端负责真实业务、数据、校验、权限及错误边界，不决定页面布局。
-- 优先使用现有 Flask + Jinja + 原生 HTML/CSS/JS 及单容器部署，不因 UI 重设计自行引入框架或拆服务。
-- 实现时应明确代码边界与公共组件复用规则，具体目录结构、模板职责、API 适配方式待讨论。
+**沿用现有代码职责：**
 
-本草案不授权修改 API、Schema、持久化格式、业务规则或现有部署方式。
+| 现有位置 | 负责内容 | 不负责内容 |
+|---|---|---|
+| `templates/base.html` | 全局页面外壳、公共资源加载、基础主题入口 | 业务计算、数据库访问、页面私有业务状态 |
+| `templates/*.html` | 页面结构、语义化 HTML、组件组合及必要的服务端初始数据 | API 业务决策、重复的校验规则、内联样式/脚本 |
+| `static/css/app.css` | 唯一共享视觉变量、公共组件、响应式和页面局部样式 | 业务状态与数据计算 |
+| `static/js/app.js` | 全局导航、主题、公共弹层/通知、通用 UI 行为 | 复制各业务模块的业务规则 |
+| 页面 JS（如 `icons.js`、`sources.js`、`pending.js`、`notifications.js`、`settings.js`、`checks.js`） | 页面事件、临时交互状态、请求调用、响应到视图的映射 | 直接操作 SQLite/文件、重写后端业务规则、决定页面视觉 |
+| Python API / Service | 权限、业务校验、状态迁移、数据持久化、真实错误边界 | 输出 HTML/CSS 或决定组件布局 |
 
+**必须遵循的边界：**
+
+1. 页面模板只负责结构和数据占位，不把业务规则写进 Jinja 条件，不在模板内访问数据库或调用业务函数。
+2. CSS 统一通过根级 token 与公共组件类控制；页面样式只能补充该页面确实独有的布局，不得另建一套同义按钮、输入框、卡片或颜色体系。
+3. JavaScript 可以维护展开/收起、当前页、弹层开关、请求中等纯 UI 状态；涉及候选过滤、来源启停、权限、格式校验、文件名冲突、保存/删除等业务结论，以后端响应为准。
+4. 前端 API 适配只负责序列化请求、处理响应、将真实字段映射为视图模型及错误反馈；不得根据域名、文件名或页面标签猜测 Source 身份，不得在前端复制后端过滤、排序、校验或事务规则。
+5. API 返回业务字段、稳定 ID、状态和错误码；不得返回 CSS 类名、布局指令或 HTML 片段来控制前端外观。
+6. UI 与业务通过稳定 API 契约连接。后端字段变化时更新 API 适配，不以重写模板/卡片布局作为默认解决方案。
+7. 保持单容器 Flask + Jinja + 原生 HTML/CSS/JS。不得因本轮 UI 设计引入 React/Vue、组件库、CSS 框架、独立前端构建链或拆分服务；确有必要时另行说明并取得用户同意。
+
+本轮只冻结职责原则，不提前规定新的目录结构、接口、Schema、持久化字段或业务状态；实际实施时优先复用现有文件和 API。
 ## 8. UI 冻结及防止回归的建议规则
 
 待用户确认完整 UI 设计后，建议建立以下约束，并在实施前将正式规则写入项目协作规则：
@@ -1883,28 +2170,28 @@ UI 表现层（模板 / 样式 / 组件 / 响应式）
 
 ## 9. 后续讨论及实施顺序【建议】
 
-1. 继续完善图标主页面与卡片交互，重点确认三端浏览和操作面板。
-2. 确定基础视觉规范及通用组件。
-3. 用模拟数据制作可交互、可改变窗口宽度的独立 Web 原型，验证三端和深浅主题，不接真实后端。
-4. 逐项设计其余页面与必要状态，复用公共组件。
-5. 用户审阅确认后，形成正式 UI 设计基线、变更规则及实施任务清单。
-6. 按确认的设计接入现有 2.0 后端，完成 UI 验收，随后继续剩余业务任务。
+1. 用户审阅第十三轮统一视觉规范、三端断点及前后端职责边界。
+2. 按反馈修正原型，不改动已确认的业务流程；未决定的来源删除、无来源展示等业务边界继续保持待定。
+3. 对完整 HTML 原型进行电脑、平板、手机、浅色/深色及鼠标/键盘/触屏验收。
+4. 只有所有页面与交互通过用户审阅后，才形成正式 UI 设计基线和独立实施任务清单。
+5. 用户明确宣布冻结后，才启用 AGENTS.md 中的 Web UI 修改约束。
+6. 冻结后再按任务清单将原型接入现有 2.0 API；只允许数据绑定、必要的交互接线和不改变外观的组件化拆分。
 
 ## 10. 当前待讨论清单
 
-- [ ] 电脑端悬停操作栏的具体表现与位置，确保无布局跳动。
-- [x] 平板 / 手机点击卡片直接打开共用操作面板及本地/远程操作集合方向。
+- [x] 电脑端悬停操作栏的位置、触发条件及键盘聚焦显示；不引起卡片布局跳动。
+- [x] 平板 / 手机点击卡片打开共用操作面板及本地/远程操作集合方向。
 - [x] 搜索中的本地已有标识、远程候选保存/详情操作及同一网格方向。
 - [x] 已配置来源的卡片名称语义、可编辑显示名称与来源身份引用方向（V1.13；未实施）。
 - [ ] 来源删除、无配置来源的展示与筛选边界（用户要求延后）；候选真实文件名显示及规格投影。
 - [x] 保存后遵循现有候选组关闭规则，返回仓库并显示成功结果（不原地转换）。
 - [x] 详情、保存/冲突、重命名、上传弹层方向（仅设计确认）。
 - [ ] 管理端候选保存、详情、上传契约等接入缺口，随实施清单处理。
-- [ ] 卡片尺寸、网格列数、响应式断点、触控尺寸及长名称处理。
+- [x] 卡片尺寸、网格密度、响应式断点、触控目标及长名称处理方向。
 - [x] 第二轮主页面总体布局、导航位置和三端收纳方向（仅方向认可，非实施完成）。
 - [x] 基于正式 PRD 与相关决策记录核对搜索、筛选、Source Browse、Candidate 展示及加载的详细交互（未实施）。
 - [ ] 真实 Search 接线、Source ID 筛选、候选数据投影及 Source Browse 物化/保存接入。
-- [ ] 全局视觉变量、浅色 / 深色主题及通用组件规范。
+- [x] 全局视觉变量、浅色/深色主题及通用组件规范提案（待用户审阅，未冻结）。
 - [x] 来源管理、Git/Resolver 添加与编辑、启停及来源浏览复用方向（未实施）。
 - [ ] 来源管理改名 API 与 Browse 候选物化/保存接入缺口。
 - [x] 回收站网格、保留状态、恢复、永久删除及清空确认方向（未实施）。
@@ -1919,7 +2206,29 @@ UI 表现层（模板 / 样式 / 组件 / 响应式）
 - [ ] 清理旧设置与路径复制模式、补齐 Homepage 独立配置接口及扩展访问写入前校验。
 - [x] 首次密码引导、登录、管理访问密码、退出登录、会话失效及故障页面方向（未实施）。
 - [ ] 认证错误码分流、next、首次设置部分成功、数据库异常及正式认证验收。
-- [ ] 其余页面、弹层、状态和错误反馈的设计。
-- [ ] UI 代码隔离边界、原型交付形式及视觉回归验收规范。
+- [x] UI 表现、前端交互、API 适配及 Python 业务层职责边界提案。
+- [ ] 完整原型在目标视口、主题和输入方式下的实际浏览器验收。
+- [ ] 最终 UI 设计审阅、正式基线建立、独立实施清单及用户明确冻结。
 
-本文件仅为当前讨论的阶段性草案，不表示 Phase R 已重新完成，不改变现有任务勾选，不替代正式 PRD 或决策记录。
+本文件仍为开放设计草案。来源删除、无来源图标展示等已明确延后的业务问题不因本轮视觉收口而自动决定。AGENTS.md 中的 UI 修改约束继续保持“待生效”；本轮不修改正式 PRD、Schema、API、后端业务代码、任务完成状态或部署方式。
+
+## 11. 第十三轮验收基准与冻结门槛
+
+**视口矩阵：** 1440px（宽屏电脑）、1024px（电脑边界）、768px（平板）、600px（平板边界）、390px（常见手机）、320px（窄屏下限）。每种尺寸分别检查浅色与深色主题；system 模式需跟随系统偏好。
+
+**输入方式：** 电脑鼠标悬停、键盘 Tab/Enter/Escape、平板/手机触屏。不得存在仅 hover 可用的操作；不得出现焦点丢失、重复提交或弹层超出视口。
+
+**页面覆盖：** 主页面、本地/搜索/来源浏览、来源管理、回收站、待处理中心、通知中心、完整性检查、重复检测、系统设置、Homepage Adapter、首次初始化、登录、管理访问密码及全部已设计的弹层和确认状态。
+
+**内容与状态覆盖：** 长文件名/来源名/URL、空列表、无搜索结果、加载中、整体失败、单批失败、候选组失效、未读/已读、Pending 详情、危险操作确认、表单校验、未保存设置离开提示。只验证已确认的业务状态，不虚构新的业务状态。
+
+**通过条件：**
+
+- 同一组件在不同页面保持一致的尺寸、颜色、圆角、排版和交互反馈。
+- 三端仅改变布局和输入方式，不丢失已确认的操作入口。
+- 浅色/深色主题没有未适配的文字、边框、错误或警告色。
+- 页面无意外横向溢出；列表/表格自身必要的横向滚动除外。
+- 无控制台错误；原型中所有可见按钮均有明确、真实的演示行为，并明确标注模拟范围。
+- Markdown 内嵌 HTML 与独立 HTML 原型内容完全一致；SVG 仅作为视觉参考，不替代可运行原型。
+- 用户明确审阅并确认整套原型后，才建立正式 UI 基线、记录冻结提交，并将 AGENTS.md 的 UI 约束改为生效。未获得明确确认前，任何设计仍可继续讨论，不得宣称已冻结。
+
