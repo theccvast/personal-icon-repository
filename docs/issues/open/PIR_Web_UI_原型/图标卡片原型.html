@@ -193,6 +193,67 @@ dialog::backdrop { background:rgb(0 0 0 / .28); }
 .trash-confirm-note{color:var(--muted);font-size:12px;}
 #trash-confirm-submit.danger{background:#b42332;color:white;border-color:#b42332;}
 @media(max-width:599px){.trash-card{height:160px;}.trash-card .card-body{height:116px;}.trash-clear{font-size:12px;}.trash-meta{font-size:10px;}}
+
+/* 第七轮：待处理中心。沿用统一列表、操作面板与反馈，不新增业务状态。 */
+.pending-page-head{display:flex;align-items:center;gap:12px;margin-bottom:6px;}
+.pending-page-head h1{flex:1;min-width:0;margin:0;font-size:17px;}
+.pending-summary{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:8px 0 18px;color:var(--muted);font-size:12px;}
+.pending-groups{display:grid;gap:18px;}
+.pending-group-title{display:flex;align-items:center;gap:8px;margin:0 0 8px;font-size:13px;font-weight:600;}
+.pending-group-title small{color:var(--muted);font-weight:400;}
+.pending-list{border:1px solid var(--border);border-radius:8px;background:var(--surface);padding:0 12px;}
+.pending-row{display:grid;grid-template-columns:36px minmax(0,1fr) auto;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--border);}
+.pending-row:last-child{border-bottom:0;}
+.pending-kind-icon{width:34px;height:34px;display:grid;place-items:center;background:var(--hover);border-radius:7px;color:var(--muted);}
+.pending-kind-icon svg{width:19px;height:19px;}
+.pending-row-info{min-width:0;display:grid;gap:3px;}
+.pending-row-info strong{font-size:13px;font-weight:550;overflow-wrap:anywhere;}
+.pending-row-info small{font-size:11px;color:var(--muted);overflow-wrap:anywhere;}
+.pending-row-info .pending-error{color:#b45309;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.pending-row-actions{display:flex;align-items:center;gap:6px;}
+.pending-button{min-height:34px;padding:6px 11px;border:1px solid var(--border);border-radius:6px;background:var(--surface);font-size:12px;white-space:nowrap;}
+.pending-button:hover{background:var(--hover);}
+.pending-button.primary{background:var(--accent);border-color:var(--accent);color:white;}
+.pending-button.danger{color:#b42332;}
+.pending-button:disabled{opacity:.45;cursor:not-allowed;}
+.pending-status{min-height:20px;margin:12px 0 0;color:var(--muted);font-size:12px;}
+.pending-empty{padding:56px 16px;text-align:center;color:var(--muted);}
+.pending-empty strong{display:block;color:var(--text);font-size:14px;margin:10px 0 4px;}
+#pending-dialog{width:min(520px,calc(100% - 32px));}
+#pending-dialog .pending-dialog-body{display:grid;gap:12px;padding:14px 0;max-height:min(66dvh,560px);overflow:auto;}
+.pending-dialog-summary{display:grid;gap:4px;padding:10px 12px;background:var(--hover);border-radius:7px;}
+.pending-dialog-summary strong{font-size:14px;overflow-wrap:anywhere;}
+.pending-dialog-summary small,.pending-muted{font-size:12px;color:var(--muted);}
+.pending-detail-grid{display:grid;gap:9px;padding:4px 0;}
+.pending-detail-line{display:flex;justify-content:space-between;gap:16px;font-size:12px;}
+.pending-detail-line span:first-child{color:var(--muted);flex:none;}
+.pending-detail-line span:last-child{text-align:right;overflow-wrap:anywhere;min-width:0;}
+.pending-action-list{display:grid;gap:6px;}
+.pending-action-list button{display:flex;align-items:center;gap:10px;width:100%;min-height:42px;padding:9px 10px;border:1px solid var(--border);border-radius:7px;background:var(--surface);text-align:left;font-size:13px;}
+.pending-action-list button:hover{background:var(--hover);}
+.pending-action-list button.danger{color:#b42332;}
+.pending-inline-error{padding:10px 12px;border:1px solid #e8c99b;border-radius:7px;background:var(--hover);font-size:12px;color:#a16207;}
+.pending-search-row{display:flex;gap:8px;}
+.pending-search-row input,.pending-upload-row input[type=text]{min-width:0;flex:1;border:1px solid var(--border);border-radius:6px;background:var(--surface);padding:8px 10px;}
+.pending-candidate-list{display:grid;gap:7px;}
+.pending-candidate{display:flex;align-items:center;gap:10px;padding:10px;border:1px solid var(--border);border-radius:7px;background:var(--surface);text-align:left;}
+.pending-candidate[aria-pressed=true]{border-color:var(--accent);background:var(--hover);}
+.pending-candidate:disabled{opacity:.45;cursor:not-allowed;}
+.pending-candidate span{display:grid;gap:2px;min-width:0;flex:1;}
+.pending-candidate small{font-size:11px;color:var(--muted);}
+.pending-dialog-footer{display:flex;justify-content:flex-end;gap:8px;padding-top:10px;border-top:1px solid var(--border);}
+.pending-note{font-size:12px;color:var(--muted);line-height:1.55;}
+@media(max-width:599px){
+ .pending-page-head{gap:8px;}
+ .pending-row{grid-template-columns:minmax(0,1fr) auto;gap:8px;padding:11px 0;}
+ .pending-kind-icon{display:none;}
+ .pending-row-info strong{font-size:12px;}
+ .pending-row-actions{gap:4px;}
+ .pending-button{padding:6px 8px;font-size:11px;}
+ .pending-summary{margin-bottom:14px;}
+ #pending-dialog{position:fixed;inset:auto 0 0;width:100%;max-width:none;max-height:88dvh;margin:0;border-radius:14px 14px 0 0;border-bottom:0;padding:16px;}
+ #pending-dialog .pending-dialog-body{max-height:65dvh;}
+}
 </style>
 </head>
 <body>
@@ -352,7 +413,21 @@ dialog::backdrop { background:rgb(0 0 0 / .28); }
 <div class="trash-empty" id="trash-empty" hidden><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/></svg><strong>回收站为空</strong><span>移入回收站的图标将在这里显示。</span></div>
 <p class="prototype-note" id="trash-status" role="status">示例数据 · 所有操作仅改变当前原型</p>
 </main>
+<main id="pending-page" hidden>
+  <div class="pending-page-head"><button type="button" class="small-button" id="pending-back">←</button><h1>待处理中心</h1><span class="prototype-note">当前未解决的问题</span></div>
+  <div class="pending-summary"><span id="pending-count"></span><span>处理成功后自动关闭</span></div>
+  <div class="pending-groups" id="pending-list"></div>
+  <div class="pending-empty" id="pending-empty" hidden><strong>暂无待处理事项</strong><span>当前没有需要人工处理的问题。</span></div>
+  <p class="pending-status" id="pending-status" role="status">示例数据 · 所有操作仅改变当前原型</p>
+</main>
+
 <dialog class="operation-dialog" id="trash-confirm-dialog" aria-labelledby="trash-confirm-title"><div class="sheet-head"><div><strong id="trash-confirm-title"></strong></div><button type="button" class="icon-button" data-close="trash-confirm-dialog" aria-label="关闭">×</button></div><p class="trash-confirm-text" id="trash-confirm-text"></p><p class="trash-confirm-note" id="trash-confirm-note"></p><div class="dialog-footer"><button type="button" data-close="trash-confirm-dialog">取消</button><button type="button" id="trash-confirm-submit" class="danger"></button></div></dialog>
+
+<dialog class="operation-dialog" id="pending-dialog" aria-labelledby="pending-dialog-title">
+ <div class="sheet-head"><div><strong id="pending-dialog-title">处理问题</strong><small>根据问题类型提供对应操作</small></div><button class="icon-button" type="button" id="pending-dialog-close" aria-label="关闭">×</button></div>
+ <div class="pending-dialog-body" id="pending-dialog-body"></div>
+ <div class="pending-dialog-footer" id="pending-dialog-footer"></div>
+</dialog>
 <dialog id="source-menu-dialog" aria-labelledby="source-menu-name"><div class="sheet-head"><div><strong id="source-menu-name"></strong></div><button type="button" class="icon-button" data-close="source-menu-dialog" aria-label="关闭">×</button></div><div class="source-menu sheet-actions" id="source-menu-actions"></div></dialog>
 <dialog class="operation-dialog" id="source-form-dialog" aria-labelledby="source-form-title"><div class="sheet-head"><div><strong id="source-form-title"></strong></div><button type="button" class="icon-button" data-close="source-form-dialog" aria-label="关闭">×</button></div>
 <div class="upload-tabs" id="source-type-tabs"><button type="button" data-source-type="git" aria-pressed="true">Git 仓库</button><button type="button" data-source-type="resolver" aria-pressed="false">URL 解析器</button></div>
@@ -453,8 +528,8 @@ document.querySelector("#advanced").addEventListener("click",()=>advancedDialog.
 document.querySelector("#advanced-form").addEventListener("submit",e=>{e.preventDefault();advancedDialog.close();});
 document.querySelector("#advanced-form").addEventListener("reset",()=>{demoLetter="";applyDemoBrowse();});
 document.querySelectorAll("[data-close]").forEach(b=>b.addEventListener("click",()=>document.getElementById(b.dataset.close).close()));
-document.querySelectorAll("[data-entry]").forEach(b=>b.addEventListener("click",()=>{if(b.dataset.entry==="切换主题"){document.querySelector("#theme").click();manageDialog.close();}else{manageDialog.close();if(b.dataset.entry==="来源管理")showSourcePage();else if(b.dataset.entry==="回收站")showTrashPage();else showNotice(b.dataset.entry);}}));
-[["notifications","通知中心"],["pending","待处理中心"]].forEach(([id,label])=>document.getElementById(id).addEventListener("click",()=>showNotice(label)));
+document.querySelectorAll("[data-entry]").forEach(b=>b.addEventListener("click",()=>{if(b.dataset.entry==="切换主题"){document.querySelector("#theme").click();manageDialog.close();}else{manageDialog.close();if(b.dataset.entry==="来源管理")showSourcePage();else if(b.dataset.entry==="回收站")showTrashPage();else if(b.dataset.entry==="待处理中心")showPendingPage();else showNotice(b.dataset.entry);}}));
+[["notifications","通知中心"]].forEach(([id,label])=>document.getElementById(id).addEventListener("click",()=>showNotice(label)));
 
 
 const editDialog=document.querySelector("#edit-dialog"),editName=document.querySelector("#edit-name"),editError=document.querySelector("#edit-error"),editOverwrite=document.querySelector("#edit-overwrite"),savedDialog=document.querySelector("#saved-dialog");
@@ -545,8 +620,8 @@ const $s=id=>document.getElementById(id);
 cards.forEach(c=>{const s=demoSources.find(s=>s.name===c.querySelector(".source").textContent);if(s)c.dataset.sourceId=s.id;});
 function sourceStatus(message){$s("source-status").textContent=message;}
 function sourceTypeLabel(s){return s.type==="git"?"Git":s.type==="api"?"API":"URL Resolver";}
-function showSourcePage(){trashPage.hidden=true;galleryPage.hidden=true;sourceBrowsePage.hidden=true;sourcePage.hidden=false;renderSourceList();}
-function showGallery(){trashPage.hidden=true;sourcePage.hidden=true;sourceBrowsePage.hidden=true;galleryPage.hidden=false;sourceBrowsing=null;}
+function showSourcePage(){pendingPage.hidden=true;trashPage.hidden=true;galleryPage.hidden=true;sourceBrowsePage.hidden=true;sourcePage.hidden=false;renderSourceList();}
+function showGallery(){pendingPage.hidden=true;trashPage.hidden=true;sourcePage.hidden=true;sourceBrowsePage.hidden=true;galleryPage.hidden=false;sourceBrowsing=null;}
 function sourceGlyph(type){const v=document.createElement("span");v.className="source-type-icon";v.innerHTML=type==="git"?'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 6h7l2 2h9v12H3z"/><path d="M8 12v5m0-3h6"/></svg>':type==="api"?'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 4 16 4 16 0V5M4 12c0 4 16 4 16 0"/></svg>':'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg>';return v;}
 function renderSourceList(){
  sourceListDemo.replaceChildren();
@@ -578,7 +653,7 @@ $s("source-form").addEventListener("submit",e=>{e.preventDefault();const name=$s
  cards.filter(c=>c.dataset.sourceId===s.id).forEach(c=>{const node=c.querySelector(".source");node.textContent=s.name;node.title=s.name;});
  const oldOption=sourceFilter.value,selectedId=sourceFilter.selectedOptions[0]?.dataset.sourceId;const unmatched=[...sourceFilter.options].filter(o=>!o.dataset.sourceId&&!demoSources.some(x=>x.name===o.value)&&o.value);sourceFilter.replaceChildren(new Option("全部来源",""));demoSources.forEach(x=>{const o=new Option(x.name,x.name);o.dataset.sourceId=x.id;sourceFilter.append(o);});unmatched.forEach(o=>sourceFilter.append(o));sourceFilter.value=selectedId===s.id?s.name:oldOption;
  sourceFormDialog.close();renderSourceList();sourceStatus(s.name+" 已"+(sourceEditing?"修改":"添加")+"（模拟）");applyDemoBrowse();renderTrash();});
-function openSourceBrowse(s){trashPage.hidden=true;sourceBrowsing=s;sourceShown=0;sourcePage.hidden=true;galleryPage.hidden=true;sourceBrowsePage.hidden=false;$s("source-browse-name").textContent=s.name;$s("source-browse-dirs").textContent="搜索范围："+(s.dirs.length?s.dirs.join("、"):"根目录");$s("source-browse-grid").replaceChildren();appendSourceBatch();}
+function openSourceBrowse(s){pendingPage.hidden=true;trashPage.hidden=true;sourceBrowsing=s;sourceShown=0;sourcePage.hidden=true;galleryPage.hidden=true;sourceBrowsePage.hidden=false;$s("source-browse-name").textContent=s.name;$s("source-browse-dirs").textContent="搜索范围："+(s.dirs.length?s.dirs.join("、"):"根目录");$s("source-browse-grid").replaceChildren();appendSourceBatch();}
 function appendSourceBatch(){const samples=cards.filter(c=>c.dataset.origin==="local"&&c.dataset.state!=="trashed");const template=cards.find(c=>c.dataset.origin==="remote");const end=Math.min(sourceShown+5,samples.length);
  for(let i=sourceShown;i<end;i++){const sample=samples[i],c=template.cloneNode(true);c.hidden=false;c.dataset.index="browse-"+sourceBrowsing.id+"-"+i;c.dataset.sourceId=sourceBrowsing.id;const name=sample.querySelector(".filename").textContent;c.querySelector(".icon-preview").replaceChildren(sample.querySelector(".icon-preview svg").cloneNode(true));const fn=c.querySelector(".filename");fn.textContent=name;fn.title=name;const sn=c.querySelector(".source");sn.textContent=sourceBrowsing.name;sn.title=sourceBrowsing.name;c.querySelector(".card-body").setAttribute("aria-label","查看 "+name);c.querySelector(".card-actions").setAttribute("aria-label",name+" 快捷操作");c.querySelector(".card-body").addEventListener("click",()=>openSheet(c,inputType!=="touch"));c.querySelectorAll("[data-action]").forEach(b=>b.addEventListener("click",()=>action(c,b.dataset.action)));$s("source-browse-grid").append(c);}
  sourceShown=end;$s("source-browse-count").textContent="已展示 "+sourceShown+" 个 · 模拟";$s("source-browse-more").hidden=sourceShown>=samples.length;}
@@ -605,7 +680,7 @@ function renderTrash(){
  const meta=document.createElement("div");meta.className="trash-meta";const date=document.createElement("span");date.textContent=trashShortDate(item.at);date.title=demoDate(item.at);const state=document.createElement("span");state.textContent=item.expired?"已超过保留期":item.missing?"原文件缺失 · 保留期内":"保留期内";state.className=item.expired?"expired":item.missing?"missing":"";meta.append(date,state);c.append(meta);bindTrashCard(c);trashGrid.append(c);});
  $s("trash-count").textContent=trashRows.length+" 个图标";$s("trash-empty").hidden=trashRows.length!==0;$s("trash-clear-demo").disabled=trashRows.length===0;
 }
-function showTrashPage(){galleryPage.hidden=true;sourcePage.hidden=true;sourceBrowsePage.hidden=true;trashPage.hidden=false;renderTrash();}
+function showTrashPage(){pendingPage.hidden=true;galleryPage.hidden=true;sourcePage.hidden=true;sourceBrowsePage.hidden=true;trashPage.hidden=false;renderTrash();}
 function trashStatus(t){$s("trash-status").textContent=t;}
 function getTrashRow(card){return trashRows.find(r=>r.original.dataset.index===card.dataset.index);}
 function moveToTrash(card){if(card.dataset.origin!=="local"||card.dataset.state==="trashed")return;createTrashEntry(card,Date.now(),false,card.dataset.missing==="true");if(sheet.open)sheet.close();applyDemoBrowse();trashStatus(card.querySelector(".filename").textContent+" 已移入回收站（模拟）");renderTrash();}
@@ -619,6 +694,159 @@ function removeTrashItems(items){items.forEach(item=>{const c=item.original;cons
 $s("trash-confirm-submit").addEventListener("click",()=>{if(!trashOperation)return;const {type,item}=trashOperation;trashConfirm.close();if(type==="restore"){restoreTrash(item);return;}if(type==="clear"){const n=trashRows.length;removeTrashItems([...trashRows]);trashStatus("已删除 "+n+" 个图标，0 个失败（模拟）");}else if(item){const name=item.original.querySelector(".filename").textContent;removeTrashItems([item]);trashStatus(name+" 已永久删除（模拟）");}});
 $s("trash-back").addEventListener("click",showGallery);$s("trash-clear-demo").addEventListener("click",()=>{if(trashRows.length)openTrashConfirm("clear");});
 seedTrash();
+
+
+/* 第七轮：待处理中心原型。数据为本地模拟，不连接真实 API。 */
+const pendingPage=$s("pending-page"),pendingList=$s("pending-list"),pendingDialog=$s("pending-dialog"),pendingBody=$s("pending-dialog-body"),pendingFooter=$s("pending-dialog-footer");
+let pendingItems=[
+ {id:101,kind:"thumbnail_failed",issue_key:"I_demo_001",context:{icon_id:"I_demo_001",filename:"docker.svg"},attempt_count:2,last_error:"WebP 缩略图生成失败：示例编码错误",created_at:Date.now()-3600000,last_attempt_at:Date.now()-1800000,failNext:true},
+ {id:102,kind:"icon_missing",issue_key:"I_demo_002",context:{icon_id:"I_demo_002",filename:"github.png",source_url:"https://assets.example.test/github.png"},attempt_count:0,last_error:null,created_at:Date.now()-7200000,last_attempt_at:null},
+ {id:103,kind:"icon_missing",issue_key:"I_demo_003",context:{icon_id:"I_demo_003",filename:"homepage.svg",source_url:null},attempt_count:1,last_error:"上传替换文件校验失败（示例）",created_at:Date.now()-86400000,last_attempt_at:Date.now()-4000000},
+ {id:104,kind:"unknown_file",issue_key:"a2/custom-icon.svg",context:{path:"a2/custom-icon.svg"},attempt_count:0,last_error:null,created_at:Date.now()-3000000,last_attempt_at:null}
+];
+const pendingKindInfo={
+ thumbnail_failed:{title:"缩略图生成失败",icon:"<svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'><rect x='3' y='3' width='18' height='18' rx='2'/><circle cx='8.5' cy='8.5' r='1.5'/><path d='m21 15-5-5L5 21'/><path d='m17 3 4 4m0-4-4 4'/></svg>",primary:"重新生成"},
+ icon_missing:{title:"原文件缺失",icon:"<svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'><path d='M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z'/><path d='M14 2v6h6M12 11v4m0 3h.01'/></svg>",primary:"修复"},
+ unknown_file:{title:"未知文件",icon:"<svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'><path d='M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z'/><path d='M14 2v6h6M10 13a2 2 0 1 1 3 1.7c-.7.4-1 .8-1 1.3m0 3h.01'/></svg>",primary:"处理"}
+};
+const pendingOrder=["thumbnail_failed","icon_missing","unknown_file"];
+let pendingCurrent=null,pendingCandidateId=null,pendingConfirmAction=null,pendingSelectedFile=null,pendingSearchDone=false,pendingSearchQuery="";
+function pendingName(item){return item.kind==="unknown_file"?(item.context.path||item.issue_key):(item.context.filename||item.issue_key);}
+function pendingTime(ms){return ms?new Date(ms).toLocaleString("zh-CN",{year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hour12:false}):"—";}
+function pendingActionNames(item){
+ if(item.kind==="thumbnail_failed")return ["regenerate_thumbnail"];
+ if(item.kind==="icon_missing")return (item.context.source_url?["restore_from_source"]:[]).concat(["upload_replace","search_candidate","trash"]);
+ if(item.kind==="unknown_file")return ["import","delete"];
+ return [];
+}
+function pendingNode(tag,cls,textValue){const n=document.createElement(tag);if(cls)n.className=cls;if(textValue!==undefined)n.textContent=textValue;return n;}
+function pendingButton(label,fn,cls){const b=pendingNode("button","pending-button"+(cls?" "+cls:""),label);b.type="button";b.addEventListener("click",fn);return b;}
+function renderPendingList(){
+ pendingList.replaceChildren();const total=pendingItems.length;
+ $s("pending-count").textContent=total+" 项待处理";$s("pending-empty").hidden=total!==0;
+ pendingOrder.forEach(kind=>{
+  const list=pendingItems.filter(x=>x.kind===kind);if(!list.length)return;
+  const group=pendingNode("section","pending-group"),title=pendingNode("h2","pending-group-title",pendingKindInfo[kind].title);
+  title.append(pendingNode("small","",list.length+" 项"));group.append(title);
+  const rows=pendingNode("div","pending-list");
+  list.forEach(item=>{
+   const row=pendingNode("article","pending-row");row.dataset.id=String(item.id);
+   const glyph=pendingNode("span","pending-kind-icon");glyph.innerHTML=pendingKindInfo[kind].icon;
+   const info=pendingNode("div","pending-row-info");info.append(pendingNode("strong","",pendingName(item)));
+   const sub=kind==="unknown_file"?"对象目录中的未识别文件":"Icon ID："+(item.context.icon_id||item.issue_key);
+   info.append(pendingNode("small","",sub+" · "+pendingTime(item.created_at)));
+   if(item.attempt_count)info.append(pendingNode("small","","处理失败 "+item.attempt_count+" 次"));
+   if(item.last_error)info.append(pendingNode("small","pending-error",item.last_error));
+   const actions=pendingNode("div","pending-row-actions");
+   actions.append(pendingButton(pendingKindInfo[kind].primary,()=>openPendingDialog(item,"actions"),"primary"));
+   actions.append(pendingButton("详情",()=>openPendingDialog(item,"detail")));
+   row.append(glyph,info,actions);rows.append(row);
+  });
+  group.append(rows);pendingList.append(group);
+ });
+}
+function pendingSummary(item){
+ const box=pendingNode("div","pending-dialog-summary");
+ box.append(pendingNode("strong","",pendingName(item)));
+ box.append(pendingNode("small","",pendingKindInfo[item.kind].title+" · "+(item.kind==="unknown_file"?"文件路径："+item.issue_key:"Icon ID："+(item.context.icon_id||item.issue_key))));
+ return box;
+}
+function pendingDetailRows(item){
+ const grid=pendingNode("div","pending-detail-grid");
+ [["首次发现",pendingTime(item.created_at)],["最近处理",pendingTime(item.last_attempt_at)],["处理失败次数",String(item.attempt_count)],["错误信息",item.last_error||"暂无"]].forEach(pair=>{
+  const line=pendingNode("div","pending-detail-line");line.append(pendingNode("span","",pair[0]),pendingNode("span","",pair[1]));grid.append(line);
+ });
+ return grid;
+}
+function pendingFooterButtons(cancelLabel,confirmLabel,fn,danger,enabled=true){
+ pendingFooter.replaceChildren();pendingFooter.append(pendingButton(cancelLabel,()=>renderPendingDialog("actions")));
+ if(confirmLabel){const confirm=pendingButton(confirmLabel,fn,"primary"+(danger?" danger":""));confirm.disabled=!enabled;pendingFooter.append(confirm);}
+}
+function openPendingDialog(item,mode){
+ pendingCurrent=item;pendingCandidateId=null;pendingSearchDone=false;pendingSearchQuery="";pendingSelectedFile=null;
+ renderPendingDialog(mode);if(!pendingDialog.open)pendingDialog.showModal();
+}
+function renderPendingDialog(mode){
+ pendingBody.replaceChildren();pendingFooter.replaceChildren();
+ $s("pending-dialog-title").textContent=mode==="detail"?"问题详情":mode==="search"?"搜索候选修复":mode==="upload"?"上传替换文件":mode==="confirm"?"确认操作":"处理问题";
+ const item=pendingCurrent;if(!item)return;
+ pendingBody.append(pendingSummary(item));
+ if(mode==="detail"){
+  pendingBody.append(pendingDetailRows(item));
+  pendingBody.append(pendingNode("p","pending-note",item.last_error?"最近错误："+item.last_error:"当前没有处理失败记录。"));
+  const actions=pendingNode("div","pending-action-list");
+  actions.append(pendingButton("处理问题",()=>renderPendingDialog("actions")));
+  actions.append(pendingButton("移除待处理记录",()=>askPendingConfirm("dismiss"),"danger"));
+  pendingBody.append(actions);pendingFooter.append(pendingButton("关闭",()=>pendingDialog.close()));return;
+ }
+ if(mode==="actions"){
+  if(item.last_error)pendingBody.append(pendingNode("div","pending-inline-error","上次处理失败："+item.last_error));
+  const actions=pendingNode("div","pending-action-list");
+  const map={
+   regenerate_thumbnail:["重新生成缩略图",()=>runPendingAction("regenerate_thumbnail")],
+   restore_from_source:["从原来源恢复",()=>runPendingAction("restore_from_source")],
+   upload_replace:["上传替换文件",()=>renderPendingDialog("upload")],
+   search_candidate:["搜索候选修复",()=>renderPendingDialog("search")],
+   trash:["移入回收站",()=>askPendingConfirm("trash")],
+   import:["导入图标仓库",()=>askPendingConfirm("import")],
+   delete:["删除未知文件",()=>askPendingConfirm("delete")]
+  };
+  pendingActionNames(item).forEach(action=>{const spec=map[action];if(spec)actions.append(pendingButton(spec[0],spec[1],action==="delete"||action==="trash"?"danger":""));});
+  actions.append(pendingButton("查看详情",()=>renderPendingDialog("detail")));
+  actions.append(pendingButton("移除待处理记录",()=>askPendingConfirm("dismiss"),"danger"));
+  pendingBody.append(actions);pendingFooter.append(pendingButton("关闭",()=>pendingDialog.close()));return;
+ }
+ if(mode==="search"){
+  pendingBody.append(pendingNode("p","pending-note","复用现有 Search 候选。选择可用于修复的候选原图，修复原 Icon Object，不创建新对象。"));
+  const form=pendingNode("div","pending-search-row"),input=pendingNode("input");input.type="search";input.placeholder="名称、域名或关键词";input.value=pendingSearchQuery||pendingName(item).replace(/\.[^.]+$/,"");
+  input.addEventListener("input",()=>{pendingSearchQuery=input.value;pendingCandidateId=null;});
+  form.append(input,pendingButton("搜索",()=>{pendingSearchQuery=input.value;pendingSearchDone=true;renderPendingDialog("search");},"primary"));pendingBody.append(form);
+  if(pendingSearchDone){
+   const list=pendingNode("div","pending-candidate-list"),candidate=pendingNode("button","pending-candidate");candidate.type="button";candidate.setAttribute("aria-pressed",pendingCandidateId==="C_demo_01"?"true":"false");
+   candidate.append(pendingNode("span","",pendingName(item)),pendingNode("small","","Iconify · 已物化候选"));
+   candidate.addEventListener("click",()=>{pendingCandidateId="C_demo_01";renderPendingDialog("search");});list.append(candidate);pendingBody.append(list);
+   pendingBody.append(pendingNode("p","pending-note","正式界面仅展示后端确认已物化、具有可用临时原图的候选。"));
+  }
+  pendingFooterButtons("返回","确认修复",()=>runPendingAction("search_candidate"),false,!!pendingCandidateId);return;
+ }
+ if(mode==="upload"){
+  pendingBody.append(pendingNode("p","pending-note","上传文件用于替换原图，保留原 Icon ID；上传内容仍需通过现有格式及内容校验。"));
+  const fileLabel=pendingNode("label","pending-note","选择替换文件"),file=pendingNode("input");file.type="file";file.accept=".svg,.png,.jpg,.jpeg,.webp,.gif,.ico";
+  file.addEventListener("change",()=>{pendingSelectedFile=file.files&&file.files[0]||null;renderPendingDialog("upload");});fileLabel.append(file);pendingBody.append(fileLabel);
+  if(pendingSelectedFile)pendingBody.append(pendingNode("small","pending-muted","已选择："+pendingSelectedFile.name));
+  const nameLabel=pendingNode("label","pending-note","最终文件名（可沿用原文件名）"),nameInput=pendingNode("input");nameInput.type="text";nameInput.value=pendingSelectedFile?pendingSelectedFile.name:pendingName(item);nameInput.className="pending-upload-row";nameLabel.append(nameInput);pendingBody.append(nameLabel);
+  pendingFooterButtons("返回","确认替换",()=>runPendingAction("upload_replace"),false,!!pendingSelectedFile);return;
+ }
+ if(mode==="confirm"){
+  const copy={trash:"将原 Icon Object 移入回收站。此操作不修复缺失的原图。",import:"验证未知文件后，将其导入为新的 Local Icon Object。",delete:"直接删除未知物理文件。该文件不是正式 Icon Object，不进入回收站。",dismiss:"仅删除待处理记录，不代表问题已解决；下次扫描再次发现时会重新报告。"};
+  pendingBody.append(pendingNode("p","pending-note",copy[pendingConfirmAction]||"确认执行该操作？"));
+  pendingFooterButtons("取消","确认",()=>finishPendingConfirm(),pendingConfirmAction==="delete"||pendingConfirmAction==="trash");
+ }
+}
+function askPendingConfirm(action){pendingConfirmAction=action;renderPendingDialog("confirm");}
+function pendingRemoveItem(message){
+ const name=pendingName(pendingCurrent);pendingItems=pendingItems.filter(x=>x.id!==pendingCurrent.id);
+ pendingDialog.close();renderPendingList();$s("pending-status").textContent=name+"："+message+"（模拟）";
+}
+function runPendingAction(action){
+ const item=pendingCurrent;
+ if(action==="regenerate_thumbnail"){
+  if(item.failNext){item.failNext=false;item.attempt_count+=1;item.last_attempt_at=Date.now();item.last_error="缩略图重建失败：示例编码错误";renderPendingList();renderPendingDialog("actions");pendingBody.prepend(pendingNode("div","pending-inline-error","本次重新生成失败，问题仍保留；失败信息与次数已更新。"));$s("pending-status").textContent="缩略图重建失败，待处理事项仍保留。";return;}
+  pendingRemoveItem("缩略图已重新生成，待处理自动关闭");return;
+ }
+ if(action==="restore_from_source"){pendingRemoveItem("已从原来源恢复，保留原 Icon ID");return;}
+ if(action==="search_candidate"){pendingRemoveItem("候选已修复原图标对象，保留原 Icon ID");return;}
+ if(action==="upload_replace"){pendingRemoveItem("替换文件已通过示例校验");return;}
+}
+function finishPendingConfirm(){
+ const action=pendingConfirmAction,message={trash:"已移入回收站",import:"已导入为新的图标对象",delete:"未知文件已删除",dismiss:"待处理记录已移除，问题不一定解决"};
+ pendingRemoveItem(message[action]||"操作完成");
+}
+$s("pending-dialog-close").addEventListener("click",()=>pendingDialog.close());
+$s("pending-back").addEventListener("click",showGallery);
+document.getElementById("pending").addEventListener("click",showPendingPage);
+function showPendingPage(){galleryPage.hidden=true;sourcePage.hidden=true;sourceBrowsePage.hidden=true;trashPage.hidden=true;pendingPage.hidden=false;renderPendingList();}
+
 
 function openSheet(card,showDetail=false){
   current=card; if(!sheet.open)trigger=document.activeElement;
