@@ -1,7 +1,7 @@
 # PIR 2.0 Web UI 统一设计与响应式适配草案 v0.1
 
 > 文档角色：开放问题 / 后续设计方案（issues/open）
-> 日期：2026-12-08（2026-12-09 更新至第十一轮访问认证设计）
+> 日期：2026-12-08（2026-12-09 更新至第十二轮搜索与筛选设计）
 > 状态：讨论草案，非正式实现基线；不得据此直接施工。
 > 范围：PIR 2.0 管理 Web UI，覆盖电脑、平板、手机；浏览器扩展本体暂不纳入本轮重设计。
 > 关联：[2.0 PRD v0.5](../../PRD2.0/Personal_Icon_Repository_2.0_PRD_v0.5_正式实现基线.md)、[详细实现任务清单](../../tasks/active/Personal_Icon_Repository_2.0_详细实现任务清单_v1.0.md)、[Phase R 管理 UI 复查报告](Phase_R_Management_UI_复查与补齐方案报告.md)。
@@ -75,19 +75,31 @@
 
 [打开独立 HTML/CSS/JS 原型源文件](PIR_Web_UI_原型/图标卡片原型.html)（下载后直接用浏览器打开）。第 5.6 节保留同一份完整代码。SVG 是布局视觉参考，不是浏览器实测截图；图标和数量为模拟数据；来源管理、上传与回收站已接入交互原型，其他管理入口待设计。
 
-### 4.2 搜索与筛选专题（下一轮重点，未冻结）
+### 4.2 搜索与筛选专题【已认可方向】
 
-正式业务规则依据：[PRD v0.5](../../PRD2.0/Personal_Icon_Repository_2.0_PRD_v0.5_正式实现基线.md) 的 Search 输入模型、Local Search、Source Browse、Candidate Materialization、Candidate 分页、加载与补位、Candidate 选择与正式保存；[V1.06](../../PRD2.0/决策记录/决策记录_V1.06.md)、[V1.07](../../PRD2.0/决策记录/决策记录_V1.07.md)、[V1.11](../../PRD2.0/决策记录/决策记录_V1.11.md)。
+依据正式 [PRD v0.5](../../PRD2.0/Personal_Icon_Repository_2.0_PRD_v0.5_正式实现基线.md) 的 Search 输入模型、Local Search、Source Browse、Candidate Materialization 与分页、选择及保存，以及 [v0.33](../../PRD2.0/决策记录/Personal_Icon_Repository_2.0_决策记录_v0.33.md)、[v0.36](../../PRD2.0/决策记录/Personal_Icon_Repository_2.0_决策记录_v0.36.md)、[V1.06](../../PRD2.0/决策记录/决策记录_V1.06.md)、[V1.07](../../PRD2.0/决策记录/决策记录_V1.07.md)、[V1.11](../../PRD2.0/决策记录/决策记录_V1.11.md)、[V1.13](../../PRD2.0/决策记录/决策记录_V1.13.md)。
 
-已核实的业务边界（不是本轮新增决定）：
+![普通/高级搜索与候选加载视觉参考](PIR_Web_UI_原型/搜索与筛选预览.svg)
 
-- Simple Search 接收 raw_input（名称、域名或 URL 等原始输入）；Advanced Search 的第一版核心字段为 name、domain、keywords、description；两者共用唯一 Search Core。不能将高级搜索降格为只有格式或来源筛选的面板。
-- 默认日常浏览以已保存 Local Icon Object 为对象；统一搜索的 Local / Remote Candidate 按后端相关性顺序混合展示，不强制分区，不由 UI 二次排序。
-- UI 使用 Thumbnail + Metadata 展示候选，规格以真实数据为准。远程候选分批物化，物化失败静默淘汰并自动补位；管理端不受插件每页 10 个限制。
-- 只有可枚举 Provider 才提供 Source Browse；查询型 API 与 URL Resolver 不得凭空浏览。来源管理入口不等于所有来源均可浏览。
-- 本地候选复用已有对象，远程候选正式保存成功后才成为 Local Icon Object；不能为尚未保存的远程候选提供虚构稳定链接。
+| 状态 | 本地仓库浏览 | 统一 Search | Source Browse |
+|---|---|---|---|
+| 对象 | 已保存 active Local Icon Object | Local / Remote Candidate | 指定可枚举来源的 Remote Candidate |
+| 顺序 | 文件名（不区分大小写） | 后端统一相关性顺序 | 来源浏览顺序 |
+| 筛选 | Source ID、A–Z 首字母 | 无额外筛选 | 已指定来源，无额外筛选 |
+| 加载 | 本地列表分页 | 分批物化、加载更多 | 分批物化、加载更多 |
 
-【待定】本地浏览筛选、Source Browse、普通/高级 Search 的交互关系；来源下拉的具体作用范围（已配置来源以 Source ID 识别、以当前 name 展示，依据 V1.13）；首字母及格式过滤在哪些状态可用；提交与清空方式、搜索结果数量语义、候选继续加载入口、返回浏览状态、操作与规格展示。不得将旧 UI 或本原型中的模拟筛选当作业务契约。上一轮示意中的格式/匹配字段面板不是高级搜索正式字段定义；本轮原型仅保留已核实四字段的结构预览。
+- 三种状态复用相同网格、图标卡片、详情和现有操作面板；不是三套 Search Engine。来源筛选仅过滤已经保存的图标，不触发远端 Browse 或 Search。Source Browse 仍从来源管理进入，仅真实可枚举 Provider 有入口，沿用 6.1 节返回来源管理的导航；正式保存成功后返回本地仓库。Search 模式不展示本地筛选，来源直接浏览不提供普通/高级搜索或本地筛选。
+- 普通搜索接受 raw_input（名称、域名、URL 等），不在 UI 推断语义。高级按钮位于搜索提交按钮左侧；在同页展开/收起四字段表单，不再使用旧弹窗。name、domain、keywords、description 均可单独填写，空字段不参与；keywords 按用户输入分隔为数组（原型采用空格、英文及中文逗号，具体输入解析属于接线细节）。普通与高级输入分别保留；展开时普通输入不参与提交，收起恢复普通输入。切换、编辑或清空条件不自动请求，也不改变当前已提交结果；仅有效非空表单明确提交或 Enter 发起 Search。不新增格式、来源、颜色、精度或排序条件。
+- 本地列表按 Source ID 筛选，以 Source.name 为显示名称；首字母为完整文件名 A–Z、不区分大小写。两条件同时生效，变化时回到第一页，电脑展示 A–Z，平板/手机下拉收纳；本地总数来自真实列表 API。无匹配显示空状态和清除筛选；来源删除后的引用及无配置来源分类按用户要求继续待定，不以 URL 域名替代身份。非 A–Z 文件名仍可通过全部浏览，不在本轮增加新分类。
+- 统一 Search 使用 POST /api/search；Simple 传 raw_input，Advanced 传 origin=advanced 与已填写四字段。返回 group_id、items、position、total；按 items 实际成功物化数量显示“已显示 N 个结果”，不将候选名单 total 误作最终可显示总数。加载更多使用 POST /api/search/next 的 group_id 和上次实际 position，position 达到 total 时结束；保持同一排序，不按 Local/Remote/Source 分区，不由 UI 二次排序。首批/后续 target 为 UI 性能参数，受现有 API 1–50 限制，管理端不受插件 10 个/页产品限制。
+- 首批加载反馈、无结果、整体错误、候选组失效分别展示；继续加载时保留既有结果并禁用重复加载，后续请求失败可重试该批，组失效则停止旧候选操作，以最后提交的条件重新搜索。来源局部失败及远程候选物化失败静默淘汰、自动补位，不显示来源报告、失败卡或“可能不完整”，不进入 Pending/Notification。不降低过滤规则凑数。
+- 新 Search 使用 supersede_group_id 替换旧组；返回仓库/放弃选择流程通过 /api/search/cancel 关闭组，恢复原本地来源、首字母、页码与浏览位置。成功保存遵循 5.7.3 关闭组并返回仓库，禁止继续操作失效候选。对迟到响应按当前请求身份丢弃，必要时释放被放弃的后端候选组，不新增持久化搜索会话。
+- 详情、保存及文件名冲突复用 5.7 节；仅搜索中本地已有卡片带标识，远程未保存无稳定链接。候选卡片展示真实完整文件名，远程 slug 应按物化真实格式形成建议文件名，不猜测来源名或规格。
+
+**实现缺口（仅记录，不施工）：** 当前 icons.js 仍以本地 q 模拟搜索；高级字段、真实候选分页、取消/替换组及迟到响应接入待完成；keywords 须提交数组而非字符串。/api/icons 的 source 仍按 source_url 匹配主机、upload 特殊值也属于待确认的无来源分类，须按 V1.13 改为实际 source_id；候选响应缺来源名称/引用和 Local Icon ID 投影，部分 API display_name 为无扩展名 slug。Source Browse 现有 API 仅返回 Raw Result，须复用候选物化及保存链路，不直接将 Raw Result 伪装成可保存卡片。
+
+原型已将高级弹窗替换为同页展开；可体验独立输入、来源 ID 和 A–Z 筛选、本地分页、搜索分批加载、返回与恢复本地状态、来源浏览及标注为演示的错误/过期状态。候选名称、顺序、position、加载等待与结果均为内存示例，不执行真实 Search、Provider Fetch、Materialization 或 API；具体批次大小不是正式业务规则。来源删除/无来源分类、实际三端浏览器验收及最终视觉冻结仍待完成。
+
 
 ## 5. 图标卡片
 
@@ -178,7 +190,7 @@
 
 以下 HTML 包含完整 CSS、卡片 DOM、示例 SVG 图标以及原生 JavaScript 交互，与[独立原型](PIR_Web_UI_原型/图标卡片原型.html)内容一致。可复制为 .html 文件直接打开。它是后续迭代的实际代码参考，而非由实现者自行重新设计的线框描述。
 
-原型保留前轮主页面与候选卡片，并加入第四轮详情、保存、重命名、冲突和上传交互。输入 docker 搜索可体验远程候选保存，改名为 docker.svg 可模拟同名冲突；保存成功模拟关闭候选组并返回仓库。上传可选择本地文件（仅读取文件名和大小）或填写原图链接。管理菜单中的来源管理已加入第五轮列表、添加/编辑和来源浏览交互。第六轮回收站支持模拟移入、恢复、永久删除和清空。第七轮待处理中心支持三类问题和模拟处理，第八轮通知中心支持历史分页、未读筛选、详情及已读操作。第九轮完整性检查及重复检测使用独立菜单入口、模拟结果及回收站交互。所有业务均为示例，不接后端。高级搜索仍为上一阶段占位，正式 v0.33 入口位置与展开方式待专题原型统一修正。
+原型保留前轮主页面与候选卡片，并加入第四轮详情、保存、重命名、冲突和上传交互。输入 docker 搜索可体验远程候选保存，改名为 docker.svg 可模拟同名冲突；保存成功模拟关闭候选组并返回仓库。上传可选择本地文件（仅读取文件名和大小）或填写原图链接。管理菜单中的来源管理已加入第五轮列表、添加/编辑和来源浏览交互。第六轮回收站支持模拟移入、恢复、永久删除和清空。第七轮待处理中心支持三类问题和模拟处理，第八轮通知中心支持历史分页、未读筛选、详情及已读操作。第九轮完整性检查及重复检测使用独立菜单入口、模拟结果及回收站交互。所有业务均为示例，不接后端。第十轮设置、第十一轮认证、第十二轮搜索及筛选均已接入独立交互原型；高级搜索采用 v0.33 同页展开形式。
 
 ```html
 <!doctype html>
@@ -186,7 +198,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PIR · 第十一轮认证原型</title>
+<title>PIR · 第十二轮搜索与筛选原型</title>
 <style>
 :root { --bg:#f7f8fa;--surface:#ffffff;--border:#e4e7eb;--text:#1f2937;--muted:#64748b;--accent:#5278a3;--hover:#eef2f6; color-scheme:light; }
 :root[data-theme="dark"] { --bg:#141517;--surface:#202226;--border:#34373d;--text:#e5e7eb;--muted:#9ca3af;--accent:#7c9ec5;--hover:#2b3037; color-scheme:dark; }
@@ -545,20 +557,44 @@ dialog::backdrop { background:rgb(0 0 0 / .28); }
 .auth-failure{align-items:center;text-align:center;}
 .auth-failure svg{width:40px;height:40px;color:var(--muted);}
 @media(max-width:599px){.auth-panel{padding:18px;}.auth-brand strong{font-size:16px;}.auth-screen{gap:16px;}}
+
+/* 第十二轮：同页结构化搜索、独立本地筛选与候选加载。 */
+#search-form{display:grid;gap:10px;margin:0;}
+#search-form .toolbar{margin-bottom:0;}
+#advanced{flex:none;display:flex;align-items:center;gap:4px;white-space:nowrap;padding:0 9px;width:auto;}
+#advanced[aria-expanded=true]{background:var(--hover);font-weight:600;}
+#advanced-panel{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:12px;border:1px solid var(--border);border-radius:7px;background:var(--surface);}
+#advanced-panel label{display:grid;gap:4px;font-size:12px;}
+#advanced-panel input{height:36px;padding:0 9px;min-width:0;width:100%;border:1px solid var(--border);border-radius:6px;background:var(--surface);color:var(--text);}
+#advanced-panel .advanced-footer{grid-column:1/-1;display:flex;justify-content:flex-end;}
+#search-form input:disabled{opacity:.55;}
+#search-form button:disabled{opacity:.45;cursor:not-allowed;}
+#gallery-page .compact-letter{display:flex;align-items:center;gap:6px;}
+#search-state{margin-top:10px;}
+#search-state .search-label{overflow-wrap:anywhere;min-width:0;}
+#search-status{margin:8px 0;}
+#search-status:empty{display:none;}
+.gallery-pagination{display:flex;align-items:center;justify-content:center;gap:10px;margin:16px 0;font-size:12px;color:var(--muted);}
+.gallery-pagination button:disabled{opacity:.45;cursor:not-allowed;}
+.search-demo-controls{margin-top:12px;color:var(--muted);font-size:11px;}
+.search-demo-controls summary{cursor:pointer;}
+.search-demo-controls button{margin:6px 6px 0 0;}
+@media(max-width:599px){#advanced-panel{grid-template-columns:minmax(0,1fr);}.search-label{font-size:11px;}#advanced{padding:0 6px;}.gallery-pagination{gap:6px;}#search-state{flex-wrap:wrap;}}
 </style>
 </head>
 <body>
 <header class="topbar"><span class="brand-mark"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><circle cx="17" cy="7" r="4"/><path d="m7 14 4 7H3l4-7ZM14 14h7v7h-7z"/></svg></span><strong class="brand"><span class="brand-full">Personal Icon Repository</span><span class="brand-short">PIR</span></strong><button type="button" id="theme" class="icon-button wide-action" title="切换主题" aria-label="切换主题"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 15A9 9 0 0 1 9 4 9 9 0 1 0 20 15Z"/></svg></button><button type="button" id="notifications" class="icon-button wide-action" title="通知中心" aria-label="通知中心"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg><span id="notification-badge-demo" class="notification-count-badge" hidden></span></button><button type="button" id="pending" class="icon-button wide-action" title="待处理中心" aria-label="待处理中心"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 13 6 5h12l3 8v6H3zM3 13h5l2 3h4l2-3h5"/></svg></button><button type="button" id="manage" class="icon-button manage-button" title="管理菜单" aria-label="管理菜单" aria-haspopup="dialog"><span class="desktop-menu"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/></svg></span><span class="mobile-menu"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></span></button></header>
 <main id="gallery-page">
-  <div class="toolbar">
-    <form id="search-form" class="search" role="search"><input type="search" id="search" placeholder="搜索名称、域名或 URL…" aria-label="搜索图标"><button type="submit" class="search-submit" aria-label="搜索"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="m15 15 5 5"/></svg></button></form>
-    <button type="button" id="advanced" class="icon-button " title="高级搜索（待细化）" aria-label="高级搜索（待细化）"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="8" cy="6" r="2" fill="var(--surface)"/><circle cx="16" cy="12" r="2" fill="var(--surface)"/><circle cx="10" cy="18" r="2" fill="var(--surface)"/></svg></button>
-    <button type="button" id="upload" class="upload-button" aria-label="上传图标"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>上传</span></button>
-  </div>
-  <div class="browse-bar"><label class="sr-only" for="source-filter">来源筛选</label><select id="source-filter"><option value="">全部来源</option><option>Dashboard Icons</option><option>HD-Icons</option><option>Iconify</option><option>本地上传</option><option>favicon.vip</option></select><p class="count" id="count">9 个图标 · 模拟数据</p></div>
-  <div class="letter-bar" role="group" aria-label="首字母筛选（原型）"><button type="button" data-letter="" aria-pressed="true">全部</button><button type="button" data-letter="A" aria-pressed="false">A</button><button type="button" data-letter="B" aria-pressed="false">B</button><button type="button" data-letter="C" aria-pressed="false">C</button><button type="button" data-letter="D" aria-pressed="false">D</button><button type="button" data-letter="E" aria-pressed="false">E</button><button type="button" data-letter="F" aria-pressed="false">F</button><button type="button" data-letter="G" aria-pressed="false">G</button><button type="button" data-letter="H" aria-pressed="false">H</button><button type="button" data-letter="I" aria-pressed="false">I</button><button type="button" data-letter="J" aria-pressed="false">J</button><button type="button" data-letter="K" aria-pressed="false">K</button><button type="button" data-letter="L" aria-pressed="false">L</button><button type="button" data-letter="M" aria-pressed="false">M</button><button type="button" data-letter="N" aria-pressed="false">N</button><button type="button" data-letter="O" aria-pressed="false">O</button><button type="button" data-letter="P" aria-pressed="false">P</button><button type="button" data-letter="Q" aria-pressed="false">Q</button><button type="button" data-letter="R" aria-pressed="false">R</button><button type="button" data-letter="S" aria-pressed="false">S</button><button type="button" data-letter="T" aria-pressed="false">T</button><button type="button" data-letter="U" aria-pressed="false">U</button><button type="button" data-letter="V" aria-pressed="false">V</button><button type="button" data-letter="W" aria-pressed="false">W</button><button type="button" data-letter="X" aria-pressed="false">X</button><button type="button" data-letter="Y" aria-pressed="false">Y</button><button type="button" data-letter="Z" aria-pressed="false">Z</button><button type="button" data-letter="#" aria-pressed="false">#</button></div>
-  <p id="empty" hidden class="empty">没有符合示例条件的图标。</p>
-  <div id="search-state" class="browse-bar" hidden><button type="button" id="return-browse" class="back-button">← 返回仓库</button><span id="search-label" class="search-label"></span><span id="candidate-count" class="count"></span></div><section class="icon-grid" aria-label="图标列表">
+  <form id="search-form" role="search">
+  <div class="toolbar"><div class="search"><input type="search" id="search" placeholder="搜索名称、域名或 URL…" aria-label="搜索图标"><button type="button" id="advanced" class="icon-button" aria-controls="advanced-panel" aria-expanded="false" aria-label="高级搜索">高级 <span aria-hidden="true">⌄</span></button><button type="submit" class="search-submit" aria-label="搜索"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="m15 15 5 5"/></svg></button></div><button type="button" id="upload" class="upload-button" aria-label="上传图标"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>上传</span></button></div>
+  <div id="advanced-panel" hidden>
+  <label>名称<input id="advanced-name" name="name" placeholder="例如 docker"></label><label>域名<input id="advanced-domain" name="domain" placeholder="例如 docker.com"></label><label>关键词<input id="advanced-keywords" name="keywords" placeholder="以空格或逗号分隔"></label><label>描述<input id="advanced-description" name="description" placeholder="补充目标描述"></label>
+  <div class="advanced-footer"><button type="button" class="small-button" id="advanced-clear">清空条件</button></div></div>
+  </form>
+  <div class="browse-bar" id="local-browse-bar"><label class="sr-only" for="source-filter">来源筛选</label><select id="source-filter"><option value="">全部来源</option><option>Dashboard Icons</option><option>HD-Icons</option><option>Iconify</option><option>本地上传</option><option>favicon.vip</option></select><label class="compact-letter"><span class="sr-only">首字母</span><select id="compact-letter"><option value="">全部字母</option><option value="A">A</option><option value="B">B</option><option value="C">C</option><option value="D">D</option><option value="E">E</option><option value="F">F</option><option value="G">G</option><option value="H">H</option><option value="I">I</option><option value="J">J</option><option value="K">K</option><option value="L">L</option><option value="M">M</option><option value="N">N</option><option value="O">O</option><option value="P">P</option><option value="Q">Q</option><option value="R">R</option><option value="S">S</option><option value="T">T</option><option value="U">U</option><option value="V">V</option><option value="W">W</option><option value="X">X</option><option value="Y">Y</option><option value="Z">Z</option></select></label><p class="count" id="count">9 个图标 · 模拟数据</p></div>
+  <div class="letter-bar" role="group" aria-label="首字母筛选（原型）"><button type="button" data-letter="" aria-pressed="true">全部</button><button type="button" data-letter="A" aria-pressed="false">A</button><button type="button" data-letter="B" aria-pressed="false">B</button><button type="button" data-letter="C" aria-pressed="false">C</button><button type="button" data-letter="D" aria-pressed="false">D</button><button type="button" data-letter="E" aria-pressed="false">E</button><button type="button" data-letter="F" aria-pressed="false">F</button><button type="button" data-letter="G" aria-pressed="false">G</button><button type="button" data-letter="H" aria-pressed="false">H</button><button type="button" data-letter="I" aria-pressed="false">I</button><button type="button" data-letter="J" aria-pressed="false">J</button><button type="button" data-letter="K" aria-pressed="false">K</button><button type="button" data-letter="L" aria-pressed="false">L</button><button type="button" data-letter="M" aria-pressed="false">M</button><button type="button" data-letter="N" aria-pressed="false">N</button><button type="button" data-letter="O" aria-pressed="false">O</button><button type="button" data-letter="P" aria-pressed="false">P</button><button type="button" data-letter="Q" aria-pressed="false">Q</button><button type="button" data-letter="R" aria-pressed="false">R</button><button type="button" data-letter="S" aria-pressed="false">S</button><button type="button" data-letter="T" aria-pressed="false">T</button><button type="button" data-letter="U" aria-pressed="false">U</button><button type="button" data-letter="V" aria-pressed="false">V</button><button type="button" data-letter="W" aria-pressed="false">W</button><button type="button" data-letter="X" aria-pressed="false">X</button><button type="button" data-letter="Y" aria-pressed="false">Y</button><button type="button" data-letter="Z" aria-pressed="false">Z</button></div>
+  <p id="empty" hidden class="empty">没有符合条件的本地图标。</p><div id="local-empty-actions" class="gallery-pagination" hidden><button type="button" id="local-clear-filters" class="small-button">清除筛选</button></div>
+  <div id="search-state" class="browse-bar" hidden><button type="button" id="return-browse" class="back-button">← 返回仓库</button><span id="search-label" class="search-label"></span><span id="candidate-count" class="count"></span></div><p class="prototype-note" id="search-status" role="status"></p><section class="icon-grid" aria-label="图标列表">
   <article class="icon-card" data-index="r1" data-origin="remote" hidden>
     <button class="card-body" type="button" aria-label="查看 docker.png" aria-haspopup="dialog">
       <span class="icon-preview"><svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#2496ed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M8 6v12m8-12v12M3 11h18"/></svg></span>
@@ -684,6 +720,9 @@ dialog::backdrop { background:rgb(0 0 0 / .28); }
     </div>
   </article>
   </section>
+<div id="local-pager" class="gallery-pagination" hidden><button type="button" id="local-prev" class="small-button" aria-label="上一页">‹</button><span id="local-page-info"></span><button type="button" id="local-next" class="small-button" aria-label="下一页">›</button></div>
+<div id="search-pager" class="gallery-pagination" hidden><button type="button" class="small-button" id="search-more">加载更多</button><span id="search-end" hidden>已全部加载</span></div>
+<details class="search-demo-controls" id="search-demo-controls" hidden><summary>仅原型演示：异常状态</summary><button type="button" class="small-button" id="search-demo-error">模拟搜索失败</button><button type="button" class="small-button" id="search-demo-batch-error">模拟继续加载失败</button><button type="button" class="small-button" id="search-demo-expire">模拟候选组失效</button></details>
 </main>
 <main id="source-page" hidden>
 <div class="source-page-head"><button type="button" class="small-button" id="source-back">←</button><h1>来源管理</h1><button type="button" class="upload-button" id="source-add">＋ 添加来源</button></div>
@@ -694,7 +733,7 @@ dialog::backdrop { background:rgb(0 0 0 / .28); }
 <div class="source-page-head"><button type="button" class="small-button" id="source-browse-back">←</button><h1 id="source-browse-name"></h1><span class="prototype-note">远程来源浏览</span></div>
 <div class="source-browse-head"><span id="source-browse-dirs"></span><span id="source-browse-count"></span></div>
 <section class="icon-grid" id="source-browse-grid" aria-label="远程来源图标"></section>
-<div class="source-load-more"><button type="button" class="small-button" id="source-browse-more">加载更多</button></div>
+<p id="source-browse-empty" class="empty" hidden>该来源暂无可展示图标</p><div class="source-load-more"><button type="button" class="small-button" id="source-browse-more">加载更多</button><span class="prototype-note" id="source-browse-end" hidden>已全部加载</span></div>
 <p class="prototype-note">仅模拟可展示候选；正式浏览需接入统一候选物化与保存，不直接下载整库。</p>
 </main>
 <main id="trash-page" hidden>
@@ -831,7 +870,7 @@ dialog::backdrop { background:rgb(0 0 0 / .28); }
   <div id="feedback" role="status"></div>
 </dialog>
 <dialog id="manage-dialog" aria-labelledby="manage-title"><div class="sheet-head"><div><strong id="manage-title">管理</strong><small>布局原型 · 非真实管理入口</small></div><button class="icon-button" type="button" data-close="manage-dialog" aria-label="关闭"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div><div class="sheet-actions"><button type="button" data-entry="来源管理">来源管理</button><button type="button" data-entry="通知中心">通知中心<span id="notification-menu-count" class="notification-menu-count" hidden></span></button><button type="button" data-entry="待处理中心">待处理中心</button><button type="button" data-entry="回收站">回收站</button><button type="button" data-entry="完整性检查">完整性检查</button><button type="button" data-entry="重复图标检测">重复图标检测</button><button type="button" data-entry="系统设置">系统设置</button><button type="button" data-entry="切换主题">切换主题</button><button type="button" data-entry="退出登录" id="auth-logout" class="danger">退出登录</button></div><p class="prototype-note" id="manage-feedback" role="status"></p></dialog>
-<dialog id="advanced-dialog" aria-labelledby="advanced-title"><div class="sheet-head"><div><strong id="advanced-title">高级搜索</strong><small>字段依据正式 PRD，交互待细化</small></div><button class="icon-button" type="button" data-close="advanced-dialog" aria-label="关闭"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div><form id="advanced-form" class="prototype-form"><label>名称<input name="name"></label><label>域名<input name="domain"></label><label>关键词<input name="keywords"></label><label>描述<input name="description"></label><label class="compact-letter">首字母（本地浏览筛选示意，不是 Search 字段）<select id="compact-letter"><option value="">全部</option><option value="A">A</option><option value="B">B</option><option value="C">C</option><option value="D">D</option><option value="E">E</option><option value="F">F</option><option value="G">G</option><option value="H">H</option><option value="I">I</option><option value="J">J</option><option value="K">K</option><option value="L">L</option><option value="M">M</option><option value="N">N</option><option value="O">O</option><option value="P">P</option><option value="Q">Q</option><option value="R">R</option><option value="S">S</option><option value="T">T</option><option value="U">U</option><option value="V">V</option><option value="W">W</option><option value="X">X</option><option value="Y">Y</option><option value="Z">Z</option><option value="#">#</option></select></label><p class="prototype-note">当前仅演示结构，未实现真实统一 Search；筛选与搜索关系待专题核对。</p><div class="dialog-footer"><button type="reset">重置</button><button type="submit" class="primary">完成</button></div></form></dialog>
+
 <dialog id="notice-dialog" aria-labelledby="notice-title"><div class="sheet-head"><div><strong id="notice-title"></strong><small>入口位置示意，业务界面尚未设计。</small></div><button class="icon-button" type="button" data-close="notice-dialog" aria-label="关闭"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div></dialog>
 <dialog class="operation-dialog" id="edit-dialog" aria-labelledby="edit-title">
 <div class="sheet-head"><div><strong id="edit-title">保存图标</strong></div><button type="button" class="icon-button" data-close="edit-dialog" aria-label="关闭">×</button></div>
@@ -866,43 +905,104 @@ let current=null, inputType="keyboard", trigger=null;
 document.addEventListener("pointerdown",e=>{inputType=e.pointerType;},true);
 document.addEventListener("keydown",()=>{inputType="keyboard";},true);
 document.querySelector("#theme").addEventListener("click",()=>{document.documentElement.dataset.theme=document.documentElement.dataset.theme==="dark"?"light":"dark";});
-let demoQuery="",demoLetter="",demoMode="browse";
+let demoQuery="",demoLetter="",demoMode="browse",demoAdvanced=false,demoLocalPage=1,demoSearchState="idle",demoSearchToken=0,demoSearchPosition=0,demoSearchResults=[],demoSearchLoaded=[],demoLastSubmission=null,demoLocalScroll=0;
+const demoLocalPageSize=8,demoSearchBatch=4;
 const sourceFilter=document.querySelector("#source-filter");
 const compactLetter=document.querySelector("#compact-letter");
-function applyDemoBrowse(){
-  const searchMode=demoMode==="search";
-  document.querySelector(".browse-bar:not(#search-state)").hidden=searchMode;
-  document.querySelector(".letter-bar").hidden=searchMode;
-  document.querySelector("#search-state").hidden=!searchMode;
-  cards.forEach(c=>{
-    const name=c.querySelector(".filename").textContent;
-    const source=c.querySelector(".source").textContent;
-    const initial=name[0].toUpperCase();
-    c.hidden=c.dataset.state==="trashed"|| (searchMode?!name.toLowerCase().includes(demoQuery):c.dataset.origin!=="local"||(!sourceFilter.value?false:source!==sourceFilter.value)||!!(demoLetter&&(demoLetter==="#"?/^[A-Z]$/.test(initial):initial!==demoLetter)));
-    const mark=c.querySelector(".local-mark");if(mark)mark.hidden=!searchMode;
-  });
-  const count=cards.filter(c=>!c.hidden&&c.dataset.state!=="trashed").length;
-  document.querySelector("#count").textContent=count+" 个图标 · 模拟数据";
-  document.querySelector("#candidate-count").textContent="已展示 "+count+" 个";
-  document.querySelector("#search-label").textContent="搜索："+demoQuery+"（模拟）";
-  document.querySelector("#empty").hidden=count!==0;
-  document.querySelector("#empty").textContent=searchMode?"未找到合适的图标（模拟）":"没有符合示例条件的图标。";
-  document.querySelectorAll("[data-letter]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.letter===demoLetter)));
-  compactLetter.value=demoLetter;
+const galleryGrid=document.querySelector("#gallery-page .icon-grid");
+const simpleInput=document.querySelector("#search"),advancedInputs=["name","domain","keywords","description"].map(k=>document.getElementById("advanced-"+k));
+const searchSubmit=document.querySelector("#search-form .search-submit");
+function readDemoSubmission(){
+ if(!demoAdvanced)return {origin:"simple",raw_input:simpleInput.value.trim()};
+ const body={origin:"advanced"};advancedInputs.forEach(n=>{const value=n.value.trim();if(value)body[n.name]=n.name==="keywords"?value.split(/[\s,，]+/).filter(Boolean):value;});return body;
 }
-function returnBrowse(){demoMode="browse";demoQuery="";document.querySelector("#search").value="";applyDemoBrowse();}
-document.querySelector("#return-browse").addEventListener("click",returnBrowse);
-document.querySelector("#search-form").addEventListener("submit",e=>{e.preventDefault();demoQuery=document.querySelector("#search").value.toLowerCase().trim();if(!demoQuery){returnBrowse();return;}demoMode="search";applyDemoBrowse();});
-document.querySelector("#search").addEventListener("input",e=>{if(!e.target.value)returnBrowse();});
-sourceFilter.addEventListener("change",applyDemoBrowse);
-document.querySelectorAll("[data-letter]").forEach(b=>b.addEventListener("click",()=>{demoLetter=b.dataset.letter;applyDemoBrowse();}));
-compactLetter.addEventListener("change",()=>{demoLetter=compactLetter.value;applyDemoBrowse();});
-const manageDialog=document.querySelector("#manage-dialog"),advancedDialog=document.querySelector("#advanced-dialog"),noticeDialog=document.querySelector("#notice-dialog");
+function demoSubmissionText(body){return body.origin==="simple"?body.raw_input:["name","domain","keywords","description"].flatMap(k=>body[k]||[]).join(" · ");}
+function refreshSearchSubmit(){searchSubmit.disabled=!demoSubmissionText(readDemoSubmission());}
+function setAdvancedMode(on){demoAdvanced=on;document.querySelector("#advanced").setAttribute("aria-expanded",String(on));document.querySelector("#advanced-panel").hidden=!on;simpleInput.disabled=on;refreshSearchSubmit();}
+function refreshLocalSourceFilter(){
+ const old=sourceFilter.value;
+ sourceFilter.replaceChildren(new Option("全部来源",""));
+ demoSources.forEach(s=>sourceFilter.append(new Option(s.name,s.id)));
+ if(demoSources.some(s=>s.id===old))sourceFilter.value=old;
+}
+function seedSearchExamples(){
+ const template=cards.find(c=>c.dataset.origin==="remote");
+ [["docker-desktop.svg","s1"],["docker-light.svg","s1"],["docker-blue.png","s2"],["docker-original.svg","s2"],["github-dark.svg","s1"],["github-desktop.svg","s2"],["github.svg","s3"],["docker-alt.svg","s1"],["docker-compact.svg","s2"]].forEach(([name,id],i)=>{
+  const c=template.cloneNode(true);c.dataset.index="search-demo-"+i;c.dataset.sourceId=id;c.hidden=true;
+  const fn=c.querySelector(".filename"),sn=c.querySelector(".source");fn.textContent=name;fn.title=name;sn.textContent=demoSources.find(s=>s.id===id).name;sn.title=sn.textContent;
+  c.querySelector(".card-body").setAttribute("aria-label","查看 "+name);c.querySelector(".card-actions").setAttribute("aria-label",name+" 快捷操作");cards.push(c);galleryGrid.append(c);
+ });
+}
+function demoSearchMatches(body){
+ const terms=demoSubmissionText(body).toLowerCase().split(/[^a-z0-9\u4e00-\u9fff]+/).filter(Boolean).filter(t=>!["https","http","www","com","org","net","svg","png"].includes(t));
+ return cards.filter(c=>{
+  if(c.dataset.state==="trashed"||c.dataset.missing==="true")return false;
+  if(c.dataset.origin==="remote"&&!demoSources.some(s=>s.id===c.dataset.sourceId&&s.enabled))return false;
+  return terms.some(t=>c.querySelector(".filename").textContent.toLowerCase().includes(t));
+ });
+}
+function applyDemoBrowse(){
+ const searchMode=demoMode==="search";
+ document.querySelector("#local-browse-bar").hidden=searchMode;document.querySelector(".letter-bar").hidden=searchMode;document.querySelector("#search-state").hidden=!searchMode;
+ const allLocal=cards.filter(c=>c.dataset.origin==="local"&&c.dataset.state!=="trashed"&&(!sourceFilter.value||c.dataset.sourceId===sourceFilter.value)&&(!demoLetter||c.querySelector(".filename").textContent.toUpperCase().startsWith(demoLetter))).sort((a,b)=>a.querySelector(".filename").textContent.localeCompare(b.querySelector(".filename").textContent,undefined,{sensitivity:"base"})||a.dataset.index.localeCompare(b.dataset.index));
+ const pages=Math.max(1,Math.ceil(allLocal.length/demoLocalPageSize));demoLocalPage=Math.min(Math.max(1,demoLocalPage),pages);
+ const visible=searchMode?(demoSearchState==="expired"?[]:demoSearchLoaded.filter(c=>c.dataset.state!=="trashed")):allLocal.slice((demoLocalPage-1)*demoLocalPageSize,demoLocalPage*demoLocalPageSize);
+ cards.forEach(c=>{c.hidden=true;const mark=c.querySelector(".local-mark");if(mark)mark.hidden=!searchMode;});
+ visible.forEach(c=>{c.hidden=false;galleryGrid.append(c);});
+ document.querySelector("#count").textContent=allLocal.length+" 个图标 · 模拟数据";
+ document.querySelector("#candidate-count").textContent="已显示 "+visible.length+" 个结果";
+ document.querySelector("#search-label").textContent="搜索："+demoQuery+"（模拟）";
+ const empty=document.querySelector("#empty");empty.hidden=visible.length!==0||(searchMode&&demoSearchState!=="ready");empty.textContent=searchMode?"未找到合适的图标":"没有符合条件的本地图标";
+ document.querySelector("#local-empty-actions").hidden=searchMode||allLocal.length!==0||(!sourceFilter.value&&!demoLetter);
+ document.querySelector("#local-pager").hidden=searchMode||pages<=1;document.querySelector("#local-page-info").textContent="第 "+demoLocalPage+" / "+pages+" 页";document.querySelector("#local-prev").disabled=demoLocalPage<=1;document.querySelector("#local-next").disabled=demoLocalPage>=pages;
+ document.querySelectorAll("[data-letter]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.letter===demoLetter)));compactLetter.value=demoLetter;
+ const status=document.querySelector("#search-status"),more=document.querySelector("#search-more"),end=document.querySelector("#search-end"),pager=document.querySelector("#search-pager");
+ const labels={loading:"正在搜索…",error:"搜索暂时无法完成，请重试。",batch_error:"继续加载失败，已保留当前结果。",expired:"搜索结果已失效，请重新搜索。",more_loading:"正在加载更多…"};
+ status.textContent=searchMode?(labels[demoSearchState]||""):"";
+ const done=searchMode&&demoSearchState==="ready"&&demoSearchPosition>=demoSearchResults.length;
+ const hasMore=demoSearchPosition<demoSearchResults.length;
+ pager.hidden=!searchMode||(done&&!visible.length);more.hidden=done;end.hidden=!done;
+ more.disabled=demoSearchState==="loading"||demoSearchState==="more_loading";
+ more.textContent=demoSearchState==="error"?"重试":demoSearchState==="expired"?"重新搜索":demoSearchState==="batch_error"?"重试加载":demoSearchState==="loading"?"正在搜索…":demoSearchState==="more_loading"?"正在加载更多…":"加载更多";
+ document.querySelector("#search-demo-controls").hidden=!searchMode;
+ document.querySelector("#search-demo-batch-error").disabled=!hasMore||demoSearchState!=="ready";
+ document.querySelector("#search-demo-error").disabled=demoSearchState==="loading";
+ document.querySelector("#search-demo-expire").disabled=demoSearchState==="loading";
+}
+function beginDemoSearch(body,simulateError=false){
+ if(!body||!demoSubmissionText(body))return;
+ if(demoMode!=="search")demoLocalScroll=window.scrollY;
+ const token=++demoSearchToken;demoLastSubmission=body;demoQuery=demoSubmissionText(body);demoMode="search";demoSearchState="loading";demoSearchPosition=0;demoSearchLoaded=[];demoSearchResults=[];applyDemoBrowse();
+ setTimeout(()=>{if(token!==demoSearchToken||demoMode!=="search")return;if(simulateError){demoSearchState="error";applyDemoBrowse();return;}demoSearchResults=demoSearchMatches(body);demoSearchLoaded=demoSearchResults.slice(0,demoSearchBatch);demoSearchPosition=demoSearchLoaded.length;demoSearchState="ready";applyDemoBrowse();},180);
+}
+function loadDemoSearchMore(simulateError=false){
+ if(demoMode!=="search"||!["ready","batch_error"].includes(demoSearchState)||demoSearchPosition>=demoSearchResults.length)return;
+ const token=demoSearchToken;demoSearchState="more_loading";applyDemoBrowse();
+ setTimeout(()=>{if(token!==demoSearchToken||demoMode!=="search")return;if(simulateError){demoSearchState="batch_error";applyDemoBrowse();return;}const next=demoSearchResults.slice(demoSearchPosition,demoSearchPosition+demoSearchBatch);demoSearchLoaded.push(...next);demoSearchPosition+=next.length;demoSearchState="ready";applyDemoBrowse();},180);
+}
+function returnBrowse(restoreScroll=true){
+ const wasSearch=demoMode==="search";++demoSearchToken;demoMode="browse";demoQuery="";demoSearchState="idle";demoSearchPosition=0;demoSearchResults=[];demoSearchLoaded=[];demoLastSubmission=null;applyDemoBrowse();if(wasSearch&&restoreScroll)requestAnimationFrame(()=>window.scrollTo(0,demoLocalScroll));
+}
+function exitDemoSearch(){if(demoMode==="search")returnBrowse(false);}
+document.querySelector("#return-browse").addEventListener("click",()=>returnBrowse());
+document.querySelector("#search-form").addEventListener("submit",e=>{e.preventDefault();beginDemoSearch(readDemoSubmission());});
+simpleInput.addEventListener("input",refreshSearchSubmit);advancedInputs.forEach(n=>n.addEventListener("input",refreshSearchSubmit));
+document.querySelector("#advanced").addEventListener("click",()=>setAdvancedMode(!demoAdvanced));
+document.querySelector("#advanced-clear").addEventListener("click",()=>{advancedInputs.forEach(n=>n.value="");refreshSearchSubmit();});
+sourceFilter.addEventListener("change",()=>{demoLocalPage=1;applyDemoBrowse();});
+document.querySelectorAll("[data-letter]").forEach(b=>b.addEventListener("click",()=>{demoLetter=b.dataset.letter;demoLocalPage=1;applyDemoBrowse();}));
+compactLetter.addEventListener("change",()=>{demoLetter=compactLetter.value;demoLocalPage=1;applyDemoBrowse();});
+document.querySelector("#local-clear-filters").addEventListener("click",()=>{sourceFilter.value="";demoLetter="";demoLocalPage=1;applyDemoBrowse();});
+document.querySelector("#local-prev").addEventListener("click",()=>{demoLocalPage--;applyDemoBrowse();});
+document.querySelector("#local-next").addEventListener("click",()=>{demoLocalPage++;applyDemoBrowse();});
+document.querySelector("#search-more").addEventListener("click",()=>{if(["error","expired"].includes(demoSearchState))beginDemoSearch(demoLastSubmission);else loadDemoSearchMore();});
+document.querySelector("#search-demo-error").addEventListener("click",()=>beginDemoSearch(demoLastSubmission,true));
+document.querySelector("#search-demo-batch-error").addEventListener("click",()=>loadDemoSearchMore(true));
+document.querySelector("#search-demo-expire").addEventListener("click",()=>{++demoSearchToken;demoSearchState="expired";demoSearchLoaded=[];demoSearchResults=[];demoSearchPosition=0;applyDemoBrowse();});
+refreshSearchSubmit();
+const manageDialog=document.querySelector("#manage-dialog"),noticeDialog=document.querySelector("#notice-dialog");
 function showNotice(label){document.querySelector("#notice-title").textContent=label;noticeDialog.showModal();}
 document.querySelector("#manage").addEventListener("click",()=>{document.querySelector("#manage-feedback").textContent="";manageDialog.showModal();});
-document.querySelector("#advanced").addEventListener("click",()=>advancedDialog.showModal());
-document.querySelector("#advanced-form").addEventListener("submit",e=>{e.preventDefault();advancedDialog.close();});
-document.querySelector("#advanced-form").addEventListener("reset",()=>{demoLetter="";applyDemoBrowse();});
 document.querySelectorAll("[data-close]").forEach(b=>b.addEventListener("click",()=>document.getElementById(b.dataset.close).close()));
 document.querySelectorAll("[data-entry]").forEach(b=>b.addEventListener("click",()=>{if(b.dataset.entry==="切换主题"){document.querySelector("#theme").click();manageDialog.close();}else{manageDialog.close();if(b.dataset.entry==="来源管理")showSourcePage();else if(b.dataset.entry==="回收站")showTrashPage();else if(b.dataset.entry==="待处理中心")showPendingPage();else if(b.dataset.entry==="通知中心")showNotificationPage();else if(b.dataset.entry==="完整性检查")openIntegrityCheck();else if(b.dataset.entry==="重复图标检测")openDuplicateCheck();else if(b.dataset.entry==="系统设置")showSettingsPage();else if(b.dataset.entry==="退出登录")demoLogout();else showNotice(b.dataset.entry);}}));
 document.getElementById("notifications").addEventListener("click",showNotificationPage);
@@ -994,11 +1094,11 @@ const demoSources=[
 let nextSource=9,sourceEditing=null,sourceFormType="git",sourcePreflight=false,sourceBrowsing=null,sourceShown=0;
 const sourcePage=document.querySelector("#source-page"),sourceBrowsePage=document.querySelector("#source-browse-page"),galleryPage=document.querySelector("#gallery-page"),sourceListDemo=document.querySelector("#source-list-demo"),sourceMenuDialog=document.querySelector("#source-menu-dialog"),sourceFormDialog=document.querySelector("#source-form-dialog");
 const $s=id=>document.getElementById(id);
-cards.forEach(c=>{const s=demoSources.find(s=>s.name===c.querySelector(".source").textContent);if(s)c.dataset.sourceId=s.id;});
+cards.forEach(c=>{const s=demoSources.find(s=>s.name===c.querySelector(".source").textContent);if(s)c.dataset.sourceId=s.id;});seedSearchExamples();refreshLocalSourceFilter();
 function sourceStatus(message){$s("source-status").textContent=message;}
 function sourceTypeLabel(s){return s.type==="git"?"Git":s.type==="api"?"API":"URL Resolver";}
-function showSourcePage(){if(!leaveSettings(()=>showSourcePage()))return;notificationPage.hidden=true;pendingPage.hidden=true;trashPage.hidden=true;galleryPage.hidden=true;sourceBrowsePage.hidden=true;sourcePage.hidden=false;renderSourceList();}
-function showGallery(){if(!leaveSettings(()=>showGallery()))return;notificationPage.hidden=true;pendingPage.hidden=true;trashPage.hidden=true;sourcePage.hidden=true;sourceBrowsePage.hidden=true;galleryPage.hidden=false;sourceBrowsing=null;}
+function showSourcePage(){if(!leaveSettings(()=>showSourcePage()))return;exitDemoSearch();notificationPage.hidden=true;pendingPage.hidden=true;trashPage.hidden=true;galleryPage.hidden=true;sourceBrowsePage.hidden=true;sourcePage.hidden=false;renderSourceList();}
+function showGallery(){if(!leaveSettings(()=>showGallery()))return;notificationPage.hidden=true;pendingPage.hidden=true;trashPage.hidden=true;sourcePage.hidden=true;sourceBrowsePage.hidden=true;galleryPage.hidden=false;sourceBrowsing=null;applyDemoBrowse();}
 function sourceGlyph(type){const v=document.createElement("span");v.className="source-type-icon";v.innerHTML=type==="git"?'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 6h7l2 2h9v12H3z"/><path d="M8 12v5m0-3h6"/></svg>':type==="api"?'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 4 16 4 16 0V5M4 12c0 4 16 4 16 0"/></svg>':'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg>';return v;}
 function renderSourceList(){
  sourceListDemo.replaceChildren();
@@ -1028,12 +1128,12 @@ $s("source-form").addEventListener("submit",e=>{e.preventDefault();const name=$s
  s.name=name;if(!sourceEditing)demoSources.push(s);
  // 展示通过示例 ID 关联；不按下载域名推断。
  cards.filter(c=>c.dataset.sourceId===s.id).forEach(c=>{const node=c.querySelector(".source");node.textContent=s.name;node.title=s.name;});
- const oldOption=sourceFilter.value,selectedId=sourceFilter.selectedOptions[0]?.dataset.sourceId;const unmatched=[...sourceFilter.options].filter(o=>!o.dataset.sourceId&&!demoSources.some(x=>x.name===o.value)&&o.value);sourceFilter.replaceChildren(new Option("全部来源",""));demoSources.forEach(x=>{const o=new Option(x.name,x.name);o.dataset.sourceId=x.id;sourceFilter.append(o);});unmatched.forEach(o=>sourceFilter.append(o));sourceFilter.value=selectedId===s.id?s.name:oldOption;
+ refreshLocalSourceFilter();
  sourceFormDialog.close();renderSourceList();sourceStatus(s.name+" 已"+(sourceEditing?"修改":"添加")+"（模拟）");applyDemoBrowse();renderTrash();});
-function openSourceBrowse(s){if(!leaveSettings(()=>openSourceBrowse(s)))return;notificationPage.hidden=true;pendingPage.hidden=true;trashPage.hidden=true;sourceBrowsing=s;sourceShown=0;sourcePage.hidden=true;galleryPage.hidden=true;sourceBrowsePage.hidden=false;$s("source-browse-name").textContent=s.name;$s("source-browse-dirs").textContent="搜索范围："+(s.dirs.length?s.dirs.join("、"):"根目录");$s("source-browse-grid").replaceChildren();appendSourceBatch();}
-function appendSourceBatch(){const samples=cards.filter(c=>c.dataset.origin==="local"&&c.dataset.state!=="trashed");const template=cards.find(c=>c.dataset.origin==="remote");const end=Math.min(sourceShown+5,samples.length);
+function openSourceBrowse(s){if(!leaveSettings(()=>openSourceBrowse(s)))return;exitDemoSearch();notificationPage.hidden=true;pendingPage.hidden=true;trashPage.hidden=true;sourceBrowsing=s;sourceShown=0;sourcePage.hidden=true;galleryPage.hidden=true;sourceBrowsePage.hidden=false;$s("source-browse-name").textContent=s.name;$s("source-browse-dirs").textContent="搜索范围："+(s.dirs.length?s.dirs.join("、"):"根目录");$s("source-browse-grid").replaceChildren();appendSourceBatch();}
+function appendSourceBatch(){const samples=cards.filter(c=>c.dataset.origin==="remote"&&c.dataset.sourceId===sourceBrowsing.id);const template=cards.find(c=>c.dataset.origin==="remote");const end=Math.min(sourceShown+4,samples.length);
  for(let i=sourceShown;i<end;i++){const sample=samples[i],c=template.cloneNode(true);c.hidden=false;c.dataset.index="browse-"+sourceBrowsing.id+"-"+i;c.dataset.sourceId=sourceBrowsing.id;const name=sample.querySelector(".filename").textContent;c.querySelector(".icon-preview").replaceChildren(sample.querySelector(".icon-preview svg").cloneNode(true));const fn=c.querySelector(".filename");fn.textContent=name;fn.title=name;const sn=c.querySelector(".source");sn.textContent=sourceBrowsing.name;sn.title=sourceBrowsing.name;c.querySelector(".card-body").setAttribute("aria-label","查看 "+name);c.querySelector(".card-actions").setAttribute("aria-label",name+" 快捷操作");c.querySelector(".card-body").addEventListener("click",()=>openSheet(c,inputType!=="touch"));c.querySelectorAll("[data-action]").forEach(b=>b.addEventListener("click",()=>action(c,b.dataset.action)));$s("source-browse-grid").append(c);}
- sourceShown=end;$s("source-browse-count").textContent="已展示 "+sourceShown+" 个 · 模拟";$s("source-browse-more").hidden=sourceShown>=samples.length;}
+ sourceShown=end;$s("source-browse-count").textContent="已显示 "+sourceShown+" 个图标 · 模拟";$s("source-browse-more").hidden=sourceShown>=samples.length;$s("source-browse-empty").hidden=samples.length!==0;$s("source-browse-end").hidden=!(sourceShown>0&&sourceShown>=samples.length);}
 $s("source-back").addEventListener("click",showGallery);$s("source-browse-back").addEventListener("click",showSourcePage);$s("source-add").addEventListener("click",()=>openSourceForm());$s("source-browse-more").addEventListener("click",appendSourceBatch);
 
 
@@ -1057,7 +1157,7 @@ function renderTrash(){
  const meta=document.createElement("div");meta.className="trash-meta";const date=document.createElement("span");date.textContent=trashShortDate(item.at);date.title=demoDate(item.at);const state=document.createElement("span");state.textContent=item.expired?"已超过保留期":item.missing?"原文件缺失 · 保留期内":"保留期内";state.className=item.expired?"expired":item.missing?"missing":"";meta.append(date,state);c.append(meta);bindTrashCard(c);trashGrid.append(c);});
  $s("trash-count").textContent=trashRows.length+" 个图标";$s("trash-empty").hidden=trashRows.length!==0;$s("trash-clear-demo").disabled=trashRows.length===0;
 }
-function showTrashPage(){if(!leaveSettings(()=>showTrashPage()))return;notificationPage.hidden=true;pendingPage.hidden=true;galleryPage.hidden=true;sourcePage.hidden=true;sourceBrowsePage.hidden=true;trashPage.hidden=false;renderTrash();}
+function showTrashPage(){if(!leaveSettings(()=>showTrashPage()))return;exitDemoSearch();notificationPage.hidden=true;pendingPage.hidden=true;galleryPage.hidden=true;sourcePage.hidden=true;sourceBrowsePage.hidden=true;trashPage.hidden=false;renderTrash();}
 function trashStatus(t){$s("trash-status").textContent=t;}
 function getTrashRow(card){return trashRows.find(r=>r.original.dataset.index===card.dataset.index);}
 function moveToTrash(card){if(card.dataset.origin!=="local"||card.dataset.state==="trashed")return;createTrashEntry(card,Date.now(),false,card.dataset.missing==="true");if(sheet.open)sheet.close();applyDemoBrowse();trashStatus(card.querySelector(".filename").textContent+" 已移入回收站（模拟）");renderTrash();}
@@ -1222,7 +1322,7 @@ function finishPendingConfirm(){
 $s("pending-dialog-close").addEventListener("click",()=>pendingDialog.close());
 $s("pending-back").addEventListener("click",showGallery);
 document.getElementById("pending").addEventListener("click",showPendingPage);
-function showPendingPage(){if(!leaveSettings(()=>showPendingPage()))return;notificationPage.hidden=true;galleryPage.hidden=true;sourcePage.hidden=true;sourceBrowsePage.hidden=true;trashPage.hidden=true;pendingPage.hidden=false;renderPendingList();}
+function showPendingPage(){if(!leaveSettings(()=>showPendingPage()))return;exitDemoSearch();notificationPage.hidden=true;galleryPage.hidden=true;sourcePage.hidden=true;sourceBrowsePage.hidden=true;trashPage.hidden=true;pendingPage.hidden=false;renderPendingList();}
 
 
 
@@ -1296,7 +1396,7 @@ function openNotificationDetail(item){
   const copy=makeButton("复制",()=>copyDemo(item.technical_detail,status));copy.className="small-button";copyRow.append(copy);tech.append(summary,pre,copyRow,status);body.append(tech);}
  $s("notification-read-one").hidden=!!item.is_read;if(!notificationDetail.open)notificationDetail.showModal();
 }
-function showNotificationPage(){if(!leaveSettings(()=>showNotificationPage()))return;galleryPage.hidden=true;sourcePage.hidden=true;sourceBrowsePage.hidden=true;trashPage.hidden=true;pendingPage.hidden=true;notificationPage.hidden=false;renderNotifications();}
+function showNotificationPage(){if(!leaveSettings(()=>showNotificationPage()))return;exitDemoSearch();galleryPage.hidden=true;sourcePage.hidden=true;sourceBrowsePage.hidden=true;trashPage.hidden=true;pendingPage.hidden=true;notificationPage.hidden=false;renderNotifications();}
 $s("notification-back").addEventListener("click",showGallery);
 document.querySelectorAll("[data-notification-filter]").forEach(x=>x.addEventListener("click",()=>setNotificationFilter(x.dataset.notificationFilter)));
 $s("notification-prev").addEventListener("click",()=>{notificationPageNo--;renderNotifications();});
@@ -1384,7 +1484,7 @@ function leaveSettings(next){
  if(dirty){settingsConfirm("放弃未保存的修改？",["离开后本次尚未保存的设置将丢失。"],"放弃修改",()=>{demoSettingsDraft={...demoSettings};demoAccessEnabled=demoAccess.enabled;$s("homepage-password-demo").value="";applySettingsTheme(demoSettings.theme_mode);settingsPage.hidden=true;homepageSettingsPage.hidden=true;next();});return false;}
  settingsPage.hidden=true;homepageSettingsPage.hidden=true;applySettingsTheme(demoSettings.theme_mode);return true;
 }
-function hideSettingsOtherPages(){galleryPage.hidden=true;sourcePage.hidden=true;sourceBrowsePage.hidden=true;trashPage.hidden=true;pendingPage.hidden=true;notificationPage.hidden=true;}
+function hideSettingsOtherPages(){exitDemoSearch();galleryPage.hidden=true;sourcePage.hidden=true;sourceBrowsePage.hidden=true;trashPage.hidden=true;pendingPage.hidden=true;notificationPage.hidden=true;}
 function showSettingsPage(){if(!leaveSettings(showSettingsPage))return;hideSettingsOtherPages();settingsPage.hidden=false;demoSettingsDraft={...demoSettings};$s("settings-status").textContent="";refreshDemoAuthState();renderSettingsDraft();}
 function validSettingInt(value,min,max){return /^\d+$/.test(String(value))&&Number(value)>=min&&Number(value)<=max;}
 function validSettingsUrl(value){return !value.trim()||/^https?:\/\/[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?(?::[0-9]{1,5})?\/?$/.test(value.trim());}
@@ -1450,7 +1550,7 @@ function clearDemoLoginFields(){
  $s("auth-password-visible").setAttribute("aria-pressed","false");$s("auth-password-visible").setAttribute("aria-label","显示密码");authError("auth-login-error","");
 }
 function enterDemoAuth(mode,returnTo=()=>showGallery()){
- document.querySelectorAll("dialog[open]").forEach(d=>d.close());
+ exitDemoSearch();document.querySelectorAll("dialog[open]").forEach(d=>d.close());
  clearAuthSettingsFields();clearDemoLoginFields();demoAuthMode=mode;demoAuthReturn=returnTo;demoAuthFailures=0;
  document.querySelectorAll("main").forEach(m=>m.hidden=true);document.querySelector("header.topbar").hidden=true;
  applySettingsTheme(demoSettings.theme_mode);authScreen.hidden=false;
@@ -1802,7 +1902,8 @@ UI 表现层（模板 / 样式 / 组件 / 响应式）
 - [ ] 管理端候选保存、详情、上传契约等接入缺口，随实施清单处理。
 - [ ] 卡片尺寸、网格列数、响应式断点、触控尺寸及长名称处理。
 - [x] 第二轮主页面总体布局、导航位置和三端收纳方向（仅方向认可，非实施完成）。
-- [ ] 基于正式 PRD 与相关决策记录专题核对搜索、筛选、Source Browse、Candidate 展示及加载的详细交互。
+- [x] 基于正式 PRD 与相关决策记录核对搜索、筛选、Source Browse、Candidate 展示及加载的详细交互（未实施）。
+- [ ] 真实 Search 接线、Source ID 筛选、候选数据投影及 Source Browse 物化/保存接入。
 - [ ] 全局视觉变量、浅色 / 深色主题及通用组件规范。
 - [x] 来源管理、Git/Resolver 添加与编辑、启停及来源浏览复用方向（未实施）。
 - [ ] 来源管理改名 API 与 Browse 候选物化/保存接入缺口。
