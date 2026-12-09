@@ -1,7 +1,7 @@
 # PIR 2.0 Web UI 统一设计与响应式适配草案 v0.1
 
 > 文档角色：开放问题 / 后续设计方案（issues/open）
-> 日期：2026-12-08（2026-12-09 更新至第九轮检查与重复检测设计）
+> 日期：2026-12-08（2026-12-09 更新至第十轮系统设置设计）
 > 状态：讨论草案，非正式实现基线；不得据此直接施工。
 > 范围：PIR 2.0 管理 Web UI，覆盖电脑、平板、手机；浏览器扩展本体暂不纳入本轮重设计。
 > 关联：[2.0 PRD v0.5](../../PRD2.0/Personal_Icon_Repository_2.0_PRD_v0.5_正式实现基线.md)、[详细实现任务清单](../../tasks/active/Personal_Icon_Repository_2.0_详细实现任务清单_v1.0.md)、[Phase R 管理 UI 复查报告](Phase_R_Management_UI_复查与补齐方案报告.md)。
@@ -186,7 +186,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PIR · 第九轮检查与重复检测原型</title>
+<title>PIR · 第十轮系统设置原型</title>
 <style>
 :root { --bg:#f7f8fa;--surface:#ffffff;--border:#e4e7eb;--text:#1f2937;--muted:#64748b;--accent:#5278a3;--hover:#eef2f6; color-scheme:light; }
 :root[data-theme="dark"] { --bg:#141517;--surface:#202226;--border:#34373d;--text:#e5e7eb;--muted:#9ca3af;--accent:#7c9ec5;--hover:#2b3037; color-scheme:dark; }
@@ -487,6 +487,38 @@ dialog::backdrop { background:rgb(0 0 0 / .28); }
 .check-result-head{display:flex;align-items:center;justify-content:space-between;gap:8px;}
 #duplicate-confirm-submit{background:#b42332;color:white;border-color:#b42332;}
 @media(max-width:599px){#duplicate-dialog{width:100%;max-width:none;}.duplicate-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;}.duplicate-card .card-body{height:112px;}.duplicate-card .duplicate-buttons button{font-size:10px;}.check-group-head details{max-width:100%;}}
+
+/* 第十轮：普通设置、独立扩展访问配置。 */
+.settings-content{max-width:760px;margin:auto;display:grid;gap:18px;}
+.settings-content h2{font-size:14px;margin:0 0 8px;font-weight:600;}
+.settings-panel{border:1px solid var(--border);background:var(--surface);border-radius:8px;padding:14px;display:grid;gap:12px;}
+.settings-row{display:flex;align-items:center;justify-content:space-between;gap:12px;}
+.settings-row>div:first-child{flex:1;min-width:0;}
+.settings-row strong,.settings-field>label{font-size:13px;font-weight:550;}
+.settings-row small,.settings-field small{display:block;font-size:11px;color:var(--muted);margin-top:4px;line-height:1.5;}
+.settings-rule{border:0;border-top:1px solid var(--border);margin:0;}
+.settings-field{display:grid;gap:6px;}
+.settings-field input,.settings-number,.settings-select{border:1px solid var(--border);border-radius:6px;background:var(--surface);color:var(--text);padding:8px;min-width:0;}
+.settings-field input{width:100%;}
+.settings-field input[aria-invalid=true],.settings-number[aria-invalid=true]{border-color:#b42332;}
+.settings-number{width:86px;}
+.settings-unit{display:flex;align-items:center;gap:6px;flex:none;font-size:12px;}
+.settings-theme-options{display:flex;gap:4px;flex-wrap:wrap;padding:3px;background:var(--hover);border-radius:7px;}
+.settings-theme-options button{background:transparent;border:0;border-radius:5px;padding:7px 10px;font-size:12px;}
+.settings-theme-options button[aria-pressed=true]{background:var(--surface);font-weight:600;}
+.settings-preview,.settings-readonly{background:var(--hover);padding:10px;border-radius:6px;overflow-wrap:anywhere;font-size:12px;}
+.settings-warning{color:#a16207;font-size:12px;line-height:1.5;}
+:root[data-theme=dark] .settings-warning{color:#f5c17c;}
+.settings-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap;}
+.settings-actions .prototype-note{margin-right:auto;}
+.settings-actions button:disabled{opacity:.4;cursor:not-allowed;}
+.settings-entry-demo{display:flex;align-items:center;gap:12px;width:100%;border:0;background:transparent;text-align:left;padding:0;}
+.settings-entry-demo span:first-child{flex:1;display:grid;gap:4px;}
+.settings-entry-demo small{font-size:11px;color:var(--muted);}
+.settings-state{font-size:12px;color:var(--muted);}
+.settings-password{font-size:12px;}
+.settings-confirm-copy{font-size:13px;line-height:1.6;}
+@media(max-width:599px){.settings-content{gap:14px;}.settings-panel{padding:12px;}.settings-row{gap:8px;}.settings-number{width:76px;}.settings-row.theme-row{align-items:flex-start;flex-direction:column;}.settings-theme-options{width:100%;}.settings-theme-options button{flex:1;}.settings-actions .prototype-note{flex-basis:100%;}.settings-entry-demo{gap:8px;}}
 </style>
 </head>
 <body>
@@ -641,7 +673,7 @@ dialog::backdrop { background:rgb(0 0 0 / .28); }
 </main>
 <main id="trash-page" hidden>
 <div class="source-page-head"><button type="button" class="small-button" id="trash-back" aria-label="返回仓库">←</button><h1>回收站</h1><button class="trash-clear" id="trash-clear-demo" type="button"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/></svg>清空回收站</button></div>
-<div class="source-browse-head"><span id="trash-count"></span><span>保留期限：30 天（示例）</span></div>
+<div class="source-browse-head"><span id="trash-count"></span><span id="trash-retention-demo">保留期限：30 天（示例）</span></div>
 <section class="icon-grid" id="trash-grid" aria-label="回收站图标"></section>
 <div class="trash-empty" id="trash-empty" hidden><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/></svg><strong>回收站为空</strong><span>移入回收站的图标将在这里显示。</span></div>
 <p class="prototype-note" id="trash-status" role="status">示例数据 · 所有操作仅改变当前原型</p>
@@ -679,6 +711,41 @@ dialog::backdrop { background:rgb(0 0 0 / .28); }
 <dialog class="operation-dialog" id="integrity-dialog" aria-labelledby="integrity-title"><div class="sheet-head"><div><strong id="integrity-title">完整性检查</strong></div><button type="button" class="icon-button" data-close="integrity-dialog" aria-label="关闭">×</button></div><div class="check-body" id="integrity-body"></div><div class="dialog-footer" id="integrity-footer"></div></dialog>
 <dialog class="operation-dialog" id="duplicate-dialog" aria-labelledby="duplicate-title"><div class="sheet-head"><div><strong id="duplicate-title">重复图标检测</strong></div><button type="button" class="icon-button" data-close="duplicate-dialog" aria-label="关闭">×</button></div><div class="check-body"><div class="check-result-head"><span id="duplicate-count" class="prototype-note"></span><button type="button" class="small-button" id="duplicate-refresh">重新检测</button></div><div id="duplicate-groups"></div><p id="duplicate-status" class="prototype-note" role="status">按示例数据库 Hash 分组；不重新验证文件内容。</p></div></dialog>
 <dialog class="operation-dialog" id="duplicate-confirm" aria-labelledby="duplicate-confirm-title"><div class="sheet-head"><div><strong id="duplicate-confirm-title">移入回收站</strong></div><button type="button" class="icon-button" data-close="duplicate-confirm" aria-label="关闭">×</button></div><p id="duplicate-confirm-text" class="trash-confirm-text"></p><p class="trash-confirm-note">该图标已有的稳定链接将暂时无法正常访问；其他同组图标及其链接不变。</p><div class="dialog-footer"><button type="button" data-close="duplicate-confirm">取消</button><button type="button" id="duplicate-confirm-submit" class="danger">确认移入</button></div></dialog>
+
+<main id="settings-page" hidden><div class="settings-content">
+<div class="source-page-head"><button type="button" class="small-button" id="settings-back" aria-label="返回仓库">←</button><h1>系统设置</h1><span id="settings-dirty" class="prototype-note" hidden>有未保存的修改</span></div>
+<form id="settings-demo-form" class="settings-content" novalidate>
+<section><h2>外观</h2><div class="settings-panel"><div class="settings-row theme-row"><div><strong>主题模式</strong></div><div class="settings-theme-options" role="group" aria-label="主题模式"><button type="button" data-settings-theme="system" aria-pressed="true">跟随系统</button><button type="button" data-settings-theme="light" aria-pressed="false">浅色</button><button type="button" data-settings-theme="dark" aria-pressed="false">深色</button></div></div></div></section>
+<section><h2>链接复制</h2><div class="settings-panel">
+<div class="settings-row"><div><strong>ID 链接包含扩展名</strong><small>不含扩展名的链接在图标格式变化后更稳定。</small></div><button type="button" class="source-toggle" id="settings-extension" role="switch" aria-label="ID 链接包含扩展名" aria-checked="false"><span></span></button></div>
+<hr class="settings-rule"><div class="settings-field"><label for="settings-url">自定义复制地址</label><input id="settings-url" type="text" placeholder="https://icons.example.com" autocomplete="off"><small id="settings-url-hint">留空时使用环境变量 CUSTOM_URL 或当前访问地址。</small></div>
+<div class="settings-preview"><span class="prototype-note">复制结果预览（示例）</span><div class="settings-row"><code id="settings-link-preview"></code><button type="button" id="settings-copy-preview" class="small-button">复制</button></div><span id="settings-copy-status" class="prototype-note" role="status"></span></div>
+</div></section>
+<section><h2>数据保留</h2><div class="settings-panel">
+<div class="settings-row"><div><strong><label for="settings-trash-days">回收站保留期限</label></strong><small>1～365 天；修改后唤醒后台清理器。</small></div><div class="settings-unit"><input id="settings-trash-days" class="settings-number" type="number" min="1" max="365" step="1">天</div></div><p class="settings-warning" id="settings-trash-warning" hidden>缩短期限可能导致已有回收站图标提前失去恢复资格。</p>
+<hr class="settings-rule"><div class="settings-row"><div><strong><label for="settings-notification-limit">通知保留上限</label></strong><small>10～100000 条；后续通知写入时裁剪旧记录。</small></div><div class="settings-unit"><input id="settings-notification-limit" class="settings-number" type="number" min="10" max="100000" step="1">条</div></div><p class="settings-warning" id="settings-notification-warning" hidden>超过新上限的旧通知将按保留规则清理。</p>
+</div></section>
+<div class="settings-actions"><span id="settings-status" class="prototype-note" role="status"></span><button type="button" class="small-button" id="settings-cancel">取消修改</button><button type="submit" class="primary small-button" id="settings-save">保存设置</button></div>
+</form>
+<section><h2>访问认证与扩展</h2><div class="settings-panel"><button type="button" class="settings-entry-demo" id="settings-auth"><span><strong>管理访问密码</strong><small>管理页面的访问认证</small></span><span class="settings-state">已启用（示例）</span><span>›</span></button><hr class="settings-rule"><button type="button" class="settings-entry-demo" id="settings-homepage"><span><strong>Homepage Adapter</strong><small>集成配置及浏览器扩展访问</small></span><span>›</span></button></div></section>
+<p class="prototype-note">所有设置仅为本次原型内存状态，不连接真实服务。</p>
+</div></main>
+<main id="homepage-settings-page" hidden><div class="settings-content">
+<div class="source-page-head"><button type="button" class="small-button" id="homepage-settings-back" aria-label="返回系统设置">←</button><h1>Homepage Adapter</h1></div>
+<section><h2>集成配置</h2><div class="settings-panel">
+<div class="settings-field"><label>Homepage 配置目录</label><div class="settings-readonly">/homepage/config（示例）</div><small>ICON_REPOSITORY_HOMEPAGE_CONFIG_DIR，部署环境变量，仅供查看。</small></div><hr class="settings-rule">
+<div class="settings-field"><label>PIR 默认图标基础地址</label><div class="settings-readonly">https://pir.example.com（示例）</div><small>ICON_REPOSITORY_BASE_URL，部署环境变量，仅供查看。</small></div><hr class="settings-rule">
+<div class="settings-field"><label>Homepage 专用图标基础地址</label><div class="settings-readonly">未配置（示例）</div><small>留空继承 PIR 默认图标基础地址；独立读写 API 尚需补齐，原型暂只展示，不提供虚假保存。</small></div>
+</div></section>
+<section><h2>浏览器扩展访问</h2><form id="homepage-access-form" class="settings-panel" novalidate>
+<div class="settings-row"><div><strong>启用扩展访问</strong><small>允许 Chrome / Edge 扩展通过专用密码访问固定 API。</small></div><button type="button" id="homepage-access-enabled" class="source-toggle" role="switch" aria-checked="false" aria-label="启用扩展访问"><span></span></button></div><hr class="settings-rule">
+<div class="settings-row"><span>扩展密码状态</span><strong id="homepage-password-state">未设置</strong></div>
+<div class="settings-field"><label for="homepage-password-demo">扩展专用密码</label><input type="password" id="homepage-password-demo" autocomplete="off" placeholder="请输入示例密码"><small>请勿输入真实密码。正式环境不回传密码或哈希，与管理登录密码独立。</small></div>
+<p id="homepage-password-warning" class="settings-warning" hidden>启用扩展访问前必须设置扩展专用密码。</p>
+<div class="settings-actions"><button type="button" id="homepage-clear-password" class="small-button danger">清除密码</button><span id="homepage-access-status" class="prototype-note" role="status"></span><button type="submit" id="homepage-access-save" class="primary small-button">保存配置</button></div>
+</form></section>
+</div></main>
+<dialog class="operation-dialog" id="settings-confirm-dialog" aria-labelledby="settings-confirm-title"><div class="sheet-head"><div><strong id="settings-confirm-title"></strong></div><button type="button" class="icon-button" data-close="settings-confirm-dialog" aria-label="关闭">×</button></div><div id="settings-confirm-body" class="settings-confirm-copy"></div><div class="dialog-footer"><button type="button" data-close="settings-confirm-dialog">取消</button><button type="button" class="primary" id="settings-confirm-submit">确认</button></div></dialog>
 <dialog id="source-menu-dialog" aria-labelledby="source-menu-name"><div class="sheet-head"><div><strong id="source-menu-name"></strong></div><button type="button" class="icon-button" data-close="source-menu-dialog" aria-label="关闭">×</button></div><div class="source-menu sheet-actions" id="source-menu-actions"></div></dialog>
 <dialog class="operation-dialog" id="source-form-dialog" aria-labelledby="source-form-title"><div class="sheet-head"><div><strong id="source-form-title"></strong></div><button type="button" class="icon-button" data-close="source-form-dialog" aria-label="关闭">×</button></div>
 <div class="upload-tabs" id="source-type-tabs"><button type="button" data-source-type="git" aria-pressed="true">Git 仓库</button><button type="button" data-source-type="resolver" aria-pressed="false">URL 解析器</button></div>
@@ -731,6 +798,9 @@ dialog::backdrop { background:rgb(0 0 0 / .28); }
 <div class="dialog-footer"><button type="button" data-close="upload-dialog">取消</button><button type="submit" class="primary" id="upload-submit-demo">上传</button></div>
 </form></dialog>
 <script>
+const demoSettingsDefaults={theme_mode:"system",default_id_link_include_extension:false,custom_copy_url:"",trash_retention_days:30,notification_retention_limit:100};
+let demoSettings={...demoSettingsDefaults},demoSettingsDraft={...demoSettingsDefaults};
+let demoAccess={enabled:false,has_password:false},demoAccessEnabled=false;
 const cards=[...document.querySelectorAll(".icon-card")];
 const sheet=document.querySelector("#sheet");
 const detail=document.querySelector("#detail");
@@ -738,9 +808,7 @@ const feedback=document.querySelector("#feedback");
 let current=null, inputType="keyboard", trigger=null;
 document.addEventListener("pointerdown",e=>{inputType=e.pointerType;},true);
 document.addEventListener("keydown",()=>{inputType="keyboard";},true);
-document.querySelector("#theme").addEventListener("click",()=>{
-  document.documentElement.dataset.theme=document.documentElement.dataset.theme==="dark"?"light":"dark";
-});
+document.querySelector("#theme").addEventListener("click",()=>{const next=document.documentElement.dataset.theme==="dark"?"light":"dark";if(!document.getElementById("settings-page").hidden){demoSettingsDraft.theme_mode=next;renderSettingsDraft();}else{demoSettings.theme_mode=next;applySettingsTheme(next);}});
 let demoQuery="",demoLetter="",demoMode="browse";
 const sourceFilter=document.querySelector("#source-filter");
 const compactLetter=document.querySelector("#compact-letter");
@@ -779,13 +847,13 @@ document.querySelector("#advanced").addEventListener("click",()=>advancedDialog.
 document.querySelector("#advanced-form").addEventListener("submit",e=>{e.preventDefault();advancedDialog.close();});
 document.querySelector("#advanced-form").addEventListener("reset",()=>{demoLetter="";applyDemoBrowse();});
 document.querySelectorAll("[data-close]").forEach(b=>b.addEventListener("click",()=>document.getElementById(b.dataset.close).close()));
-document.querySelectorAll("[data-entry]").forEach(b=>b.addEventListener("click",()=>{if(b.dataset.entry==="切换主题"){document.querySelector("#theme").click();manageDialog.close();}else{manageDialog.close();if(b.dataset.entry==="来源管理")showSourcePage();else if(b.dataset.entry==="回收站")showTrashPage();else if(b.dataset.entry==="待处理中心")showPendingPage();else if(b.dataset.entry==="通知中心")showNotificationPage();else if(b.dataset.entry==="完整性检查")openIntegrityCheck();else if(b.dataset.entry==="重复图标检测")openDuplicateCheck();else showNotice(b.dataset.entry);}}));
+document.querySelectorAll("[data-entry]").forEach(b=>b.addEventListener("click",()=>{if(b.dataset.entry==="切换主题"){document.querySelector("#theme").click();manageDialog.close();}else{manageDialog.close();if(b.dataset.entry==="来源管理")showSourcePage();else if(b.dataset.entry==="回收站")showTrashPage();else if(b.dataset.entry==="待处理中心")showPendingPage();else if(b.dataset.entry==="通知中心")showNotificationPage();else if(b.dataset.entry==="完整性检查")openIntegrityCheck();else if(b.dataset.entry==="重复图标检测")openDuplicateCheck();else if(b.dataset.entry==="系统设置")showSettingsPage();else showNotice(b.dataset.entry);}}));
 document.getElementById("notifications").addEventListener("click",showNotificationPage);
 
 
 const editDialog=document.querySelector("#edit-dialog"),editName=document.querySelector("#edit-name"),editError=document.querySelector("#edit-error"),editOverwrite=document.querySelector("#edit-overwrite"),savedDialog=document.querySelector("#saved-dialog");
 let editCard=null,editMode="save",editConflict=false,savedLink="";
-const demoLink=c=>"https://pir.example.com/I_demo-"+c.dataset.index;
+const demoLink=c=>(demoSettings.custom_copy_url||"https://pir.example.com")+"/I_demo-"+c.dataset.index+(demoSettings.default_id_link_include_extension?"."+c.querySelector(".filename").textContent.split(".").pop().toLowerCase():"");
 function makeButton(label,fn,primary=false){const b=document.createElement("button");b.type="button";b.textContent=label;if(primary)b.className="primary";b.addEventListener("click",fn);return b;}
 function copyDemo(url,target){if(navigator.clipboard&&window.isSecureContext){navigator.clipboard.writeText(url).then(()=>{target.textContent="已复制模拟链接";}).catch(()=>{target.textContent=url;});}else target.textContent=url;}
 function renderDetails(card){
@@ -872,8 +940,8 @@ const $s=id=>document.getElementById(id);
 cards.forEach(c=>{const s=demoSources.find(s=>s.name===c.querySelector(".source").textContent);if(s)c.dataset.sourceId=s.id;});
 function sourceStatus(message){$s("source-status").textContent=message;}
 function sourceTypeLabel(s){return s.type==="git"?"Git":s.type==="api"?"API":"URL Resolver";}
-function showSourcePage(){notificationPage.hidden=true;pendingPage.hidden=true;trashPage.hidden=true;galleryPage.hidden=true;sourceBrowsePage.hidden=true;sourcePage.hidden=false;renderSourceList();}
-function showGallery(){notificationPage.hidden=true;pendingPage.hidden=true;trashPage.hidden=true;sourcePage.hidden=true;sourceBrowsePage.hidden=true;galleryPage.hidden=false;sourceBrowsing=null;}
+function showSourcePage(){if(!leaveSettings(()=>showSourcePage()))return;notificationPage.hidden=true;pendingPage.hidden=true;trashPage.hidden=true;galleryPage.hidden=true;sourceBrowsePage.hidden=true;sourcePage.hidden=false;renderSourceList();}
+function showGallery(){if(!leaveSettings(()=>showGallery()))return;notificationPage.hidden=true;pendingPage.hidden=true;trashPage.hidden=true;sourcePage.hidden=true;sourceBrowsePage.hidden=true;galleryPage.hidden=false;sourceBrowsing=null;}
 function sourceGlyph(type){const v=document.createElement("span");v.className="source-type-icon";v.innerHTML=type==="git"?'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 6h7l2 2h9v12H3z"/><path d="M8 12v5m0-3h6"/></svg>':type==="api"?'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 4 16 4 16 0V5M4 12c0 4 16 4 16 0"/></svg>':'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg>';return v;}
 function renderSourceList(){
  sourceListDemo.replaceChildren();
@@ -905,7 +973,7 @@ $s("source-form").addEventListener("submit",e=>{e.preventDefault();const name=$s
  cards.filter(c=>c.dataset.sourceId===s.id).forEach(c=>{const node=c.querySelector(".source");node.textContent=s.name;node.title=s.name;});
  const oldOption=sourceFilter.value,selectedId=sourceFilter.selectedOptions[0]?.dataset.sourceId;const unmatched=[...sourceFilter.options].filter(o=>!o.dataset.sourceId&&!demoSources.some(x=>x.name===o.value)&&o.value);sourceFilter.replaceChildren(new Option("全部来源",""));demoSources.forEach(x=>{const o=new Option(x.name,x.name);o.dataset.sourceId=x.id;sourceFilter.append(o);});unmatched.forEach(o=>sourceFilter.append(o));sourceFilter.value=selectedId===s.id?s.name:oldOption;
  sourceFormDialog.close();renderSourceList();sourceStatus(s.name+" 已"+(sourceEditing?"修改":"添加")+"（模拟）");applyDemoBrowse();renderTrash();});
-function openSourceBrowse(s){notificationPage.hidden=true;pendingPage.hidden=true;trashPage.hidden=true;sourceBrowsing=s;sourceShown=0;sourcePage.hidden=true;galleryPage.hidden=true;sourceBrowsePage.hidden=false;$s("source-browse-name").textContent=s.name;$s("source-browse-dirs").textContent="搜索范围："+(s.dirs.length?s.dirs.join("、"):"根目录");$s("source-browse-grid").replaceChildren();appendSourceBatch();}
+function openSourceBrowse(s){if(!leaveSettings(()=>openSourceBrowse(s)))return;notificationPage.hidden=true;pendingPage.hidden=true;trashPage.hidden=true;sourceBrowsing=s;sourceShown=0;sourcePage.hidden=true;galleryPage.hidden=true;sourceBrowsePage.hidden=false;$s("source-browse-name").textContent=s.name;$s("source-browse-dirs").textContent="搜索范围："+(s.dirs.length?s.dirs.join("、"):"根目录");$s("source-browse-grid").replaceChildren();appendSourceBatch();}
 function appendSourceBatch(){const samples=cards.filter(c=>c.dataset.origin==="local"&&c.dataset.state!=="trashed");const template=cards.find(c=>c.dataset.origin==="remote");const end=Math.min(sourceShown+5,samples.length);
  for(let i=sourceShown;i<end;i++){const sample=samples[i],c=template.cloneNode(true);c.hidden=false;c.dataset.index="browse-"+sourceBrowsing.id+"-"+i;c.dataset.sourceId=sourceBrowsing.id;const name=sample.querySelector(".filename").textContent;c.querySelector(".icon-preview").replaceChildren(sample.querySelector(".icon-preview svg").cloneNode(true));const fn=c.querySelector(".filename");fn.textContent=name;fn.title=name;const sn=c.querySelector(".source");sn.textContent=sourceBrowsing.name;sn.title=sourceBrowsing.name;c.querySelector(".card-body").setAttribute("aria-label","查看 "+name);c.querySelector(".card-actions").setAttribute("aria-label",name+" 快捷操作");c.querySelector(".card-body").addEventListener("click",()=>openSheet(c,inputType!=="touch"));c.querySelectorAll("[data-action]").forEach(b=>b.addEventListener("click",()=>action(c,b.dataset.action)));$s("source-browse-grid").append(c);}
  sourceShown=end;$s("source-browse-count").textContent="已展示 "+sourceShown+" 个 · 模拟";$s("source-browse-more").hidden=sourceShown>=samples.length;}
@@ -932,7 +1000,7 @@ function renderTrash(){
  const meta=document.createElement("div");meta.className="trash-meta";const date=document.createElement("span");date.textContent=trashShortDate(item.at);date.title=demoDate(item.at);const state=document.createElement("span");state.textContent=item.expired?"已超过保留期":item.missing?"原文件缺失 · 保留期内":"保留期内";state.className=item.expired?"expired":item.missing?"missing":"";meta.append(date,state);c.append(meta);bindTrashCard(c);trashGrid.append(c);});
  $s("trash-count").textContent=trashRows.length+" 个图标";$s("trash-empty").hidden=trashRows.length!==0;$s("trash-clear-demo").disabled=trashRows.length===0;
 }
-function showTrashPage(){notificationPage.hidden=true;pendingPage.hidden=true;galleryPage.hidden=true;sourcePage.hidden=true;sourceBrowsePage.hidden=true;trashPage.hidden=false;renderTrash();}
+function showTrashPage(){if(!leaveSettings(()=>showTrashPage()))return;notificationPage.hidden=true;pendingPage.hidden=true;galleryPage.hidden=true;sourcePage.hidden=true;sourceBrowsePage.hidden=true;trashPage.hidden=false;renderTrash();}
 function trashStatus(t){$s("trash-status").textContent=t;}
 function getTrashRow(card){return trashRows.find(r=>r.original.dataset.index===card.dataset.index);}
 function moveToTrash(card){if(card.dataset.origin!=="local"||card.dataset.state==="trashed")return;createTrashEntry(card,Date.now(),false,card.dataset.missing==="true");if(sheet.open)sheet.close();applyDemoBrowse();trashStatus(card.querySelector(".filename").textContent+" 已移入回收站（模拟）");renderTrash();}
@@ -1097,7 +1165,7 @@ function finishPendingConfirm(){
 $s("pending-dialog-close").addEventListener("click",()=>pendingDialog.close());
 $s("pending-back").addEventListener("click",showGallery);
 document.getElementById("pending").addEventListener("click",showPendingPage);
-function showPendingPage(){notificationPage.hidden=true;galleryPage.hidden=true;sourcePage.hidden=true;sourceBrowsePage.hidden=true;trashPage.hidden=true;pendingPage.hidden=false;renderPendingList();}
+function showPendingPage(){if(!leaveSettings(()=>showPendingPage()))return;notificationPage.hidden=true;galleryPage.hidden=true;sourcePage.hidden=true;sourceBrowsePage.hidden=true;trashPage.hidden=true;pendingPage.hidden=false;renderPendingList();}
 
 
 
@@ -1171,7 +1239,7 @@ function openNotificationDetail(item){
   const copy=makeButton("复制",()=>copyDemo(item.technical_detail,status));copy.className="small-button";copyRow.append(copy);tech.append(summary,pre,copyRow,status);body.append(tech);}
  $s("notification-read-one").hidden=!!item.is_read;if(!notificationDetail.open)notificationDetail.showModal();
 }
-function showNotificationPage(){galleryPage.hidden=true;sourcePage.hidden=true;sourceBrowsePage.hidden=true;trashPage.hidden=true;pendingPage.hidden=true;notificationPage.hidden=false;renderNotifications();}
+function showNotificationPage(){if(!leaveSettings(()=>showNotificationPage()))return;galleryPage.hidden=true;sourcePage.hidden=true;sourceBrowsePage.hidden=true;trashPage.hidden=true;pendingPage.hidden=true;notificationPage.hidden=false;renderNotifications();}
 $s("notification-back").addEventListener("click",showGallery);
 document.querySelectorAll("[data-notification-filter]").forEach(x=>x.addEventListener("click",()=>setNotificationFilter(x.dataset.notificationFilter)));
 $s("notification-prev").addEventListener("click",()=>{notificationPageNo--;renderNotifications();});
@@ -1185,7 +1253,7 @@ refreshDemoNotificationBadge();
 /* 第九轮：检查结果为模拟数据，不扫描真实文件、不调用真实 API。 */
 const integrityDialog=$s("integrity-dialog"),duplicateDialog=$s("duplicate-dialog"),duplicateConfirm=$s("duplicate-confirm");
 let duplicateTarget=null;
-function openIntegrityCheck(){
+function openIntegrityCheck(){if(!leaveSettings(()=>openIntegrityCheck()))return;
  const body=$s("integrity-body"),footer=$s("integrity-footer");
  body.replaceChildren(pendingNode("p","trash-confirm-text","检查已保存的图标与本地文件是否一致，并发现未关联图标对象的文件。"),pendingNode("p","prototype-note","检查不会自动删除、替换或导入正式文件。"));
  footer.replaceChildren(makeButton("关闭",()=>integrityDialog.close()),makeButton("开始检查",renderIntegrityResult,true));
@@ -1236,10 +1304,74 @@ function renderDuplicates(){
   });group.append(grid);root.append(group);
  });
 }
-function openDuplicateCheck(){renderDuplicates();$s("duplicate-status").textContent="按示例数据库 Hash 分组；不重新验证文件内容。";duplicateDialog.showModal();}
+function openDuplicateCheck(){if(!leaveSettings(()=>openDuplicateCheck()))return;renderDuplicates();$s("duplicate-status").textContent="按示例数据库 Hash 分组；不重新验证文件内容。";duplicateDialog.showModal();}
 $s("duplicate-refresh").addEventListener("click",()=>{renderDuplicates();$s("duplicate-status").textContent="已重新读取当前模拟检测结果。";});
 $s("duplicate-confirm-submit").addEventListener("click",()=>{if(!duplicateTarget)return;const name=duplicateTarget.querySelector(".filename").textContent;duplicateConfirm.close();moveToTrash(duplicateTarget);duplicateTarget=null;renderDuplicates();$s("duplicate-status").textContent=name+" 已模拟移入回收站，重复组已更新。";});
 duplicateDemoSeed();
+
+
+/* 第十轮：普通设置与扩展配置的内存模拟。管理认证留至下一轮。 */
+const settingsPage=$s("settings-page"),homepageSettingsPage=$s("homepage-settings-page"),settingsConfirmDialog=$s("settings-confirm-dialog");
+let settingsConfirmCallback=null;
+function applySettingsTheme(mode){document.documentElement.dataset.theme=mode==="system"?(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"):mode;}
+function settingsIsDirty(){return JSON.stringify(demoSettingsDraft)!==JSON.stringify(demoSettings);}
+function homepageIsDirty(){return demoAccessEnabled!==demoAccess.enabled||!!$s("homepage-password-demo").value;}
+function settingsConfirm(title,lines,confirmLabel,callback){
+ $s("settings-confirm-title").textContent=title;const body=$s("settings-confirm-body");body.replaceChildren(...lines.map(s=>pendingNode("p","",s)));
+ $s("settings-confirm-submit").textContent=confirmLabel;settingsConfirmCallback=callback;settingsConfirmDialog.showModal();
+}
+$s("settings-confirm-submit").addEventListener("click",()=>{const cb=settingsConfirmCallback;settingsConfirmCallback=null;settingsConfirmDialog.close();if(cb)cb();});
+function leaveSettings(next){
+ const dirty=(!settingsPage.hidden&&settingsIsDirty())||(!homepageSettingsPage.hidden&&homepageIsDirty());
+ if(dirty){settingsConfirm("放弃未保存的修改？",["离开后本次尚未保存的设置将丢失。"],"放弃修改",()=>{demoSettingsDraft={...demoSettings};demoAccessEnabled=demoAccess.enabled;$s("homepage-password-demo").value="";applySettingsTheme(demoSettings.theme_mode);settingsPage.hidden=true;homepageSettingsPage.hidden=true;next();});return false;}
+ settingsPage.hidden=true;homepageSettingsPage.hidden=true;return true;
+}
+function hideSettingsOtherPages(){galleryPage.hidden=true;sourcePage.hidden=true;sourceBrowsePage.hidden=true;trashPage.hidden=true;pendingPage.hidden=true;notificationPage.hidden=true;}
+function showSettingsPage(){if(!leaveSettings(showSettingsPage))return;hideSettingsOtherPages();settingsPage.hidden=false;demoSettingsDraft={...demoSettings};$s("settings-status").textContent="";renderSettingsDraft();}
+function validSettingInt(value,min,max){return /^\d+$/.test(String(value))&&Number(value)>=min&&Number(value)<=max;}
+function validSettingsUrl(value){return !value.trim()||/^https?:\/\/[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?(?::[0-9]{1,5})?\/?$/.test(value.trim());}
+function settingsPreview(){return (validSettingsUrl(demoSettingsDraft.custom_copy_url)&&demoSettingsDraft.custom_copy_url.trim()?demoSettingsDraft.custom_copy_url.trim().replace(/\/$/,""):"https://pir.example.com")+"/I_a1b2c3d4"+(demoSettingsDraft.default_id_link_include_extension?".svg":"");}
+function renderSettingsDraft(){
+ const d=demoSettingsDraft,dirty=settingsIsDirty(),trashOK=validSettingInt(d.trash_retention_days,1,365),notificationOK=validSettingInt(d.notification_retention_limit,10,100000),urlOK=validSettingsUrl(d.custom_copy_url);
+ document.querySelectorAll("[data-settings-theme]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.settingsTheme===d.theme_mode)));
+ applySettingsTheme(d.theme_mode);$s("settings-extension").setAttribute("aria-checked",String(d.default_id_link_include_extension));
+ $s("settings-url").value=d.custom_copy_url;$s("settings-trash-days").value=d.trash_retention_days;$s("settings-notification-limit").value=d.notification_retention_limit;
+ [["settings-url",urlOK],["settings-trash-days",trashOK],["settings-notification-limit",notificationOK]].forEach(([id,ok])=>$s(id).setAttribute("aria-invalid",String(!ok)));
+ $s("settings-url-hint").textContent=urlOK?"留空时使用环境变量 CUSTOM_URL 或当前访问地址。":"请输入不含路径、参数或锚点的 HTTP(S) 服务地址。";
+ $s("settings-trash-warning").hidden=!(trashOK&&Number(d.trash_retention_days)<demoSettings.trash_retention_days);
+ $s("settings-notification-warning").hidden=!(notificationOK&&Number(d.notification_retention_limit)<demoSettings.notification_retention_limit);
+ $s("settings-dirty").hidden=!dirty;$s("settings-cancel").disabled=!dirty;$s("settings-save").disabled=!dirty||!trashOK||!notificationOK||!urlOK;
+ $s("settings-link-preview").textContent=settingsPreview();$s("settings-copy-preview").disabled=!urlOK;
+}
+function changeSetting(field,value){demoSettingsDraft[field]=value;$s("settings-status").textContent="";$s("settings-copy-status").textContent="";renderSettingsDraft();}
+function saveDemoSettings(){
+ demoSettings={...demoSettingsDraft,custom_copy_url:demoSettingsDraft.custom_copy_url.trim().replace(/\/$/,""),trash_retention_days:Number(demoSettingsDraft.trash_retention_days),notification_retention_limit:Number(demoSettingsDraft.notification_retention_limit)};
+ demoSettingsDraft={...demoSettings};renderSettingsDraft();$s("settings-status").textContent="设置已保存（模拟）";
+ // 仅示例恢复资格重新计算，不模拟后台物理清理。
+ trashRows.forEach(item=>{item.expired=Date.now()-item.at>=demoSettings.trash_retention_days*86400000;});
+ $s("trash-retention-demo").textContent="保留期限："+demoSettings.trash_retention_days+" 天（示例）";renderTrash();
+}
+document.querySelectorAll("[data-settings-theme]").forEach(btn=>btn.addEventListener("click",()=>changeSetting("theme_mode",btn.dataset.settingsTheme)));
+$s("settings-extension").addEventListener("click",()=>changeSetting("default_id_link_include_extension",!demoSettingsDraft.default_id_link_include_extension));
+[["settings-url","custom_copy_url"],["settings-trash-days","trash_retention_days"],["settings-notification-limit","notification_retention_limit"]].forEach(([id,field])=>$s(id).addEventListener("input",()=>{const val=$s(id).value;changeSetting(field,field==="custom_copy_url"||val===""?val:Number(val));}));
+$s("settings-copy-preview").addEventListener("click",()=>copyDemo(settingsPreview(),$s("settings-copy-status")));
+$s("settings-cancel").addEventListener("click",()=>{demoSettingsDraft={...demoSettings};renderSettingsDraft();$s("settings-status").textContent="已撤销未保存的修改";});
+$s("settings-demo-form").addEventListener("submit",e=>{e.preventDefault();if($s("settings-save").disabled)return;const lines=[];if(Number(demoSettingsDraft.trash_retention_days)<demoSettings.trash_retention_days)lines.push("回收站保留期限将由 "+demoSettings.trash_retention_days+" 天缩短为 "+demoSettingsDraft.trash_retention_days+" 天，已有图标可能提前失去恢复资格并被清理。");if(Number(demoSettingsDraft.notification_retention_limit)<demoSettings.notification_retention_limit)lines.push("通知保留上限将由 "+demoSettings.notification_retention_limit+" 条降低至 "+demoSettingsDraft.notification_retention_limit+" 条，后续写入通知时可能清理超额历史。");if(lines.length)settingsConfirm("确认修改保留规则",lines,"确认保存",saveDemoSettings);else saveDemoSettings();});
+$s("settings-back").addEventListener("click",showGallery);
+$s("settings-auth").addEventListener("click",()=>showNotice("管理访问密码 · 表单在下一轮统一设计"));
+function showHomepageSettings(){if(!leaveSettings(showHomepageSettings))return;hideSettingsOtherPages();homepageSettingsPage.hidden=false;demoAccessEnabled=demoAccess.enabled;$s("homepage-password-demo").value="";$s("homepage-access-status").textContent="";renderHomepageSettings();}
+function renderHomepageSettings(){
+ const password=$s("homepage-password-demo"),invalid=demoAccessEnabled&&!demoAccess.has_password&&!password.value;
+ $s("homepage-access-enabled").setAttribute("aria-checked",String(demoAccessEnabled));$s("homepage-password-state").textContent=demoAccess.has_password?"已设置":"未设置";password.placeholder=demoAccess.has_password?"留空表示不修改":"请输入示例密码";$s("homepage-password-warning").hidden=!invalid;
+ $s("homepage-clear-password").disabled=!demoAccess.has_password;$s("homepage-access-save").disabled=invalid||!homepageIsDirty();
+}
+$s("settings-homepage").addEventListener("click",showHomepageSettings);$s("homepage-settings-back").addEventListener("click",showSettingsPage);
+$s("homepage-access-enabled").addEventListener("click",()=>{demoAccessEnabled=!demoAccessEnabled;$s("homepage-access-status").textContent="";renderHomepageSettings();});
+$s("homepage-password-demo").addEventListener("input",()=>{$s("homepage-access-status").textContent="";renderHomepageSettings();});
+$s("homepage-access-form").addEventListener("submit",e=>{e.preventDefault();if($s("homepage-access-save").disabled)return;demoAccess={enabled:demoAccessEnabled,has_password:demoAccess.has_password||!!$s("homepage-password-demo").value};$s("homepage-password-demo").value="";renderHomepageSettings();$s("homepage-access-status").textContent="扩展访问配置已保存（模拟）";});
+$s("homepage-clear-password").addEventListener("click",()=>settingsConfirm("清除扩展专用密码",["清除密码时同时停用扩展访问；原有扩展将无法调用专用 API。"],"确认清除",()=>{demoAccess={enabled:false,has_password:false};demoAccessEnabled=false;$s("homepage-password-demo").value="";renderHomepageSettings();$s("homepage-access-status").textContent="已停用扩展并清除密码（模拟）";}));
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change",()=>{applySettingsTheme(!settingsPage.hidden?demoSettingsDraft.theme_mode:demoSettings.theme_mode);});
+applySettingsTheme(demoSettings.theme_mode);
 
 function openSheet(card,showDetail=false){
   current=card; if(!sheet.open)trigger=document.activeElement;
@@ -1262,7 +1394,7 @@ function action(card,type){
   if(card.dataset.origin==="remote")return;
   const name=card.querySelector(".filename").textContent;
   if(type==="copy"){
-    const url="https://pir.example.com/I_demo-"+card.dataset.index;
+    const url=demoLink(card);
     if(navigator.clipboard&&window.isSecureContext){
       navigator.clipboard.writeText(url).then(()=>{feedback.textContent="已复制模拟链接";}).catch(()=>{feedback.textContent=url;});
     }else{feedback.textContent=url;}
@@ -1428,6 +1560,26 @@ sheet.addEventListener("close",()=>{if(trigger&&trigger.isConnected)trigger.focu
 
 原型从管理菜单进入，完整性检查显示固定示例统计（不改变待处理数据），重复检测以同一原型仓库的示例 Hash 分组，逐个移入回收站复用现有模拟状态与回收站，查看详情复用原弹层；关闭不保存忽略记录。所有操作为内存模拟，真实 API、执行中/失败状态不接入。SVG 为布局参考，非浏览器实测截图。
 
+### 6.6 系统设置【已认可方向】
+
+依据 B-008、当前 settings.py / schema.py / api/settings.py / copy.py / assets.py、api/auth.py、api/extensions.py，以及 [Phase T Homepage Adapter 研究报告](Phase_T_Homepage_Adapter_系列研究报告.md) 与 [Phase S 扩展认证复查报告](Phase_S_Browser_Extension_复查与补齐方案报告.md)。
+
+![系统设置与 Homepage Adapter 视觉参考](PIR_Web_UI_原型/系统设置预览.svg)
+
+- 从管理菜单进入系统设置。单列分区：外观、链接复制、数据保留、访问认证与扩展。普通设置统一显式保存，管理访问密码与 Homepage Adapter 独立入口、独立提交，不混用配置存储。来源管理、通知历史不在设置中重复建设。三端共用表单，手机按宽度换行。
+- 普通设置当前白名单为六项；实际可编辑 UI 保留五项：theme_mode（system/light/dark，默认 system）、default_id_link_include_extension（布尔，默认 false）、custom_copy_url（默认空）、trash_retention_days（整数 1–365，默认 30）、notification_retention_limit（整数 10–100000，默认 100）。默认值仅用于解释/原型，正式加载以 GET /api/settings 为准。旧自动同步间隔、同步并发、同步记录保留、同步代理不再提交。
+- 用户确认不再提供 default_copy_link_mode 的 path 选项：2.0 外链仅有 /I_<id> 与 /I_<id>.<extension>；旧 /u/ 与 /l/ 路由不能生成有效新链接。默认复制统一走 ID，是否附扩展名按设置；格式变化后带扩展名链接可能失效，不带扩展名更稳定。正式实施须处理现有 path 存量及字段/API 清理，不在本轮改 Schema 或迁移规则。
+- 自定义复制地址仅影响生成链接，校验遵循现有 HTTP(S) 完整服务地址（可含端口、无路径/参数/锚点，去末尾斜杠）；空值回退 CUSTOM_URL，再回退当前请求 Host。预览以真实后端有效地址为准，原型使用明确标注的示例域名。不可通过 UI 写环境变量或改变监听地址。
+- 普通设置独立草稿、字段级校验、显式保存；主题即时预览，取消/放弃恢复已保存主题，未修改或非法值禁用保存。提交变更字段，PATCH 单事务校验，成功按返回值刷新并立即生效，无需重启；失败保留草稿、显示实际错误。离开有未保存修改的页面需提示。
+- 回收站期限缩短、通知上限降低需统一确认弹层；增加或延长无需额外确认。trash_retention_days 更新会唤醒清理器，已有回收站对象按当前期限动态判断；notification_retention_limit 由 Writer 后续写入时裁剪超额旧记录，不承诺立即删除。UI 不自行物理删除或伪造数量。
+- 管理访问密码只展示状态与独立入口，设置/修改/清除表单、会话和登录/初始化流程留至下一轮统一设计，不在普通设置请求中携带密码或哈希。
+- Homepage Adapter 独立配置页面：配置目录 ICON_REPOSITORY_HOMEPAGE_CONFIG_DIR 与默认图标基础地址 ICON_REPOSITORY_BASE_URL 为部署提供的只读信息；Homepage 专用图标基础地址 homepage_icon_base_url 留空继承默认地址（默认地址为空则相对 ID 路径），仅影响 Bookmark.icon，不与管理页 custom_copy_url 合并。专用地址已有独立配置存储但缺读写 API，当前原型仅展示，不假装可保存；正式实施补齐既定配置入口，不新增普通 settings 字段。
+- Browser Extension Access 通过现有 /api/extensions/browser-access 独立读写 enabled / has_password；密码只提交、不回传明文/哈希，留空不修改；无已保存密码时启用必须提供新密码，停用不必清除。用户确认清除扩展专用密码需确认并同时停用扩展访问（同一请求 enabled=false、password=""），不可保留启用而无密码状态。管理密码不作为扩展凭据。不增加 Token、OAuth、权限配置或新密码长度规则。
+
+**实现缺口（仅记录，不施工）：** 旧 settings.js 仍提交废弃同步字段而被白名单拒绝，缺少回收站保留期限，并保留旧 Library/通知历史；default_copy_link_mode 仍允许 path，需与当前稳定 URL 统一处理；Homepage 专用基础地址缺独立接口；扩展访问 API 目前先写配置再校验 enabled/has_password，可能在返回 400 时已持久化非法状态，必须先验证最终配置再写入。不得仅靠前端限制。
+
+原型可体验普通设置、主题预览、链接预览及模拟复制、保留期限确认、撤销/放弃修改、扩展启停/保存/清除。普通设置与扩展状态只在内存中变化，不写入真实凭据或服务；示例回收站按保存期限更新恢复资格，不模拟物理清理；通知不模拟 Writer 裁剪。管理认证表单和 Homepage 专用地址真实读写尚未接入，SVG 为布局参考而非浏览器截图。
+
 ## 7. UI 与业务职责隔离
 
 【已认可方向】UI 表现部分独立，不能因后端开发随意改变。保持现有轻量化产品方向。
@@ -1499,6 +1651,8 @@ UI 表现层（模板 / 样式 / 组件 / 响应式）
 - [ ] 通知前端旧字段、毫秒时间、历史分页及统一入口的接入缺口（R-011）。
 - [x] 完整性检查、重复检测独立菜单入口、结果弹层及单个移入回收站方向（未实施）。
 - [ ] 旧检查前端、重复检测 API/任务及持续缺失重新报告的接入缺口。
+- [x] 普通设置、保留规则确认、独立访问认证入口及 Homepage Adapter/扩展访问设计方向（未实施）。
+- [ ] 清理旧设置与路径复制模式、补齐 Homepage 独立配置接口及扩展访问写入前校验。
 - [ ] 其余页面、弹层、状态和错误反馈的设计。
 - [ ] UI 代码隔离边界、原型交付形式及视觉回归验收规范。
 
