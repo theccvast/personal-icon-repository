@@ -1,7 +1,7 @@
 # PIR 2.0 Web UI 统一设计与响应式适配草案 v0.1
 
 > 文档角色：开放问题 / 后续设计方案（issues/open）
-> 日期：2026-12-08（2026-12-09 更新至第五轮来源管理设计）
+> 日期：2026-12-08（2026-12-09 更新至第六轮回收站设计）
 > 状态：讨论草案，非正式实现基线；不得据此直接施工。
 > 范围：PIR 2.0 管理 Web UI，覆盖电脑、平板、手机；浏览器扩展本体暂不纳入本轮重设计。
 > 关联：[2.0 PRD v0.5](../../PRD2.0/Personal_Icon_Repository_2.0_PRD_v0.5_正式实现基线.md)、[详细实现任务清单](../../tasks/active/Personal_Icon_Repository_2.0_详细实现任务清单_v1.0.md)、[Phase R 管理 UI 复查报告](Phase_R_Management_UI_复查与补齐方案报告.md)。
@@ -73,7 +73,7 @@
 
 ![第二轮电脑、平板、手机主页面渲染](PIR_Web_UI_原型/页面预览.svg)
 
-[打开独立 HTML/CSS/JS 原型源文件](PIR_Web_UI_原型/图标卡片原型.html)（下载后直接用浏览器打开）。第 5.6 节保留同一份完整代码。SVG 是布局视觉参考，不是浏览器实测截图；图标和数量为模拟数据；来源管理与上传已接入交互原型，其他管理入口待设计。
+[打开独立 HTML/CSS/JS 原型源文件](PIR_Web_UI_原型/图标卡片原型.html)（下载后直接用浏览器打开）。第 5.6 节保留同一份完整代码。SVG 是布局视觉参考，不是浏览器实测截图；图标和数量为模拟数据；来源管理、上传与回收站已接入交互原型，其他管理入口待设计。
 
 ### 4.2 搜索与筛选专题（下一轮重点，未冻结）
 
@@ -178,7 +178,7 @@
 
 以下 HTML 包含完整 CSS、卡片 DOM、示例 SVG 图标以及原生 JavaScript 交互，与[独立原型](PIR_Web_UI_原型/图标卡片原型.html)内容一致。可复制为 .html 文件直接打开。它是后续迭代的实际代码参考，而非由实现者自行重新设计的线框描述。
 
-原型保留前轮主页面与候选卡片，并加入第四轮详情、保存、重命名、冲突和上传交互。输入 docker 搜索可体验远程候选保存，改名为 docker.svg 可模拟同名冲突；保存成功模拟关闭候选组并返回仓库。上传可选择本地文件（仅读取文件名和大小）或填写原图链接。管理菜单中的来源管理已加入第五轮列表、添加/编辑和来源浏览交互。所有业务均为示例，不接后端。高级搜索仍为上一阶段占位，正式 v0.33 入口位置与展开方式待专题原型统一修正。
+原型保留前轮主页面与候选卡片，并加入第四轮详情、保存、重命名、冲突和上传交互。输入 docker 搜索可体验远程候选保存，改名为 docker.svg 可模拟同名冲突；保存成功模拟关闭候选组并返回仓库。上传可选择本地文件（仅读取文件名和大小）或填写原图链接。管理菜单中的来源管理已加入第五轮列表、添加/编辑和来源浏览交互。第六轮回收站支持模拟移入、恢复、永久删除和清空。所有业务均为示例，不接后端。高级搜索仍为上一阶段占位，正式 v0.33 入口位置与展开方式待专题原型统一修正。
 
 ```html
 <!doctype html>
@@ -186,7 +186,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PIR · 第五轮来源管理原型</title>
+<title>PIR · 第六轮回收站原型</title>
 <style>
 :root { --bg:#f7f8fa;--surface:#ffffff;--border:#e4e7eb;--text:#1f2937;--muted:#64748b;--accent:#5278a3;--hover:#eef2f6; color-scheme:light; }
 :root[data-theme="dark"] { --bg:#141517;--surface:#202226;--border:#34373d;--text:#e5e7eb;--muted:#9ca3af;--accent:#7c9ec5;--hover:#2b3037; color-scheme:dark; }
@@ -359,6 +359,23 @@ dialog::backdrop { background:rgb(0 0 0 / .28); }
 .source-load-more{display:flex;justify-content:center;margin-top:12px;}
 @media(max-width:899px){.source-address,.source-browse-wide{display:none!important;}}
 @media(max-width:599px){.source-list{padding:0 9px;}.source-row-demo{gap:8px;}.source-control{gap:5px;}.source-type-icon{width:30px;height:30px;}}
+
+/* 第六轮：回收站卡片复用预览和按需操作区，附加必要的时间与状态。 */
+.trash-card{height:166px;}
+.trash-card .card-body{height:122px;}
+.trash-meta{position:absolute;bottom:0;left:6px;right:6px;height:42px;border-top:1px solid var(--border);display:grid;place-content:center;text-align:center;gap:1px;color:var(--muted);font-size:11px;}
+.trash-meta .expired{color:#c24141;}
+.trash-meta .missing{color:#a66b20;}
+.trash-card .card-actions .danger{color:#c24141;}
+.trash-card button:disabled,#sheet button:disabled{opacity:.4;cursor:not-allowed;}
+.trash-clear{border:1px solid var(--border);border-radius:7px;background:var(--surface);color:#c24141;display:flex;align-items:center;gap:5px;padding:7px 10px;}
+.trash-clear:disabled{opacity:.4;cursor:not-allowed;}
+.trash-empty{text-align:center;padding:48px 12px;color:var(--muted);}
+.trash-empty strong{display:block;color:var(--text);margin:8px 0;}
+.trash-confirm-text{font-size:13px;overflow-wrap:anywhere;}
+.trash-confirm-note{color:var(--muted);font-size:12px;}
+#trash-confirm-submit.danger{background:#b42332;color:white;border-color:#b42332;}
+@media(max-width:599px){.trash-card{height:160px;}.trash-card .card-body{height:116px;}.trash-clear{font-size:12px;}.trash-meta{font-size:10px;}}
 </style>
 </head>
 <body>
@@ -511,6 +528,14 @@ dialog::backdrop { background:rgb(0 0 0 / .28); }
 <div class="source-load-more"><button type="button" class="small-button" id="source-browse-more">加载更多</button></div>
 <p class="prototype-note">仅模拟可展示候选；正式浏览需接入统一候选物化与保存，不直接下载整库。</p>
 </main>
+<main id="trash-page" hidden>
+<div class="source-page-head"><button type="button" class="small-button" id="trash-back" aria-label="返回仓库">←</button><h1>回收站</h1><button class="trash-clear" id="trash-clear-demo" type="button"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/></svg>清空回收站</button></div>
+<div class="source-browse-head"><span id="trash-count"></span><span>保留期限：30 天（示例）</span></div>
+<section class="icon-grid" id="trash-grid" aria-label="回收站图标"></section>
+<div class="trash-empty" id="trash-empty" hidden><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/></svg><strong>回收站为空</strong><span>移入回收站的图标将在这里显示。</span></div>
+<p class="prototype-note" id="trash-status" role="status">示例数据 · 所有操作仅改变当前原型</p>
+</main>
+<dialog class="operation-dialog" id="trash-confirm-dialog" aria-labelledby="trash-confirm-title"><div class="sheet-head"><div><strong id="trash-confirm-title"></strong></div><button type="button" class="icon-button" data-close="trash-confirm-dialog" aria-label="关闭">×</button></div><p class="trash-confirm-text" id="trash-confirm-text"></p><p class="trash-confirm-note" id="trash-confirm-note"></p><div class="dialog-footer"><button type="button" data-close="trash-confirm-dialog">取消</button><button type="button" id="trash-confirm-submit" class="danger"></button></div></dialog>
 <dialog id="source-menu-dialog" aria-labelledby="source-menu-name"><div class="sheet-head"><div><strong id="source-menu-name"></strong></div><button type="button" class="icon-button" data-close="source-menu-dialog" aria-label="关闭">×</button></div><div class="source-menu sheet-actions" id="source-menu-actions"></div></dialog>
 <dialog class="operation-dialog" id="source-form-dialog" aria-labelledby="source-form-title"><div class="sheet-head"><div><strong id="source-form-title"></strong></div><button type="button" class="icon-button" data-close="source-form-dialog" aria-label="关闭">×</button></div>
 <div class="upload-tabs" id="source-type-tabs"><button type="button" data-source-type="git" aria-pressed="true">Git 仓库</button><button type="button" data-source-type="resolver" aria-pressed="false">URL 解析器</button></div>
@@ -527,12 +552,14 @@ dialog::backdrop { background:rgb(0 0 0 / .28); }
   <div class="sheet-head"><div><strong id="sheet-name"></strong><small id="sheet-source"></small></div><button type="button" class="icon-button" id="close" aria-label="关闭"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
   <div id="detail" hidden></div>
   <div class="sheet-actions">
+    <button type="button" data-action="restore" hidden><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-7M3 4v8h8"/></svg>恢复图标</button>
     <button type="button" data-action="save" hidden><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>保存图标</button>
     <button type="button" data-action="copy"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a4 4 0 0 0 6 .5l3-3a4 4 0 0 0-6-6l-1.5 1.5M14 11a4 4 0 0 0-6-.5l-3 3a4 4 0 0 0 6 6l1.5-1.5"/></svg>复制链接</button>
     <button type="button" data-action="download"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M4 16v4h16v-4"/></svg>下载原图</button>
     <button type="button" data-action="detail"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10h.01"/></svg>查看详情</button>
     <button type="button" data-action="rename"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 16 12-12 4 4L8 20H4v-4ZM14 6l4 4"/></svg>重命名</button>
     <button type="button" data-action="trash" class="danger"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/></svg>移入回收站</button>
+    <button type="button" data-action="permanent-delete" class="danger" hidden><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/></svg>永久删除</button>
   </div>
   <div id="feedback" role="status"></div>
 </dialog>
@@ -583,10 +610,10 @@ function applyDemoBrowse(){
     const name=c.querySelector(".filename").textContent;
     const source=c.querySelector(".source").textContent;
     const initial=name[0].toUpperCase();
-    c.hidden=searchMode?!name.toLowerCase().includes(demoQuery):c.dataset.origin!=="local"||(!sourceFilter.value?false:source!==sourceFilter.value)||!!(demoLetter&&(demoLetter==="#"?/^[A-Z]$/.test(initial):initial!==demoLetter));
+    c.hidden=c.dataset.state==="trashed"|| (searchMode?!name.toLowerCase().includes(demoQuery):c.dataset.origin!=="local"||(!sourceFilter.value?false:source!==sourceFilter.value)||!!(demoLetter&&(demoLetter==="#"?/^[A-Z]$/.test(initial):initial!==demoLetter)));
     const mark=c.querySelector(".local-mark");if(mark)mark.hidden=!searchMode;
   });
-  const count=cards.filter(c=>!c.hidden).length;
+  const count=cards.filter(c=>!c.hidden&&c.dataset.state!=="trashed").length;
   document.querySelector("#count").textContent=count+" 个图标 · 模拟数据";
   document.querySelector("#candidate-count").textContent="已展示 "+count+" 个";
   document.querySelector("#search-label").textContent="搜索："+demoQuery+"（模拟）";
@@ -609,7 +636,7 @@ document.querySelector("#advanced").addEventListener("click",()=>advancedDialog.
 document.querySelector("#advanced-form").addEventListener("submit",e=>{e.preventDefault();advancedDialog.close();});
 document.querySelector("#advanced-form").addEventListener("reset",()=>{demoLetter="";applyDemoBrowse();});
 document.querySelectorAll("[data-close]").forEach(b=>b.addEventListener("click",()=>document.getElementById(b.dataset.close).close()));
-document.querySelectorAll("[data-entry]").forEach(b=>b.addEventListener("click",()=>{if(b.dataset.entry==="切换主题"){document.querySelector("#theme").click();manageDialog.close();}else{manageDialog.close();if(b.dataset.entry==="来源管理")showSourcePage();else showNotice(b.dataset.entry);}}));
+document.querySelectorAll("[data-entry]").forEach(b=>b.addEventListener("click",()=>{if(b.dataset.entry==="切换主题"){document.querySelector("#theme").click();manageDialog.close();}else{manageDialog.close();if(b.dataset.entry==="来源管理")showSourcePage();else if(b.dataset.entry==="回收站")showTrashPage();else showNotice(b.dataset.entry);}}));
 [["notifications","通知中心"],["pending","待处理中心"]].forEach(([id,label])=>document.getElementById(id).addEventListener("click",()=>showNotice(label)));
 
 
@@ -619,7 +646,7 @@ const demoLink=c=>"https://pir.example.com/I_demo-"+c.dataset.index;
 function makeButton(label,fn,primary=false){const b=document.createElement("button");b.type="button";b.textContent=label;if(primary)b.className="primary";b.addEventListener("click",fn);return b;}
 function copyDemo(url,target){if(navigator.clipboard&&window.isSecureContext){navigator.clipboard.writeText(url).then(()=>{target.textContent="已复制模拟链接";}).catch(()=>{target.textContent=url;});}else target.textContent=url;}
 function renderDetails(card){
-  const remote=card.dataset.origin==="remote",name=card.querySelector(".filename").textContent,source=card.querySelector(".source").textContent;
+  const remote=card.dataset.origin==="remote",trash=card.dataset.origin==="trash",name=card.querySelector(".filename").textContent,source=card.querySelector(".source").textContent;
   const preview=document.createElement("div");preview.className="detail-preview";preview.append(card.querySelector(".icon-preview svg").cloneNode(true));
   const title=document.createElement("p");title.className="detail-name";title.textContent=name;
   const sub=document.createElement("p");sub.className="detail-source";sub.textContent=source+" · 示例详情";
@@ -628,11 +655,13 @@ function renderDetails(card){
   const entries=[["文件格式",format],["文件大小",format==="SVG"?"2.4 KB（示例）":"18.6 KB（示例）"]];
   if(format!=="SVG")entries.push(["图标尺寸","512 × 512（示例）"]);
   if(!remote)entries.push(["Icon ID","I_demo-"+card.dataset.index]);
+  if(trash){entries.push(["移入时间",demoDate(card.dataset.trashedAt)],["保留状态",card.dataset.expired==="true"?"已超过保留期":"保留期内"],["原文件状态",card.dataset.missing==="true"?"缺失":"正常"]);if(card.dataset.missing==="true")entries.splice(1,format==="SVG"?1:2);}
   entries.forEach(([k,v])=>{const row=document.createElement("div"),dt=document.createElement("dt"),dd=document.createElement("dd");dt.textContent=k;dd.textContent=v;row.append(dt,dd);fields.append(row);});
   detail.replaceChildren(preview,title,sub,fields);
-  if(!remote){const label=document.createElement("label");label.textContent="稳定链接（示例）";label.htmlFor="detail-link-input";const row=document.createElement("div");row.className="detail-link";const input=document.createElement("input");input.id="detail-link-input";input.readOnly=true;input.value=demoLink(card);row.append(input,makeButton("复制",()=>copyDemo(input.value,feedback)));detail.append(label,row);}
+  if(!remote&&!trash){const label=document.createElement("label");label.textContent="稳定链接（示例）";label.htmlFor="detail-link-input";const row=document.createElement("div");row.className="detail-link";const input=document.createElement("input");input.id="detail-link-input";input.readOnly=true;input.value=demoLink(card);row.append(input,makeButton("复制",()=>copyDemo(input.value,feedback)));detail.append(label,row);}
   const footer=document.createElement("div");footer.className="detail-footer";
-  if(remote)footer.append(makeButton("保存图标",()=>openEdit(card,"save"),true));
+  if(trash){const note=document.createElement("p");note.className="prototype-note";note.textContent="回收站内的图标不提供正常稳定链接访问。";detail.append(note);}
+  else if(remote)footer.append(makeButton("保存图标",()=>openEdit(card,"save"),true));
   else footer.append(makeButton("重命名",()=>openEdit(card,"rename")),makeButton("复制链接",()=>copyDemo(demoLink(card),feedback),true));
   detail.append(footer);
 }
@@ -699,8 +728,8 @@ const $s=id=>document.getElementById(id);
 cards.forEach(c=>{const s=demoSources.find(s=>s.name===c.querySelector(".source").textContent);if(s)c.dataset.sourceId=s.id;});
 function sourceStatus(message){$s("source-status").textContent=message;}
 function sourceTypeLabel(s){return s.type==="git"?"Git":s.type==="api"?"API":"URL Resolver";}
-function showSourcePage(){galleryPage.hidden=true;sourceBrowsePage.hidden=true;sourcePage.hidden=false;renderSourceList();}
-function showGallery(){sourcePage.hidden=true;sourceBrowsePage.hidden=true;galleryPage.hidden=false;sourceBrowsing=null;}
+function showSourcePage(){trashPage.hidden=true;galleryPage.hidden=true;sourceBrowsePage.hidden=true;sourcePage.hidden=false;renderSourceList();}
+function showGallery(){trashPage.hidden=true;sourcePage.hidden=true;sourceBrowsePage.hidden=true;galleryPage.hidden=false;sourceBrowsing=null;}
 function sourceGlyph(type){const v=document.createElement("span");v.className="source-type-icon";v.innerHTML=type==="git"?'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 6h7l2 2h9v12H3z"/><path d="M8 12v5m0-3h6"/></svg>':type==="api"?'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 4 16 4 16 0V5M4 12c0 4 16 4 16 0"/></svg>':'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg>';return v;}
 function renderSourceList(){
  sourceListDemo.replaceChildren();
@@ -731,27 +760,65 @@ $s("source-form").addEventListener("submit",e=>{e.preventDefault();const name=$s
  // 展示通过示例 ID 关联；不按下载域名推断。
  cards.filter(c=>c.dataset.sourceId===s.id).forEach(c=>{const node=c.querySelector(".source");node.textContent=s.name;node.title=s.name;});
  const oldOption=sourceFilter.value,selectedId=sourceFilter.selectedOptions[0]?.dataset.sourceId;const unmatched=[...sourceFilter.options].filter(o=>!o.dataset.sourceId&&!demoSources.some(x=>x.name===o.value)&&o.value);sourceFilter.replaceChildren(new Option("全部来源",""));demoSources.forEach(x=>{const o=new Option(x.name,x.name);o.dataset.sourceId=x.id;sourceFilter.append(o);});unmatched.forEach(o=>sourceFilter.append(o));sourceFilter.value=selectedId===s.id?s.name:oldOption;
- sourceFormDialog.close();renderSourceList();sourceStatus(s.name+" 已"+(sourceEditing?"修改":"添加")+"（模拟）");applyDemoBrowse();});
-function openSourceBrowse(s){sourceBrowsing=s;sourceShown=0;sourcePage.hidden=true;galleryPage.hidden=true;sourceBrowsePage.hidden=false;$s("source-browse-name").textContent=s.name;$s("source-browse-dirs").textContent="搜索范围："+(s.dirs.length?s.dirs.join("、"):"根目录");$s("source-browse-grid").replaceChildren();appendSourceBatch();}
-function appendSourceBatch(){const samples=cards.filter(c=>c.dataset.origin==="local");const template=cards.find(c=>c.dataset.origin==="remote");const end=Math.min(sourceShown+5,samples.length);
+ sourceFormDialog.close();renderSourceList();sourceStatus(s.name+" 已"+(sourceEditing?"修改":"添加")+"（模拟）");applyDemoBrowse();renderTrash();});
+function openSourceBrowse(s){trashPage.hidden=true;sourceBrowsing=s;sourceShown=0;sourcePage.hidden=true;galleryPage.hidden=true;sourceBrowsePage.hidden=false;$s("source-browse-name").textContent=s.name;$s("source-browse-dirs").textContent="搜索范围："+(s.dirs.length?s.dirs.join("、"):"根目录");$s("source-browse-grid").replaceChildren();appendSourceBatch();}
+function appendSourceBatch(){const samples=cards.filter(c=>c.dataset.origin==="local"&&c.dataset.state!=="trashed");const template=cards.find(c=>c.dataset.origin==="remote");const end=Math.min(sourceShown+5,samples.length);
  for(let i=sourceShown;i<end;i++){const sample=samples[i],c=template.cloneNode(true);c.hidden=false;c.dataset.index="browse-"+sourceBrowsing.id+"-"+i;c.dataset.sourceId=sourceBrowsing.id;const name=sample.querySelector(".filename").textContent;c.querySelector(".icon-preview").replaceChildren(sample.querySelector(".icon-preview svg").cloneNode(true));const fn=c.querySelector(".filename");fn.textContent=name;fn.title=name;const sn=c.querySelector(".source");sn.textContent=sourceBrowsing.name;sn.title=sourceBrowsing.name;c.querySelector(".card-body").setAttribute("aria-label","查看 "+name);c.querySelector(".card-actions").setAttribute("aria-label",name+" 快捷操作");c.querySelector(".card-body").addEventListener("click",()=>openSheet(c,inputType!=="touch"));c.querySelectorAll("[data-action]").forEach(b=>b.addEventListener("click",()=>action(c,b.dataset.action)));$s("source-browse-grid").append(c);}
  sourceShown=end;$s("source-browse-count").textContent="已展示 "+sourceShown+" 个 · 模拟";$s("source-browse-more").hidden=sourceShown>=samples.length;}
 $s("source-back").addEventListener("click",showGallery);$s("source-browse-back").addEventListener("click",showSourcePage);$s("source-add").addEventListener("click",()=>openSourceForm());$s("source-browse-more").addEventListener("click",appendSourceBatch);
 
+
+/* 回收站示例使用已有卡片组件；原型不接 API、不操作文件。 */
+const trashPage=$s("trash-page"),trashGrid=$s("trash-grid"),trashConfirm=$s("trash-confirm-dialog");
+let trashRows=[],trashOperation=null;
+const trashIcons={restore:"<svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M3 12a9 9 0 1 0 3-7M3 4v8h8\"/></svg>","permanent-delete":"<svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7\"/></svg>",more:"<svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"5\" cy=\"12\" r=\"1\"/><circle cx=\"12\" cy=\"12\" r=\"1\"/><circle cx=\"19\" cy=\"12\" r=\"1\"/></svg>"};
+const missingIcon="<svg width=\"48\" height=\"48\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"3\" y=\"3\" width=\"18\" height=\"18\" rx=\"2\"/><path d=\"m3 3 18 18M3 16l5-5 4 4\"/></svg>";
+function demoDate(ms){const d=new Date(Number(ms));return d.toLocaleString("zh-CN",{year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hour12:false});}
+function trashShortDate(ms){const d=new Date(Number(ms));return d.toLocaleString("zh-CN",{month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hour12:false});}
+function bindTrashCard(c){c.querySelector(".card-body").addEventListener("click",()=>openSheet(c,inputType!=="touch"));c.querySelectorAll("[data-action]").forEach(b=>b.addEventListener("click",()=>action(c,b.dataset.action)));}
+function createTrashEntry(original,at,expired=false,missing=false){original.dataset.state="trashed";original.hidden=true;original.dataset.missing=String(missing);const item={original,at,expired,missing};trashRows.push(item);return item;}
+function seedTrash(){
+ const samples=cards.filter(c=>c.dataset.origin==="local").slice(0,6);
+ samples.forEach((s,i)=>{const c=s.cloneNode(true),fn=c.querySelector(".filename");const newName=fn.textContent.replace(/\.[^.]+$/,m=>"-old"+m);fn.textContent=newName;fn.title=newName;c.dataset.index="trash-example-"+i;c.dataset.origin="local";c.querySelector(".card-body").setAttribute("aria-label","查看 "+newName);c.querySelector(".card-actions").setAttribute("aria-label",newName+" 快捷操作");c.querySelector(".local-mark")?.setAttribute("hidden","");if(i===4)c.querySelector(".icon-preview").innerHTML=missingIcon;cards.push(c);document.querySelector("#gallery-page .icon-grid").append(c);createTrashEntry(c,Date.now()-(i===3?35:i+1)*86400000,i===3,i===4);});
+}
+function renderTrash(){
+ trashGrid.replaceChildren();
+ trashRows.forEach(item=>{const c=item.original.cloneNode(true);c.hidden=false;c.classList.add("trash-card");c.dataset.origin="trash";c.dataset.expired=String(item.expired);c.dataset.missing=String(item.missing);c.dataset.trashedAt=String(item.at);c.querySelector(".local-mark")?.remove();if(item.missing)c.querySelector(".icon-preview").innerHTML=missingIcon;
+ const controls=c.querySelector(".card-actions");controls.replaceChildren();[["restore","恢复图标"],["permanent-delete","永久删除"],["more","更多操作"]].forEach(([key,label])=>{const b=document.createElement("button");b.type="button";b.dataset.action=key;b.title=label;b.setAttribute("aria-label",label);b.innerHTML=trashIcons[key];if(key==="permanent-delete")b.className="danger";if(key==="restore"&&item.expired){b.disabled=true;b.title="已超过保留期，不能恢复";}controls.append(b);});
+ const meta=document.createElement("div");meta.className="trash-meta";const date=document.createElement("span");date.textContent=trashShortDate(item.at);date.title=demoDate(item.at);const state=document.createElement("span");state.textContent=item.expired?"已超过保留期":item.missing?"原文件缺失 · 保留期内":"保留期内";state.className=item.expired?"expired":item.missing?"missing":"";meta.append(date,state);c.append(meta);bindTrashCard(c);trashGrid.append(c);});
+ $s("trash-count").textContent=trashRows.length+" 个图标";$s("trash-empty").hidden=trashRows.length!==0;$s("trash-clear-demo").disabled=trashRows.length===0;
+}
+function showTrashPage(){galleryPage.hidden=true;sourcePage.hidden=true;sourceBrowsePage.hidden=true;trashPage.hidden=false;renderTrash();}
+function trashStatus(t){$s("trash-status").textContent=t;}
+function getTrashRow(card){return trashRows.find(r=>r.original.dataset.index===card.dataset.index);}
+function moveToTrash(card){if(card.dataset.origin!=="local"||card.dataset.state==="trashed")return;createTrashEntry(card,Date.now(),false,card.dataset.missing==="true");if(sheet.open)sheet.close();applyDemoBrowse();trashStatus(card.querySelector(".filename").textContent+" 已移入回收站（模拟）");renderTrash();}
+function restoreTrash(item){if(!item||item.expired)return;item.original.dataset.state="active";trashRows=trashRows.filter(r=>r!==item);if(sheet.open)sheet.close();applyDemoBrowse();renderTrash();trashStatus(item.original.querySelector(".filename").textContent+(item.missing?" 已恢复对象，原文件仍缺失（模拟）":" 已恢复（模拟）"));}
+function openTrashConfirm(type,item=null){trashOperation={type,item};const name=item?.original.querySelector(".filename").textContent||"";const restoreMode=type==="restore";
+ $s("trash-confirm-title").textContent=restoreMode?"恢复图标":type==="clear"?"清空回收站":"永久删除";
+ $s("trash-confirm-text").textContent=restoreMode?name+" 的原文件已缺失。恢复后仍需要修复原文件。":type==="clear"?"确定永久删除回收站内全部 "+trashRows.length+" 个图标？":"确定永久删除 "+name+"？";
+ $s("trash-confirm-note").textContent=restoreMode?"恢复将保留原 Icon ID。":type==="clear"?"包括仍在保留期内的图标，操作不可撤销。":"原图、缩略图和图标记录将被删除，原有链接无法恢复。此操作不可撤销。";
+ const btn=$s("trash-confirm-submit");btn.textContent=restoreMode?"确认恢复":type==="clear"?"确认清空":"永久删除";btn.className=restoreMode?"primary":"danger";trashConfirm.showModal();}
+function removeTrashItems(items){items.forEach(item=>{const c=item.original;const i=cards.indexOf(c);if(i>=0)cards.splice(i,1);c.remove();});trashRows=trashRows.filter(r=>!items.includes(r));if(sheet.open)sheet.close();applyDemoBrowse();renderTrash();}
+$s("trash-confirm-submit").addEventListener("click",()=>{if(!trashOperation)return;const {type,item}=trashOperation;trashConfirm.close();if(type==="restore"){restoreTrash(item);return;}if(type==="clear"){const n=trashRows.length;removeTrashItems([...trashRows]);trashStatus("已删除 "+n+" 个图标，0 个失败（模拟）");}else if(item){const name=item.original.querySelector(".filename").textContent;removeTrashItems([item]);trashStatus(name+" 已永久删除（模拟）");}});
+$s("trash-back").addEventListener("click",showGallery);$s("trash-clear-demo").addEventListener("click",()=>{if(trashRows.length)openTrashConfirm("clear");});
+seedTrash();
+
 function openSheet(card,showDetail=false){
   current=card; if(!sheet.open)trigger=document.activeElement;
-  const remote=card.dataset.origin==="remote";
+  const remote=card.dataset.origin==="remote",trash=card.dataset.origin==="trash";
   sheet.dataset.origin=card.dataset.origin;
-  sheet.querySelectorAll(".sheet-actions [data-action]").forEach(b=>{b.hidden=remote?!["save","detail"].includes(b.dataset.action):b.dataset.action==="save";});
+  sheet.querySelectorAll(".sheet-actions [data-action]").forEach(b=>{b.hidden=trash?!["restore","detail","permanent-delete"].includes(b.dataset.action):remote?!["save","detail"].includes(b.dataset.action):["save","restore","permanent-delete"].includes(b.dataset.action);b.disabled=trash&&b.dataset.action==="restore"&&card.dataset.expired==="true";});
   document.querySelector("#sheet-name").textContent=card.querySelector(".filename").textContent;
   document.querySelector("#sheet-source").textContent=card.querySelector(".source").textContent;
   renderDetails(card);
-  detail.hidden=!showDetail; sheet.querySelector(".sheet-actions").hidden=showDetail; feedback.textContent="";
+  detail.hidden=!showDetail; sheet.querySelector(".sheet-actions").hidden=showDetail; feedback.textContent=trash&&card.dataset.expired==="true"?"已超过保留期，等待系统清理。":"";
   if(!sheet.open)sheet.showModal();
 }
 function action(card,type){
   if(type==="more"){openSheet(card);return;}
   if(type==="detail"){if(!sheet.open)openSheet(card,true);else showDetails();return;}
+  if(card.dataset.origin==="trash"){const item=getTrashRow(card);if(type==="restore"&&item&&!item.expired){if(item.missing)openTrashConfirm("restore",item);else restoreTrash(item);}else if(type==="permanent-delete"&&item)openTrashConfirm("delete",item);return;}
+  if(type==="trash"){moveToTrash(card);return;}
   if(type==="save"){openEdit(card,"save");return;}
   if(type==="rename"){openEdit(card,"rename");return;}
   if(card.dataset.origin==="remote")return;
@@ -845,6 +912,23 @@ sheet.addEventListener("close",()=>{if(trigger&&trigger.isConnected)trigger.focu
 
 原型从主页面管理菜单 → 来源管理进入，可进行模拟添加、编辑名称与配置、启停、浏览及分批展示；删除仅说明待议边界，不实际删除。Git 仓库信息、目录、来源清单及浏览结果均为示例，不代表实际内置来源清单或网络读取结果。来源名称通过示例 ID 更新卡片显示。实际 Browse API 目前只返回 Raw Result，尚未完整接入候选物化、缩略图及保存流程；正式实施须核对并补齐，不据原型发明接口。SVG 为布局参考，非浏览器截图。
 
+### 6.2 回收站【已认可方向】
+
+依据 [正式 PRD](../../PRD2.0/Personal_Icon_Repository_2.0_PRD_v0.5_正式实现基线.md) 的 Trash / Restore 生命周期、Permanent Delete、Stable Icon URL，[Phase R 复查报告](Phase_R_Management_UI_复查与补齐方案报告.md) R-009 与现有 trash.py、icons API。
+
+![回收站与危险操作确认视觉参考](PIR_Web_UI_原型/回收站预览.svg)
+
+- 从管理菜单进入回收站页面，复用主页面图标网格。顶部为返回、回收站标题、清空入口；显示真实图标总数与当前系统保留期限，不单独增加设置。空状态禁用清空操作。需要分页时复用已有本地列表分页，不增加专属搜索或批量选择系统。
+- 卡片保留缩略图、文件名、Source.name，增加移入时间和保留状态；缺失文件显示明确状态及占位预览。回收站页面不必重复标记所有对象均已移入回收站。卡片在悬停前后外框和网格位置不变，允许回收站卡片为额外信息预留固定高度。
+- 电脑悬停/键盘聚焦为恢复、永久删除、更多；触屏单击复用操作面板，显示恢复、查看详情、永久删除。详情复用已有预览与规格，增加移入时间、保留状态及文件状态，不提供复制稳定链接、重命名等日常操作。trashed 状态 Stable Icon URL 不提供正常图标（404）。
+- 恢复正常图标不增加二次确认；原文件缺失则说明恢复对象不会恢复文件，确认后仍走现有 Missing 处理，不在回收站另建修复流程。恢复保留 Icon ID 和原引用。永久删除与清空共用危险操作确认弹层，明确不可撤销，清空范围为全部回收站（包括未到期、非当前页对象）。
+- 保留期以 trashed_at + 当前 trash_retention_days 动态判断，以后端资格为准。到期表示恢复资格结束，不等于物理删除完成；到期卡片仍在列表时禁用恢复，提示等待清理，不伪造后台任务进度。永久删除成功后刷新移除对象；失败则按实际状态展示。清空响应使用 deleted / failed 数量，部分失败不得显示“全部清空成功”。
+- 不增加删除历史、回收站专属状态或独立修复系统。统一操作确认及结果反馈组件，手机使用底部弹层，不改变原网格位置。
+
+**已核实的实现缺口：** 当前 trash.restore_icon 仅验证 status=trashed，未校验当前保留期，与 PRD 恢复资格结束的定义不一致；实施时补齐后端权威校验及相应测试，不能仅依赖前端禁用。当前 clear_trash 返回 deleted/failed，正式 UI 按实际响应刷新，而不是假定全部成功。无需修改数据模型或提前施工。
+
+原型从管理菜单进入回收站，可体验移入回收站、恢复、缺失文件提示、永久删除与清空确认，种子数据和 30 天保留期均为模拟；示例到期由固定标记展示，不模拟真实自动清理或部分删除失败。视觉 SVG 为布局参考，非浏览器实测截图。
+
 ## 7. UI 与业务职责隔离
 
 【已认可方向】UI 表现部分独立，不能因后端开发随意改变。保持现有轻量化产品方向。
@@ -908,6 +992,8 @@ UI 表现层（模板 / 样式 / 组件 / 响应式）
 - [ ] 全局视觉变量、浅色 / 深色主题及通用组件规范。
 - [x] 来源管理、Git/Resolver 添加与编辑、启停及来源浏览复用方向（未实施）。
 - [ ] 来源管理改名 API 与 Browse 候选物化/保存接入缺口。
+- [x] 回收站网格、保留状态、恢复、永久删除及清空确认方向（未实施）。
+- [ ] 回收站恢复资格后端校验及部分删除失败反馈接入。
 - [ ] 其余页面、弹层、状态和错误反馈的设计。
 - [ ] UI 代码隔离边界、原型交付形式及视觉回归验收规范。
 
