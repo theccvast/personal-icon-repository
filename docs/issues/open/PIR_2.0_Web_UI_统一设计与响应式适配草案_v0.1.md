@@ -1,7 +1,7 @@
 # PIR 2.0 Web UI 统一设计与响应式适配草案 v0.1
 
 > 文档角色：开放问题 / 后续设计方案（issues/open）
-> 日期：2026-12-08（2026-12-09 补充渲染代码与预览）
+> 日期：2026-12-08（2026-12-09 更新至第二轮主页面设计）
 > 状态：讨论草案，非正式实现基线；不得据此直接施工。
 > 范围：PIR 2.0 管理 Web UI，覆盖电脑、平板、手机；浏览器扩展本体暂不纳入本轮重设计。
 > 关联：[2.0 PRD v0.5](../../PRD2.0/Personal_Icon_Repository_2.0_PRD_v0.5_正式实现基线.md)、[详细实现任务清单](../../tasks/active/Personal_Icon_Repository_2.0_详细实现任务清单_v1.0.md)、[Phase R 管理 UI 复查报告](Phase_R_Management_UI_复查与补齐方案报告.md)。
@@ -18,6 +18,8 @@
 - 【待定】：需进一步讨论或经原型验证，不得由实现者自行定案。
 
 所有状态均不等同于正式实施授权。正式设计确认后，再建立独立实施清单及冻结基线。
+
+【已认可设计原则】每轮先完整核对当前有效的正式 PRD 及相关决策记录，再提取必须展示的信息、操作、输入和状态，合理排列组合已有功能；不得根据旧版 UI、参考网站、原型占位控件或个人猜测增加业务、字段或组件。发现冲突先修正 UI；未确定的业务细节保持待定。已认可布局不重复讨论，只针对冲突或未决细节调整。
 
 ## 2. 视觉与产品方向
 
@@ -53,28 +55,39 @@
 
 综合方向：借鉴成熟图标网站的浏览体验，保留 PIR 自身的本地管理、远程候选、稳定链接与来源管理能力。
 
-## 4. 主页面结构
+## 4. 主页面结构（第二轮方向已认可，细节待定）
 
-【已认可方向】以图标网格为核心，减少常驻管理元素，让主要可视区域用于展示图标。
+【已认可方向】采用顶部全局工具栏、图标操作区、快速筛选区与紧凑图标网格，不设常驻侧栏、手机底部导航栏或大面积标题/介绍区。全局操作与图标操作分开，低频管理入口集中收纳。不同设备复用同一页面与卡片组件。
 
-【建议】使用顶部导航 / 工具栏 + 图标展示区域，不使用大型常驻侧栏。顶部区域可包含站点标识、搜索、添加图标、筛选及必要的全局功能入口。通知、待处理、设置、来源管理等低频入口适当收纳，但不能丢失功能。
+| 区域 | 电脑端 | 平板端 | 手机端 |
+|---|---|---|---|
+| 全局工具栏 | 完整项目名称、主题、通知、待处理、管理菜单 | PIR 简称、主题、通知、待处理、管理菜单 | PIR 简称、管理菜单（收纳其余全局入口） |
+| 图标操作区 | 常驻搜索、高级搜索入口、上传（图标+文字） | 同电脑端 | 常驻搜索、高级搜索入口、上传（加号） |
+| 浏览筛选区 | 来源入口、首字母快捷筛选、当前数量 | 来源入口、首字母收纳 | 来源入口、首字母收纳 |
+| 图标展示区 | 紧凑网格、按需快捷操作 | 同一网格，自适应列数与输入方式 | 同一网格，触屏操作面板 |
+| 低频管理 | 来源管理、回收站、设置等经管理菜单访问 | 同电脑端 | 同一菜单，收纳通知、待处理、主题等 |
 
-普通浏览和搜索建议采用两种页面状态：
+以上为布局及入口位置的认可，不代表入口背后的具体功能、筛选范围、权限、排序及请求规则已经冻结。手动检查等入口须依据正式业务能力核对；不为原型自行新增操作。
 
-- 日常浏览：默认展示已保存的本地图标。
-- 统一搜索：沿用现有 Search、Source / Provider、Candidate 机制，展示本地及远程候选；不为 UI 另建搜索规则，不强制拆成两套结果区。
+### 4.1 第二轮主页面渲染参考
 
-两种状态尽量复用相同的卡片和网格。操作能力根据对象实际状态决定，不得将远程候选误当作已保存的本地图标。
+![第二轮电脑、平板、手机主页面渲染](PIR_Web_UI_原型/页面预览.svg)
 
-具体导航、搜索提交方式、普通 / 高级搜索、筛选位置、首字母筛选、排序、分页或继续加载、上传入口与列表视图是否保留【待定】。
+[打开独立 HTML/CSS/JS 原型源文件](PIR_Web_UI_原型/图标卡片原型.html)（下载后直接用浏览器打开）。第 5.6 节保留同一份完整代码。SVG 是布局视觉参考，不是浏览器实测截图；图标和数量为模拟数据，管理、上传入口仅用于说明位置。
 
-### 4.1 主页面渲染参考（非线框图）
+### 4.2 搜索与筛选专题（下一轮重点，未冻结）
 
-![电脑端图标网格与手机端操作面板的实际 SVG 渲染](PIR_Web_UI_原型/页面预览.svg)
+正式业务规则依据：[PRD v0.5](../../PRD2.0/Personal_Icon_Repository_2.0_PRD_v0.5_正式实现基线.md) 的 Search 输入模型、Local Search、Source Browse、Candidate Materialization、Candidate 分页、加载与补位、Candidate 选择与正式保存；[V1.06](../../PRD2.0/决策记录/决策记录_V1.06.md)、[V1.07](../../PRD2.0/决策记录/决策记录_V1.07.md)、[V1.11](../../PRD2.0/决策记录/决策记录_V1.11.md)。
 
-此处为采用明确颜色、字体、边框、图标、间距和控件的 SVG 渲染参考，并非字符线框。图标为内置示例矢量，不是真实仓库图标。图中工具栏仅覆盖当前已讨论的部分，不代表完整导航定案。
+已核实的业务边界（不是本轮新增决定）：
 
-[打开独立 HTML/CSS/JS 原型源文件](PIR_Web_UI_原型/图标卡片原型.html)（下载后用浏览器打开，无需构建、无需后端）。GitHub Markdown 会过滤自定义样式和脚本，因此文档使用 SVG 直接渲染视觉参考，同时在第 5.6 节保留完整可运行代码；不要将 SVG 预览误认作浏览器截图。后续 UI 实现以明确认可的原型结构和样式为参考，不允许仅凭文字重新发明卡片。
+- Simple Search 接收 raw_input（名称、域名或 URL 等原始输入）；Advanced Search 的第一版核心字段为 name、domain、keywords、description；两者共用唯一 Search Core。不能将高级搜索降格为只有格式或来源筛选的面板。
+- 默认日常浏览以已保存 Local Icon Object 为对象；统一搜索的 Local / Remote Candidate 按后端相关性顺序混合展示，不强制分区，不由 UI 二次排序。
+- UI 使用 Thumbnail + Metadata 展示候选，规格以真实数据为准。远程候选分批物化，物化失败静默淘汰并自动补位；管理端不受插件每页 10 个限制。
+- 只有可枚举 Provider 才提供 Source Browse；查询型 API 与 URL Resolver 不得凭空浏览。来源管理入口不等于所有来源均可浏览。
+- 本地候选复用已有对象，远程候选正式保存成功后才成为 Local Icon Object；不能为尚未保存的远程候选提供虚构稳定链接。
+
+【待定】本地浏览筛选、Source Browse、普通/高级 Search 的交互关系；来源下拉到底作用于何种对象；首字母及格式过滤在哪些状态可用；提交与清空方式、搜索结果数量语义、候选继续加载入口、返回浏览状态、操作与规格展示。不得将旧 UI 或本原型中的模拟筛选当作业务契约。上一轮示意中的格式/匹配字段面板不是高级搜索正式字段定义；本轮原型仅保留已核实四字段的结构预览。
 
 ## 5. 图标卡片
 
@@ -156,7 +169,7 @@
 
 以下 HTML 包含完整 CSS、卡片 DOM、示例 SVG 图标以及原生 JavaScript 交互，与[独立原型](PIR_Web_UI_原型/图标卡片原型.html)内容一致。可复制为 .html 文件直接打开。它是后续迭代的实际代码参考，而非由实现者自行重新设计的线框描述。
 
-已实现的原型行为：响应式网格、深浅主题切换、模拟数据搜索、鼠标悬停与键盘聚焦操作、触摸点击操作面板、详情预览、模拟链接和示例图标下载。重命名与回收站仅演示入口，不修改真实数据；无网络依赖。当前颜色和尺寸仍是可讨论的设计参数，不是正式冻结基线。操作栏出现时示例图标上移并缩小，外框与文字不动；这一细节仍待确认。
+原型覆盖第二轮顶部工具栏、搜索与来源入口、宽屏首字母快捷栏、移动端收纳、响应式图标网格、深浅主题、原有悬停/键盘/触屏卡片操作。高级搜索展示正式 PRD 四个字段，但不执行真实 Search；本地名称、来源、首字母筛选仅为模拟数据交互，不代表正式筛选规则。管理与上传入口为占位反馈。重命名与回收站仅演示入口，不修改真实数据。尺寸与具体操作细节未冻结；不接后端。
 
 ```html
 <!doctype html>
@@ -164,7 +177,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PIR · 图标卡片交互原型</title>
+<title>PIR · 第二轮主页面原型</title>
 <style>
 :root { --bg:#f7f8fa;--surface:#ffffff;--border:#e4e7eb;--text:#1f2937;--muted:#64748b;--accent:#5278a3;--hover:#eef2f6; color-scheme:light; }
 :root[data-theme="dark"] { --bg:#141517;--surface:#202226;--border:#34373d;--text:#e5e7eb;--muted:#9ca3af;--accent:#7c9ec5;--hover:#2b3037; color-scheme:dark; }
@@ -228,14 +241,49 @@ dialog::backdrop { background:rgb(0 0 0 / .28); }
   dialog::before { content:""; display:block; width:32px; height:4px; background:var(--border); border-radius:4px; margin:0 auto 12px; }
 }
 @media(prefers-reduced-motion:reduce){ * { transition:none!important; } }
+
+/* 第二轮主页面布局；筛选行为只用于原型验证，尚非 Search 契约。 */
+.topbar {gap:8px;}
+.brand-mark {display:grid;place-items:center;width:28px;height:28px;flex:none;background:#5278a3;color:white;border-radius:6px;}
+.brand {min-width:0;}
+.brand-short,.mobile-menu {display:none;}
+.desktop-menu,.mobile-menu {line-height:0;}
+.toolbar,.browse-bar {display:flex;align-items:center;gap:8px;}
+.toolbar .search {flex:1;min-width:0;padding:0 0 0 12px;height:36px;}
+.search-submit {height:34px;width:36px;flex:none;display:grid;place-items:center;border:0;border-left:1px solid var(--border);background:transparent;border-radius:0 6px 6px 0;}
+.toolbar .icon-button {flex:none;}
+.upload-button {display:flex;align-items:center;justify-content:center;gap:5px;flex:none;height:36px;padding:0 12px;border:0;border-radius:7px;background:#5278a3;color:white;}
+.browse-bar {margin:12px 0 8px;justify-content:space-between;}
+.browse-bar select,.prototype-form select {height:34px;max-width:100%;background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:0 8px;font:inherit;}
+.browse-bar .count {margin:0;text-align:right;}
+.letter-bar {display:flex;flex-wrap:wrap;gap:3px;margin:0 0 10px;}
+.letter-bar button {padding:3px 6px;min-width:22px;border:0;border-radius:4px;background:transparent;color:var(--muted);font-size:12px;}
+.letter-bar button[aria-pressed="true"] {background:var(--hover);color:var(--text);font-weight:600;}
+.sr-only {position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0;}
+.empty {padding:24px 0;text-align:center;color:var(--muted);}
+.prototype-form {display:grid;gap:10px;padding:12px 0 0;}
+.prototype-form label {display:grid;gap:4px;font-size:13px;}
+.prototype-form input {height:36px;padding:0 8px;background:var(--surface);border:1px solid var(--border);border-radius:6px;width:100%;}
+.prototype-note {font-size:12px;color:var(--muted);margin:0;}
+.dialog-footer {display:flex;justify-content:flex-end;gap:8px;}
+.dialog-footer button {border:1px solid var(--border);border-radius:6px;background:var(--surface);padding:7px 12px;}
+.dialog-footer button.primary {background:#5278a3;color:white;border-color:#5278a3;}
+@media(max-width:899px){.brand-full,.letter-bar{display:none;}.brand-short{display:inline;}}
+@media(min-width:900px){.compact-letter{display:none!important;}}
+@media(max-width:599px){.wide-action,.desktop-menu,.upload-button span{display:none;}.mobile-menu{display:inline;}.upload-button{width:36px;padding:0;}.topbar{gap:6px;}.browse-bar select{max-width:60%;}.count{font-size:11px;}}
 </style>
 </head>
 <body>
-<header><strong>Personal Icon Repository</strong><button type="button" class="icon-button" id="theme" aria-label="切换深浅主题"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 15A9 9 0 0 1 9 4 9 9 0 1 0 20 15Z"/></svg></button></header>
+<header class="topbar"><span class="brand-mark"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><circle cx="17" cy="7" r="4"/><path d="m7 14 4 7H3l4-7ZM14 14h7v7h-7z"/></svg></span><strong class="brand"><span class="brand-full">Personal Icon Repository</span><span class="brand-short">PIR</span></strong><button type="button" id="theme" class="icon-button wide-action" title="切换主题" aria-label="切换主题"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 15A9 9 0 0 1 9 4 9 9 0 1 0 20 15Z"/></svg></button><button type="button" id="notifications" class="icon-button wide-action" title="通知中心" aria-label="通知中心"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg></button><button type="button" id="pending" class="icon-button wide-action" title="待处理中心" aria-label="待处理中心"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 13 6 5h12l3 8v6H3zM3 13h5l2 3h4l2-3h5"/></svg></button><button type="button" id="manage" class="icon-button manage-button" title="管理菜单" aria-label="管理菜单" aria-haspopup="dialog"><span class="desktop-menu"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/></svg></span><span class="mobile-menu"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></span></button></header>
 <main>
-  <h1>我的图标</h1>
-  <label class="search"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="m15 15 5 5"/></svg><input type="search" id="search" placeholder="搜索图标…" aria-label="搜索图标"></label>
-  <p class="count" id="count">9 个图标 · 模拟数据</p>
+  <div class="toolbar">
+    <form id="search-form" class="search" role="search"><input type="search" id="search" placeholder="搜索名称、域名或 URL…" aria-label="搜索图标"><button type="submit" class="search-submit" aria-label="搜索"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="m15 15 5 5"/></svg></button></form>
+    <button type="button" id="advanced" class="icon-button " title="高级搜索（待细化）" aria-label="高级搜索（待细化）"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="8" cy="6" r="2" fill="var(--surface)"/><circle cx="16" cy="12" r="2" fill="var(--surface)"/><circle cx="10" cy="18" r="2" fill="var(--surface)"/></svg></button>
+    <button type="button" id="upload" class="upload-button" aria-label="上传图标"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>上传</span></button>
+  </div>
+  <div class="browse-bar"><label class="sr-only" for="source-filter">来源筛选</label><select id="source-filter"><option value="">全部来源</option><option>Dashboard Icons</option><option>HD-Icons</option><option>Iconify</option><option>本地上传</option><option>favicon.vip</option></select><p class="count" id="count">9 个图标 · 模拟数据</p></div>
+  <div class="letter-bar" role="group" aria-label="首字母筛选（原型）"><button type="button" data-letter="" aria-pressed="true">全部</button><button type="button" data-letter="A" aria-pressed="false">A</button><button type="button" data-letter="B" aria-pressed="false">B</button><button type="button" data-letter="C" aria-pressed="false">C</button><button type="button" data-letter="D" aria-pressed="false">D</button><button type="button" data-letter="E" aria-pressed="false">E</button><button type="button" data-letter="F" aria-pressed="false">F</button><button type="button" data-letter="G" aria-pressed="false">G</button><button type="button" data-letter="H" aria-pressed="false">H</button><button type="button" data-letter="I" aria-pressed="false">I</button><button type="button" data-letter="J" aria-pressed="false">J</button><button type="button" data-letter="K" aria-pressed="false">K</button><button type="button" data-letter="L" aria-pressed="false">L</button><button type="button" data-letter="M" aria-pressed="false">M</button><button type="button" data-letter="N" aria-pressed="false">N</button><button type="button" data-letter="O" aria-pressed="false">O</button><button type="button" data-letter="P" aria-pressed="false">P</button><button type="button" data-letter="Q" aria-pressed="false">Q</button><button type="button" data-letter="R" aria-pressed="false">R</button><button type="button" data-letter="S" aria-pressed="false">S</button><button type="button" data-letter="T" aria-pressed="false">T</button><button type="button" data-letter="U" aria-pressed="false">U</button><button type="button" data-letter="V" aria-pressed="false">V</button><button type="button" data-letter="W" aria-pressed="false">W</button><button type="button" data-letter="X" aria-pressed="false">X</button><button type="button" data-letter="Y" aria-pressed="false">Y</button><button type="button" data-letter="Z" aria-pressed="false">Z</button><button type="button" data-letter="#" aria-pressed="false">#</button></div>
+  <p id="empty" hidden class="empty">没有符合示例条件的图标。</p>
   <section class="icon-grid" aria-label="图标列表">
   <article class="icon-card" data-index="0">
     <button class="card-body" type="button" aria-label="查看 docker.svg" aria-haspopup="dialog">
@@ -359,6 +407,9 @@ dialog::backdrop { background:rgb(0 0 0 / .28); }
   </div>
   <div id="feedback" role="status"></div>
 </dialog>
+<dialog id="manage-dialog" aria-labelledby="manage-title"><div class="sheet-head"><div><strong id="manage-title">管理</strong><small>布局原型 · 非真实管理入口</small></div><button class="icon-button" type="button" data-close="manage-dialog" aria-label="关闭"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div><div class="sheet-actions"><button type="button" data-entry="来源管理">来源管理</button><button type="button" data-entry="通知中心">通知中心</button><button type="button" data-entry="待处理中心">待处理中心</button><button type="button" data-entry="回收站">回收站</button><button type="button" data-entry="手动检查">手动检查</button><button type="button" data-entry="系统设置">系统设置</button><button type="button" data-entry="切换主题">切换主题</button></div><p class="prototype-note" id="manage-feedback" role="status"></p></dialog>
+<dialog id="advanced-dialog" aria-labelledby="advanced-title"><div class="sheet-head"><div><strong id="advanced-title">高级搜索</strong><small>字段依据正式 PRD，交互待细化</small></div><button class="icon-button" type="button" data-close="advanced-dialog" aria-label="关闭"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div><form id="advanced-form" class="prototype-form"><label>名称<input name="name"></label><label>域名<input name="domain"></label><label>关键词<input name="keywords"></label><label>描述<input name="description"></label><label class="compact-letter">首字母（本地浏览筛选示意，不是 Search 字段）<select id="compact-letter"><option value="">全部</option><option value="A">A</option><option value="B">B</option><option value="C">C</option><option value="D">D</option><option value="E">E</option><option value="F">F</option><option value="G">G</option><option value="H">H</option><option value="I">I</option><option value="J">J</option><option value="K">K</option><option value="L">L</option><option value="M">M</option><option value="N">N</option><option value="O">O</option><option value="P">P</option><option value="Q">Q</option><option value="R">R</option><option value="S">S</option><option value="T">T</option><option value="U">U</option><option value="V">V</option><option value="W">W</option><option value="X">X</option><option value="Y">Y</option><option value="Z">Z</option><option value="#">#</option></select></label><p class="prototype-note">当前仅演示结构，未实现真实统一 Search；筛选与搜索关系待专题核对。</p><div class="dialog-footer"><button type="reset">重置</button><button type="submit" class="primary">完成</button></div></form></dialog>
+<dialog id="notice-dialog" aria-labelledby="notice-title"><div class="sheet-head"><div><strong id="notice-title"></strong><small>入口位置示意，业务界面尚未设计。</small></div><button class="icon-button" type="button" data-close="notice-dialog" aria-label="关闭"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div></dialog>
 <script>
 const cards=[...document.querySelectorAll(".icon-card")];
 const sheet=document.querySelector("#sheet");
@@ -370,11 +421,37 @@ document.addEventListener("keydown",()=>{inputType="keyboard";},true);
 document.querySelector("#theme").addEventListener("click",()=>{
   document.documentElement.dataset.theme=document.documentElement.dataset.theme==="dark"?"light":"dark";
 });
-document.querySelector("#search").addEventListener("input",e=>{
-  const q=e.target.value.toLowerCase().trim();
-  cards.forEach(c=>{c.hidden=!c.textContent.toLowerCase().includes(q);});
-  document.querySelector("#count").textContent=cards.filter(c=>!c.hidden).length+" 个图标 · 模拟数据";
-});
+let demoQuery="",demoLetter="";
+const sourceFilter=document.querySelector("#source-filter");
+const compactLetter=document.querySelector("#compact-letter");
+function applyDemoBrowse(){
+  cards.forEach(c=>{
+    const name=c.querySelector(".filename").textContent;
+    const source=c.querySelector(".source").textContent;
+    const initial=name[0].toUpperCase();
+    c.hidden=!(name.toLowerCase().includes(demoQuery)&&(!sourceFilter.value||source===sourceFilter.value)&&(!demoLetter||(demoLetter==="#"?!/^[A-Z]$/.test(initial):initial===demoLetter)));
+  });
+  const count=cards.filter(c=>!c.hidden).length;
+  document.querySelector("#count").textContent=count+" 个图标 · 模拟数据";
+  document.querySelector("#empty").hidden=count!==0;
+  document.querySelectorAll("[data-letter]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.letter===demoLetter)));
+  compactLetter.value=demoLetter;
+}
+document.querySelector("#search-form").addEventListener("submit",e=>{e.preventDefault();demoQuery=document.querySelector("#search").value.toLowerCase().trim();applyDemoBrowse();});
+document.querySelector("#search").addEventListener("input",e=>{if(!e.target.value){demoQuery="";applyDemoBrowse();}});
+sourceFilter.addEventListener("change",applyDemoBrowse);
+document.querySelectorAll("[data-letter]").forEach(b=>b.addEventListener("click",()=>{demoLetter=b.dataset.letter;applyDemoBrowse();}));
+compactLetter.addEventListener("change",()=>{demoLetter=compactLetter.value;applyDemoBrowse();});
+const manageDialog=document.querySelector("#manage-dialog"),advancedDialog=document.querySelector("#advanced-dialog"),noticeDialog=document.querySelector("#notice-dialog");
+function showNotice(label){document.querySelector("#notice-title").textContent=label;noticeDialog.showModal();}
+document.querySelector("#manage").addEventListener("click",()=>{document.querySelector("#manage-feedback").textContent="";manageDialog.showModal();});
+document.querySelector("#advanced").addEventListener("click",()=>advancedDialog.showModal());
+document.querySelector("#advanced-form").addEventListener("submit",e=>{e.preventDefault();advancedDialog.close();});
+document.querySelector("#advanced-form").addEventListener("reset",()=>{demoLetter="";applyDemoBrowse();});
+document.querySelectorAll("[data-close]").forEach(b=>b.addEventListener("click",()=>document.getElementById(b.dataset.close).close()));
+document.querySelectorAll("[data-entry]").forEach(b=>b.addEventListener("click",()=>{if(b.dataset.entry==="切换主题"){document.querySelector("#theme").click();manageDialog.close();}else{manageDialog.close();showNotice(b.dataset.entry);}}));
+[["notifications","通知中心"],["pending","待处理中心"],["upload","上传图标"]].forEach(([id,label])=>document.getElementById(id).addEventListener("click",()=>showNotice(label)));
+
 function openSheet(card,showDetail=false){
   current=card; trigger=document.activeElement;
   document.querySelector("#sheet-name").textContent=card.querySelector(".filename").textContent;
@@ -470,7 +547,7 @@ UI 表现层（模板 / 样式 / 组件 / 响应式）
 6. 禁止通过删除、修改或擅自重建视觉基准来掩盖未授权的界面变化。
 7. 视觉回归测试应区分数据正常变化与 UI 结构变化，避免不必要的测试复杂度。
 
-以上是规则草案；本次不修改 AGENTS.md，也不建立测试基准或实施清单。
+相关严格约束已登记在 [AGENTS.md](../../../AGENTS.md) 末尾，待用户明确冻结整套 UI 设计及原型后生效。本次不建立测试基准或实施清单。
 
 ## 9. 后续讨论及实施顺序【建议】
 
@@ -487,7 +564,8 @@ UI 表现层（模板 / 样式 / 组件 / 响应式）
 - [ ] 平板 / 手机点击卡片后的操作面板或详情形式及其操作顺序。
 - [ ] 远程候选与本地图标的操作差异，以及实际文件名 / 来源显示边界。
 - [ ] 卡片尺寸、网格列数、响应式断点、触控尺寸及长名称处理。
-- [ ] 主页面工具栏、导航、搜索与筛选的详细交互。
+- [x] 第二轮主页面总体布局、导航位置和三端收纳方向（仅方向认可，非实施完成）。
+- [ ] 基于正式 PRD 与相关决策记录专题核对搜索、筛选、Source Browse、Candidate 展示及加载的详细交互。
 - [ ] 全局视觉变量、浅色 / 深色主题及通用组件规范。
 - [ ] 其余页面、弹层、状态和错误反馈的设计。
 - [ ] UI 代码隔离边界、原型交付形式及视觉回归验收规范。
