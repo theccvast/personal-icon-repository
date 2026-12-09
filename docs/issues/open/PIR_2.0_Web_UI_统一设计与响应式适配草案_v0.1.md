@@ -1,8 +1,8 @@
 # PIR 2.0 Web UI 统一设计与响应式适配草案 v0.1
 
 > 文档角色：开放问题 / 后续设计方案（issues/open）
-> 日期：2026-12-08（2026-12-09 更新至第十三轮全局视觉规范与响应式设计）
-> 状态：讨论草案；第十三轮全局视觉规范提案待用户审阅，非正式实现基线，不得据此直接施工。
+> 日期：2026-12-08（2026-12-09 更新至第十三轮整体设计审阅第二轮修正）
+> 状态：讨论草案；第十三轮整体设计与原型待用户验收。正式实现基线仍待确认。
 > 范围：PIR 2.0 管理 Web UI，覆盖电脑、平板、手机；浏览器扩展本体暂不纳入本轮重设计。
 > 关联：[2.0 PRD v0.5](../../PRD2.0/Personal_Icon_Repository_2.0_PRD_v0.5_正式实现基线.md)、[详细实现任务清单](../../tasks/active/Personal_Icon_Repository_2.0_详细实现任务清单_v1.0.md)、[Phase R 管理 UI 复查报告](Phase_R_Management_UI_复查与补齐方案报告.md)。
 
@@ -427,10 +427,39 @@
   --shadow-card: 0 1px 2px rgb(0 0 0 / 0.24);
   --shadow-dialog: 0 14px 40px rgb(0 0 0 / 0.42);
 }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--bg); color:var(--text); font:var(--font-base)/1.5 var(--font-ui); }
+button,input { font:inherit; color:inherit; }
+button { cursor:pointer; }
+button:focus-visible,input:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+header { display:flex; gap:12px; align-items:center; padding:12px 20px; background:var(--surface); border-bottom:1px solid var(--border); }
+header strong { flex:1; }
+.icon-button { display:grid; place-items:center; width:36px; height:36px; border:1px solid var(--border); border-radius:7px; background:var(--surface); }
+main { max-width:1440px; padding:20px; margin:auto; }
+h1 { font-size:19px; margin:0 0 12px; font-weight:600; }
+.search { display:flex; align-items:center; gap:8px; background:var(--surface); border:1px solid var(--border); border-radius:7px; padding:8px 12px; }
+.search input { width:100%; min-width:0; border:0; background:transparent; outline:none; }
+.count { color:var(--muted); margin:14px 0 9px; font-size:12px; }
+.icon-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(120px,1fr)); gap:10px; }
+.icon-card { position:relative; height:122px; min-width:0; border:1px solid var(--border); border-radius:var(--radius-card); background:var(--surface); overflow:hidden; }
+.card-body { display:flex; flex-direction:column; align-items:center; width:100%; height:100%; padding:8px 6px; gap:2px; border:0; background:transparent; text-align:center; }
+.icon-preview { height:76px; width:100%; display:grid; place-items:center; }
+.icon-preview svg { width:48px; height:48px; transition:transform .12s ease; }
+.filename,.source { display:block; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.filename { font-size:13px; font-weight:500; line-height:18px; }
+.source { font-size:11px; color:var(--muted); line-height:15px; }
+.card-actions { position:absolute; display:flex; justify-content:space-evenly; align-items:center; gap:2px; left:8px; right:8px; top:54px; height:30px; border-radius:6px; background:var(--hover); opacity:0; visibility:hidden; pointer-events:none; }
+.card-actions button { display:grid; place-items:center; min-width:30px; height:28px; padding:0; border:0; border-radius:4px; background:transparent; }
+.card-actions button:hover { background:var(--surface); }
+@media (any-hover:hover) and (any-pointer:fine) {
+  .icon-card:hover { border-color:var(--accent); }
+  .icon-card:hover .card-actions { opacity:1; visibility:visible; pointer-events:auto; }
+  .icon-card:has(.card-actions):hover .icon-preview svg { transform:translateY(-11px) scale(.82); }
+}
 /* 键盘访问独立于设备类型；触屏点击不要求先显示操作栏。 */
 .icon-card:has(:focus-visible),.icon-card:has(.card-actions:focus-within) { border-color:var(--accent); }
 .icon-card:has(:focus-visible) .card-actions,.icon-card:has(.card-actions:focus-within) .card-actions { opacity:1; visibility:visible; pointer-events:auto; }
-.icon-card:has(:focus-visible) .icon-preview svg,.icon-card:has(.card-actions:focus-within) .icon-preview svg { transform:translateY(-11px) scale(.82); }
+.icon-card:has(.card-actions):has(:focus-visible) .icon-preview svg,.icon-card:has(.card-actions:focus-within) .icon-preview svg { transform:translateY(-11px) scale(.82); }
 .icon-card[hidden] { display:none; }
 dialog { width:min(380px,calc(100% - 32px)); max-height:90dvh; padding:16px; border:1px solid var(--border); border-radius:12px; background:var(--surface); color:var(--text); }
 dialog::backdrop { background:rgb(0 0 0 / .28); }
@@ -450,7 +479,6 @@ dialog::backdrop { background:rgb(0 0 0 / .28); }
   header { padding:10px 12px; }
   main { padding:12px; }
   .icon-grid { grid-template-columns:repeat(auto-fill,minmax(96px,1fr)); gap:8px; }
-  .icon-card { height:116px; }
   .icon-preview { height:70px; }
   .card-actions { top:48px; }
   .filename { font-size:12px; }
@@ -569,9 +597,9 @@ dialog::backdrop { background:rgb(0 0 0 / .28); }
 @media(max-width:599px){.source-list{padding:0 9px;}.source-row-demo{gap:8px;}.source-control{gap:5px;}.source-type-icon{width:30px;height:30px;}}
 
 /* 第六轮：回收站卡片复用预览和按需操作区，附加必要的时间与状态。 */
-.trash-card{height:166px;}
+.trash-card{height:auto;display:flex;flex-direction:column;}
 .trash-card .card-body{height:122px;}
-.trash-meta{position:absolute;bottom:0;left:6px;right:6px;height:42px;border-top:1px solid var(--border);display:grid;place-content:center;text-align:center;gap:1px;color:var(--muted);font-size:11px;}
+.trash-meta{min-height:42px;margin:auto 6px 0;padding:3px 0;border-top:1px solid var(--border);display:grid;place-content:center;text-align:center;gap:1px;color:var(--muted);font-size:11px;}
 .trash-meta .expired{color:var(--color-danger);}
 .trash-meta .missing{color:var(--color-warning);}
 .trash-card .card-actions .danger{color:var(--color-danger);}
@@ -583,7 +611,7 @@ dialog::backdrop { background:rgb(0 0 0 / .28); }
 .trash-confirm-text{font-size:13px;overflow-wrap:anywhere;}
 .trash-confirm-note{color:var(--muted);font-size:12px;}
 #trash-confirm-submit.danger{background:var(--color-danger-solid);color:var(--color-on-accent);border-color:var(--color-danger-solid);}
-@media(max-width:599px){.trash-card{height:160px;}.trash-card .card-body{height:116px;}.trash-clear{font-size:12px;} .trash-meta{font-size:11px;}}
+@media(max-width:599px){.trash-card .card-body{height:116px;}.trash-clear{font-size:12px;} .trash-meta{font-size:11px;}}
 
 /* 第七轮：待处理中心。沿用统一列表、操作面板与反馈，不新增业务状态。 */
 .pending-page-head{display:flex;align-items:center;gap:12px;margin-bottom:6px;}
@@ -625,13 +653,13 @@ dialog::backdrop { background:rgb(0 0 0 / .28); }
 .pending-action-list button.danger{color:var(--color-danger);}
 .pending-inline-error{padding:10px 12px;border:1px solid var(--color-warning-border);border-radius:7px;background:var(--hover);font-size:12px;color:var(--color-warning);}
 .pending-search-row{display:flex;gap:8px;}
-.pending-search-row input,.pending-upload-row input[type=text]{min-width:0;flex:1;border:1px solid var(--border);border-radius:6px;background:var(--surface);padding:8px 10px;}
-.pending-candidate-list{display:grid;gap:7px;}
-.pending-candidate{display:flex;align-items:center;gap:10px;padding:10px;border:1px solid var(--border);border-radius:7px;background:var(--surface);text-align:left;}
-.pending-candidate[aria-pressed=true]{border-color:var(--accent);background:var(--hover);}
-.pending-candidate:disabled{opacity:.45;cursor:not-allowed;}
-.pending-candidate span{display:grid;gap:2px;min-width:0;flex:1;}
-.pending-candidate small{font-size:11px;color:var(--muted);}
+.pending-search-row input,.pending-file-field input[type=text]{min-width:0;flex:1;border:1px solid var(--border);border-radius:6px;background:var(--surface);padding:8px 10px;}
+#pending-dialog .pending-candidate-list{grid-template-columns:repeat(auto-fill,minmax(96px,1fr));}
+.pending-candidate .card-body[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--accent);border-radius:inherit;background:var(--hover);}
+.pending-candidate:has(.card-body[aria-pressed=true]){border-color:var(--accent);}
+.pending-file-field{display:grid;gap:6px;min-width:0;}
+.pending-file-field input{width:100%;min-width:0;}
+.pending-file-field small{overflow-wrap:anywhere;}
 .pending-dialog-footer{display:flex;justify-content:flex-end;gap:8px;padding-top:10px;border-top:1px solid var(--border);}
 .pending-note{font-size:12px;color:var(--muted);line-height:1.55;}
 @media(max-width:599px){
@@ -685,11 +713,11 @@ dialog::backdrop { background:rgb(0 0 0 / .28); }
 .check-group-head summary{cursor:pointer;text-align:right;}
 .check-group-head code{display:block;padding:6px 0;user-select:all;}
 .duplicate-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px;}
-.duplicate-card{height:auto;min-height:174px;display:flex;flex-direction:column;align-items:stretch;padding:6px;gap:5px;}
+.icon-card.duplicate-card{height:auto;min-height:174px;display:flex;flex-direction:column;align-items:stretch;padding:6px;gap:5px;}
 .duplicate-card .card-body{height:112px;width:100%;position:relative;}
 .duplicate-card .icon-preview svg{width:48px;height:48px;}
 .duplicate-card .duplicate-spec{font-size:11px;color:var(--muted);text-align:center;min-height:15px;}
-.duplicate-card .duplicate-buttons{display:flex;justify-content:space-evenly;border-top:1px solid var(--border);padding-top:3px;}
+.duplicate-card .duplicate-buttons{display:flex;flex-wrap:wrap;justify-content:space-evenly;border-top:1px solid var(--border);padding-top:3px;}
 .duplicate-card .duplicate-buttons button{font-size:11px;border:0;background:transparent;padding:6px 4px;}
 .duplicate-card .duplicate-buttons .danger{color:var(--color-danger);}
 .check-result-head{display:flex;align-items:center;justify-content:space-between;gap:8px;}
@@ -788,7 +816,7 @@ h1,.source-page-head h1,.pending-page-head h1 { font-size:var(--font-xl); line-h
 .icon-card .filename { font-size:var(--font-sm); line-height:18px; }
 .icon-card .source { font-size:var(--font-2xs); line-height:15px; }
 .icon-button { width:36px; height:36px; border-radius:var(--radius-control); }
-.upload-button,.small-button,.pending-button,.trash-clear { min-height:var(--height-control); border-radius:var(--radius-control); }
+.upload-button,.small-button,.pending-button,.trash-clear,.dialog-footer button,.detail-footer button,.detail-link button,.pending-action-list button { min-height:var(--height-control); border-radius:var(--radius-control); }
 .upload-button { background:var(--accent); color:var(--color-on-accent); }
 .primary,.dialog-footer button.primary,.detail-footer .primary,.pending-button.primary { background:var(--accent); border-color:var(--accent); color:var(--color-on-accent); }
 .danger,.dialog-footer button.danger,#trash-confirm-submit.danger,#duplicate-confirm-submit { color:var(--color-danger); }
@@ -810,9 +838,10 @@ dialog { border-radius:var(--radius-dialog); box-shadow:var(--shadow-dialog); ma
 .notification-tabs { border-radius:var(--radius-control); }
 .notification-tabs button { min-height:32px; border-radius:var(--radius-control); }
 .notification-row[data-unread=true] .notification-dot { background:var(--accent); }
-.trash-meta .expired,.trash-card .card-actions .danger,.trash-clear,.inline-error,.source-menu .danger,.pending-button.danger,.pending-action-list button.danger,.duplicate-card .duplicate-buttons .danger,.auth-inline-error { color:var(--color-danger); }
+.trash-meta .expired,.trash-card .card-actions .danger,.trash-clear,.inline-error,.source-menu .danger,.pending-button.danger:not(.primary),.pending-action-list button.danger,.duplicate-card .duplicate-buttons .danger,.auth-inline-error { color:var(--color-danger); }
 .trash-meta .missing,.pending-row-info .pending-error,.pending-inline-error,.settings-warning { color:var(--color-warning); }
 .pending-inline-error { border-color:var(--color-warning-border); }
+.pending-dialog-footer button.danger { background:var(--color-danger-solid); border-color:var(--color-danger-solid); color:var(--color-danger-on-solid); }
 .settings-field input[aria-invalid=true],.settings-number[aria-invalid=true] { border-color:var(--color-danger); }
 .auth-screen { min-height:100vh; min-height:100dvh; }
 @media(max-width:1023px) {
@@ -832,7 +861,7 @@ dialog { border-radius:var(--radius-dialog); box-shadow:var(--shadow-dialog); ma
   header { min-height:48px; padding:10px 12px; gap:6px; }
   main { padding:12px 12px 32px; }
   .icon-grid { grid-template-columns:repeat(auto-fill,minmax(96px,1fr)); gap:8px; }
-  .icon-card { height:116px; }
+  .icon-card:where(:not(.trash-card,.duplicate-card)) { height:116px; }
   .icon-preview { height:70px; }
   .source-page-head { gap:8px; }
   .source-page-head h1,.pending-page-head h1 { font-size:17px; }
@@ -878,7 +907,7 @@ dialog { border-radius:var(--radius-dialog); box-shadow:var(--shadow-dialog); ma
   <label>名称<input id="advanced-name" name="name" placeholder="例如 docker"></label><label>域名<input id="advanced-domain" name="domain" placeholder="例如 docker.com"></label><label>关键词<input id="advanced-keywords" name="keywords" placeholder="以空格或逗号分隔"></label><label>描述<input id="advanced-description" name="description" placeholder="补充目标描述"></label>
   <div class="advanced-footer"><button type="button" class="small-button" id="advanced-clear">清空条件</button></div></div>
   </form>
-  <div class="browse-bar" id="local-browse-bar"><label class="sr-only" for="source-filter">来源筛选</label><select id="source-filter"><option value="">全部来源</option><option>Dashboard Icons</option><option>HD-Icons</option><option>Iconify</option><option>本地上传</option><option>favicon.vip</option></select><label class="compact-letter"><span class="sr-only">首字母</span><select id="compact-letter"><option value="">全部字母</option><option value="A">A</option><option value="B">B</option><option value="C">C</option><option value="D">D</option><option value="E">E</option><option value="F">F</option><option value="G">G</option><option value="H">H</option><option value="I">I</option><option value="J">J</option><option value="K">K</option><option value="L">L</option><option value="M">M</option><option value="N">N</option><option value="O">O</option><option value="P">P</option><option value="Q">Q</option><option value="R">R</option><option value="S">S</option><option value="T">T</option><option value="U">U</option><option value="V">V</option><option value="W">W</option><option value="X">X</option><option value="Y">Y</option><option value="Z">Z</option></select></label><p class="count" id="count">9 个图标 · 模拟数据</p></div>
+  <div class="browse-bar" id="local-browse-bar"><label class="sr-only" for="source-filter">来源筛选</label><select id="source-filter"><option value="">全部来源</option><option>Dashboard Icons</option><option>HD-Icons</option><option>Iconify</option><option>favicon.vip</option></select><label class="compact-letter"><span class="sr-only">首字母</span><select id="compact-letter"><option value="">全部字母</option><option value="A">A</option><option value="B">B</option><option value="C">C</option><option value="D">D</option><option value="E">E</option><option value="F">F</option><option value="G">G</option><option value="H">H</option><option value="I">I</option><option value="J">J</option><option value="K">K</option><option value="L">L</option><option value="M">M</option><option value="N">N</option><option value="O">O</option><option value="P">P</option><option value="Q">Q</option><option value="R">R</option><option value="S">S</option><option value="T">T</option><option value="U">U</option><option value="V">V</option><option value="W">W</option><option value="X">X</option><option value="Y">Y</option><option value="Z">Z</option></select></label><p class="count" id="count">9 个图标 · 模拟数据</p></div>
   <div class="letter-bar" role="group" aria-label="首字母筛选（原型）"><button type="button" data-letter="" aria-pressed="true">全部</button><button type="button" data-letter="A" aria-pressed="false">A</button><button type="button" data-letter="B" aria-pressed="false">B</button><button type="button" data-letter="C" aria-pressed="false">C</button><button type="button" data-letter="D" aria-pressed="false">D</button><button type="button" data-letter="E" aria-pressed="false">E</button><button type="button" data-letter="F" aria-pressed="false">F</button><button type="button" data-letter="G" aria-pressed="false">G</button><button type="button" data-letter="H" aria-pressed="false">H</button><button type="button" data-letter="I" aria-pressed="false">I</button><button type="button" data-letter="J" aria-pressed="false">J</button><button type="button" data-letter="K" aria-pressed="false">K</button><button type="button" data-letter="L" aria-pressed="false">L</button><button type="button" data-letter="M" aria-pressed="false">M</button><button type="button" data-letter="N" aria-pressed="false">N</button><button type="button" data-letter="O" aria-pressed="false">O</button><button type="button" data-letter="P" aria-pressed="false">P</button><button type="button" data-letter="Q" aria-pressed="false">Q</button><button type="button" data-letter="R" aria-pressed="false">R</button><button type="button" data-letter="S" aria-pressed="false">S</button><button type="button" data-letter="T" aria-pressed="false">T</button><button type="button" data-letter="U" aria-pressed="false">U</button><button type="button" data-letter="V" aria-pressed="false">V</button><button type="button" data-letter="W" aria-pressed="false">W</button><button type="button" data-letter="X" aria-pressed="false">X</button><button type="button" data-letter="Y" aria-pressed="false">Y</button><button type="button" data-letter="Z" aria-pressed="false">Z</button></div>
   <p id="empty" hidden class="empty">没有符合条件的本地图标。</p><div id="local-empty-actions" class="gallery-pagination" hidden><button type="button" id="local-clear-filters" class="small-button">清除筛选</button></div>
   <div id="search-state" class="browse-bar" hidden><button type="button" id="return-browse" class="back-button">← 返回仓库</button><span id="search-label" class="search-label"></span><span id="candidate-count" class="count"></span></div><p class="prototype-note" id="search-status" role="status"></p><section class="icon-grid" aria-label="图标列表">
@@ -1170,7 +1199,7 @@ dialog { border-radius:var(--radius-dialog); box-shadow:var(--shadow-dialog); ma
 <p class="inline-error" id="overwrite-note" hidden>覆盖将替换已有图标内容，原 Icon ID 与稳定链接保持不变。</p>
 <div class="dialog-footer"><button type="button" data-close="edit-dialog">取消</button><button class="primary" type="submit" id="edit-submit">保存</button></div>
 </form></dialog>
-<dialog class="operation-dialog" id="saved-dialog" aria-labelledby="saved-title"><div class="sheet-head"><div><strong id="saved-title">操作结果</strong></div><button type="button" class="icon-button" data-close="saved-dialog" aria-label="关闭">×</button></div><div class="success-panel"><strong>✓ 图标已保存（模拟）</strong><p id="saved-name"></p><p>候选组已关闭；未修改真实数据。</p></div><div class="dialog-footer"><button type="button" data-close="saved-dialog">返回仓库</button><button type="button" class="primary" id="saved-copy">复制链接</button></div><p class="prototype-note" id="saved-feedback" role="status"></p></dialog>
+<dialog class="operation-dialog" id="saved-dialog" aria-labelledby="saved-title"><div class="sheet-head"><div><strong id="saved-title">操作结果</strong></div><button type="button" class="icon-button" data-close="saved-dialog" aria-label="关闭">×</button></div><div class="success-panel"><strong>✓ 图标已保存（模拟）</strong><p id="saved-name"></p><p id="saved-note"></p></div><div class="dialog-footer"><button type="button" data-close="saved-dialog">返回仓库</button><button type="button" class="primary" id="saved-copy">复制链接</button></div><p class="prototype-note" id="saved-feedback" role="status"></p></dialog>
 <dialog class="operation-dialog" id="upload-dialog" aria-labelledby="upload-title">
 <div class="sheet-head"><div><strong id="upload-title">上传图标</strong></div><button type="button" class="icon-button" data-close="upload-dialog" aria-label="关闭">×</button></div>
 <div class="upload-tabs" role="group" aria-label="上传方式"><button type="button" data-tab="file" aria-pressed="true">本地上传</button><button type="button" data-tab="url" aria-pressed="false">链接导入</button></div>
@@ -1185,6 +1214,84 @@ const demoSettingsDefaults={theme_mode:"system",default_id_link_include_extensio
 let demoSettings={...demoSettingsDefaults},demoSettingsDraft={...demoSettingsDefaults};
 let demoAccess={enabled:false,has_password:false},demoAccessEnabled=false;
 const cards=[...document.querySelectorAll(".icon-card")];
+const localCardTemplate=cards.find(card=>card.dataset.origin==="local").cloneNode(true);
+const demoAssets=new WeakMap();
+const demoFixtureSpecs=new Map([
+ ["docker.png",{format:"PNG",bytes:19046,width:512,height:512}],
+ ["docker.svg",{format:"SVG",bytes:2458}],
+ ["docker-dark.svg",{format:"SVG",bytes:1932}],
+ ["github.png",{format:"PNG",bytes:11014,width:256,height:256}],
+ ["cloudflare.svg",{format:"SVG",bytes:3125}],
+ ["truenas.png",{format:"PNG",bytes:14150,width:256,height:128}],
+ ["homepage.svg",{format:"SVG",bytes:4301}],
+ ["openwrt.ico",{format:"ICO",bytes:5662,width:48,height:48}],
+ ["telegram.svg",{format:"SVG",bytes:1671}],
+ ["adguard.png",{format:"PNG",bytes:7832,width:128,height:128}],
+ ["jellyfin.svg",{format:"SVG",bytes:2849}]
+]);
+let nextDemoIcon=1;
+const demoName=card=>card.querySelector(".filename").textContent;
+const demoId=card=>"I_demo-"+card.dataset.index;
+const demoAsset=card=>demoAssets.get(card);
+const demoSize=bytes=>bytes<1024?bytes+" B":(bytes/1024).toFixed(1)+" KB";
+const demoDimensions=asset=>asset.width&&asset.height?asset.width+" × "+asset.height:"";
+const validDemoName=name=>/^[^\\/]+\.(svg|png|jpe?g|webp|gif|ico|avif)$/i.test(name);
+const findDemoName=(name,except)=>cards.find(c=>c.dataset.origin==="local"&&c!==except&&demoName(c)===name);
+function renameDemoCard(card,name){
+ const filename=card.querySelector(".filename");filename.textContent=name;filename.title=name;
+ card.querySelector(".card-body").setAttribute("aria-label","查看 "+name);
+ card.querySelector(".card-actions")?.setAttribute("aria-label",name+" 快捷操作");
+}
+function setDemoAsset(card,asset,missing=false){
+ demoAssets.set(card,asset);
+ card.dataset.missing=String(missing);
+ card.querySelector(".icon-preview").innerHTML=missing?missingIcon:(asset.preview||genericIcon);
+}
+function writeDemoIcon(name,asset,{target=findDemoName(name),sourceId}={}){
+ const card=target||localCardTemplate.cloneNode(true);
+ if(!target){
+  card.dataset.index="new-"+nextDemoIcon++;
+  card.dataset.state="active";
+  if(sourceId)card.dataset.sourceId=sourceId;else delete card.dataset.sourceId;
+  const source=card.querySelector(".source");
+  source.textContent=demoSources.find(s=>s.id===sourceId)?.name||"";
+  source.title=source.textContent;source.hidden=!source.textContent;
+  cards.push(card);bindDemoCard(card);galleryGrid.append(card);
+ }
+ renameDemoCard(card,name);setDemoAsset(card,asset);
+ if(asset.hash)card.dataset.demoHash=asset.hash;else delete card.dataset.demoHash;
+ if(pendingItems.some(item=>item.context.icon_id===demoId(card))){
+  pendingItems=pendingItems.filter(item=>item.context.icon_id!==demoId(card));renderPendingList();
+ }
+ return card;
+}
+async function demoAssetFromFile(file){
+ const header=new Uint8Array(await file.slice(0,32).arrayBuffer());
+ const tag=(start,end)=>String.fromCharCode(...header.slice(start,end));
+ const signature=tag(0,4);
+ let format;
+ if(signature==="\x89PNG")format="PNG";
+ else if(header[0]===255&&header[1]===216&&header[2]===255)format="JPEG";
+ else if(["GIF87a","GIF89a"].includes(tag(0,6)))format="GIF";
+ else if(signature==="RIFF"&&tag(8,12)==="WEBP")format="WEBP";
+ else if(signature==="\x00\x00\x01\x00")format="ICO";
+ else if(tag(4,8)==="ftyp"&&["avif","avis"].some(brand=>tag(8,12)===brand||tag(16,32).includes(brand)))format="AVIF";
+ else{
+  const xml=new DOMParser().parseFromString(await file.text(),"image/svg+xml");
+  if(xml.documentElement.localName==="svg")format="SVG";
+ }
+ if(!format)return null;
+ const asset={format,bytes:file.size};
+ if(format!=="SVG"){
+  const bitmap=await createImageBitmap(file).catch(()=>null);
+  if(bitmap){asset.width=bitmap.width;asset.height=bitmap.height;bitmap.close();}
+ }
+ return asset;
+}
+function demoCandidateCopy(original){
+ const card=original.cloneNode(true);setDemoAsset(card,demoAsset(original));card.hidden=false;
+ return card;
+}
 const sheet=document.querySelector("#sheet");
 const detail=document.querySelector("#detail");
 const feedback=document.querySelector("#feedback");
@@ -1214,10 +1321,12 @@ function refreshLocalSourceFilter(){
 }
 function seedSearchExamples(){
  const template=cards.find(c=>c.dataset.origin==="remote");
- [["docker-desktop.svg","s1"],["docker-light.svg","s1"],["docker-blue.png","s2"],["docker-original.svg","s2"],["github-dark.svg","s1"],["github-desktop.svg","s2"],["github.svg","s3"],["docker-alt.svg","s1"],["docker-compact.svg","s2"]].forEach(([name,id],i)=>{
+ [["docker-desktop.svg","s1","SVG",1805],["docker-light.svg","s1","SVG",2143],["docker-blue.png","s2","PNG",8192,128,128],["docker-original.svg","s2","SVG",2512],["github-dark.svg","s1","SVG",1670],["github-desktop.svg","s2","SVG",1820],["github.svg","s3","SVG",1610],["docker-alt.svg","s1","SVG",2180],["docker-compact.svg","s2","SVG",1492]].forEach(([name,id,format,bytes,width,height],i)=>{
   const c=template.cloneNode(true);c.dataset.index="search-demo-"+i;c.dataset.sourceId=id;c.hidden=true;
-  const fn=c.querySelector(".filename"),sn=c.querySelector(".source");fn.textContent=name;fn.title=name;sn.textContent=demoSources.find(s=>s.id===id).name;sn.title=sn.textContent;
-  c.querySelector(".card-body").setAttribute("aria-label","查看 "+name);c.querySelector(".card-actions").setAttribute("aria-label",name+" 快捷操作");cards.push(c);galleryGrid.append(c);
+  renameDemoCard(c,name);
+  const source=c.querySelector(".source");source.textContent=demoSources.find(s=>s.id===id).name;source.title=source.textContent;
+  setDemoAsset(c,{format,bytes,width,height,preview:c.querySelector(".icon-preview").innerHTML});
+  cards.push(c);galleryGrid.append(c);
  });
 }
 function demoSearchMatches(body){
@@ -1297,28 +1406,37 @@ document.getElementById("notifications").addEventListener("click",showNotificati
 
 const editDialog=document.querySelector("#edit-dialog"),editName=document.querySelector("#edit-name"),editError=document.querySelector("#edit-error"),editOverwrite=document.querySelector("#edit-overwrite"),savedDialog=document.querySelector("#saved-dialog");
 let editCard=null,editMode="save",editConflict=false,savedLink="";
-const demoLink=c=>(demoSettings.custom_copy_url||"https://pir.example.com")+"/I_demo-"+c.dataset.index+(demoSettings.default_id_link_include_extension?"."+c.querySelector(".filename").textContent.split(".").pop().toLowerCase():"");
+function showDemoWriteResult(written,candidateSaved=false){
+ const canCopy=written.length===1&&written[0].dataset.state!=="trashed";
+ savedLink=canCopy?demoLink(written[0]):"";
+ $s("saved-copy").hidden=!canCopy;
+ $s("saved-name").textContent=written.map(demoName).join("、");
+ $s("saved-note").textContent=candidateSaved?"候选组已关闭，结果仅保留在本次模拟会话。":"结果仅保留在本次模拟会话。";
+ $s("saved-feedback").textContent="";savedDialog.showModal();
+}
+const demoLink=c=>(demoSettings.custom_copy_url||"https://pir.example.com")+"/"+demoId(c)+(demoSettings.default_id_link_include_extension&&demoAsset(c).format?"."+demoAsset(c).format.toLowerCase():"");
 function makeButton(label,fn,primary=false){const b=document.createElement("button");b.type="button";b.textContent=label;if(primary)b.className="primary";b.addEventListener("click",fn);return b;}
 function copyDemo(url,target){if(navigator.clipboard&&window.isSecureContext){navigator.clipboard.writeText(url).then(()=>{target.textContent="已复制模拟链接";}).catch(()=>{target.textContent=url;});}else target.textContent=url;}
 function renderDetails(card){
   const remote=card.dataset.origin==="remote",trash=card.dataset.origin==="trash",name=card.querySelector(".filename").textContent,source=card.querySelector(".source").textContent;
   const preview=document.createElement("div");preview.className="detail-preview";preview.append(card.querySelector(".icon-preview svg").cloneNode(true));
   const title=document.createElement("p");title.className="detail-name";title.textContent=name;
-  const sub=document.createElement("p");sub.className="detail-source";sub.textContent=source+" · 示例详情";
+  const sub=document.createElement("p");sub.className="detail-source";sub.textContent=source;sub.hidden=!source;
   const fields=document.createElement("dl");fields.className="detail-fields";
-  const format=name.split(".").pop().toUpperCase();
-  const entries=[["文件格式",format],["文件大小",format==="SVG"?"2.4 KB（示例）":"18.6 KB（示例）"]];
-  if(format!=="SVG")entries.push(["图标尺寸","512 × 512（示例）"]);
-  if(!remote)entries.push(["Icon ID","I_demo-"+card.dataset.index]);
-  if(!trash&&card.dataset.missing==="true"){entries.splice(1,format==="SVG"?1:2);entries.push(["原文件状态","缺失"]);}
-  if(trash){entries.push(["移入时间",demoDate(card.dataset.trashedAt)],["保留状态",card.dataset.expired==="true"?"已超过保留期":"保留期内"],["原文件状态",card.dataset.missing==="true"?"缺失":"正常"]);if(card.dataset.missing==="true")entries.splice(1,format==="SVG"?1:2);}
+  const asset=demoAsset(card),missing=card.dataset.missing==="true",entries=[];
+  if(asset.format)entries.push(["文件格式",asset.format]);
+  if(!missing&&Number.isFinite(asset.bytes))entries.push(["文件大小",demoSize(asset.bytes)]);
+  if(!missing&&demoDimensions(asset))entries.push(["图标尺寸",demoDimensions(asset)]);
+  if(!remote)entries.push(["Icon ID",demoId(card)]);
+  if(trash)entries.push(["移入时间",demoDate(card.dataset.trashedAt)],["保留状态",card.dataset.expired==="true"?"已超过保留期":"保留期内"]);
+  if(trash||missing)entries.push(["原文件状态",missing?"缺失":"正常"]);
   entries.forEach(([k,v])=>{const row=document.createElement("div"),dt=document.createElement("dt"),dd=document.createElement("dd");dt.textContent=k;dd.textContent=v;row.append(dt,dd);fields.append(row);});
   detail.replaceChildren(preview,title,sub,fields);
-  if(!remote&&!trash){const label=document.createElement("label");label.textContent="稳定链接（示例）";label.htmlFor="detail-link-input";const row=document.createElement("div");row.className="detail-link";const input=document.createElement("input");input.id="detail-link-input";input.readOnly=true;input.value=demoLink(card);row.append(input,makeButton("复制",()=>copyDemo(input.value,feedback)));detail.append(label,row);}
+  if(!remote&&!trash&&card.dataset.missing!=="true"){const label=document.createElement("label");label.textContent="稳定链接（示例）";label.htmlFor="detail-link-input";const row=document.createElement("div");row.className="detail-link";const input=document.createElement("input");input.id="detail-link-input";input.readOnly=true;input.value=demoLink(card);row.append(input,makeButton("复制",()=>copyDemo(input.value,feedback)));detail.append(label,row);}
   const footer=document.createElement("div");footer.className="detail-footer";
   if(trash){const note=document.createElement("p");note.className="prototype-note";note.textContent="回收站内的图标不提供正常稳定链接访问。";detail.append(note);}
   else if(remote)footer.append(makeButton("保存图标",()=>openEdit(card,"save"),true));
-  else footer.append(makeButton("重命名",()=>openEdit(card,"rename")),makeButton("复制链接",()=>copyDemo(demoLink(card),feedback),true));
+  else{footer.append(makeButton("重命名",()=>openEdit(card,"rename")));if(!missing)footer.append(makeButton("复制链接",()=>copyDemo(demoLink(card),feedback),true));}
   detail.append(footer);
 }
 function showDetails(){detail.hidden=false;sheet.querySelector(".sheet-actions").hidden=true;}
@@ -1330,41 +1448,56 @@ function openEdit(card,mode){
   document.querySelector("#rename-note").hidden=mode!=="rename";resetEditConflict();editDialog.showModal();editName.focus();editName.select();
 }
 editName.addEventListener("input",resetEditConflict);editOverwrite.addEventListener("change",updateEditButton);
-const existingDemoName=(name,except)=>cards.some(c=>c.dataset.origin==="local"&&c!==except&&c.querySelector(".filename").textContent.toLowerCase()===name.toLowerCase());
 document.querySelector("#edit-form").addEventListener("submit",e=>{
   e.preventDefault();const name=editName.value.trim();if(!name)return;
-  if(!/\.(svg|png|jpe?g|webp|gif|ico|avif)$/i.test(name)||/[\\/]/.test(name)){editError.textContent="请输入带受支持扩展名的单一文件名（模拟校验）。";editError.hidden=false;return;}
-  if(existingDemoName(name,editMode==="rename"?editCard:null)&&!editOverwrite.checked){editConflict=true;editError.textContent="该文件名已被占用，请修改名称。";editError.hidden=false;document.querySelector("#overwrite-row").hidden=editMode==="rename";updateEditButton();return;}
+  if(!validDemoName(name)){editError.textContent="请输入带受支持扩展名的单一文件名（模拟校验）。";editError.hidden=false;return;}
+  const target=findDemoName(name,editMode==="rename"?editCard:null);
+  if(target&&!editOverwrite.checked){
+   editConflict=true;editError.textContent="该文件名已被占用，请修改名称。";editError.hidden=false;
+   document.querySelector("#overwrite-row").hidden=editMode==="rename";updateEditButton();return;
+  }
   editDialog.close();
-  if(editMode==="rename"){if(sheet.open)feedback.textContent="模拟重命名完成，未修改真实数据。";return;}
-  if(sheet.open)sheet.close();showGallery();returnBrowse();savedLink="https://pir.example.com/I_demo-saved";document.querySelector("#saved-name").textContent=name;document.querySelector("#saved-feedback").textContent="";savedDialog.showModal();
+  if(editMode==="rename"){
+   renameDemoCard(editCard,name);applyDemoBrowse();renderPendingList();if(duplicateDialog.open)renderDuplicates();
+   openSheet(editCard,true);feedback.textContent="已重命名（模拟）";return;
+  }
+  const saved=writeDemoIcon(name,demoAsset(editCard),{target,sourceId:editCard.dataset.sourceId});
+  if(sheet.open)sheet.close();showGallery();returnBrowse();
+  showDemoWriteResult([saved],true);
 });
 document.querySelector("#saved-copy").addEventListener("click",()=>copyDemo(savedLink,document.querySelector("#saved-feedback")));
 const uploadDialog=document.querySelector("#upload-dialog"),fileList=document.querySelector("#file-list"),uploadFeedback=document.querySelector("#upload-feedback"),uploadOverwrite=document.querySelector("#upload-overwrite"),uploadSubmit=document.querySelector("#upload-submit-demo");
-let uploadTab="file",demoFiles=[],uploadConflicts=[];
+let uploadTab="file",demoFiles=[],uploadConflicts=[],uploadBusy=false;
 function setUploadFeedback(message){uploadFeedback.textContent=message;uploadFeedback.hidden=!message;}
 function clearUploadConflict(){uploadConflicts=[];uploadOverwrite.checked=false;document.querySelector("#upload-overwrite-row").hidden=true;setUploadFeedback("");updateUploadButton();}
-function updateUploadButton(){uploadSubmit.textContent=uploadOverwrite.checked?"确认覆盖":uploadTab==="file"?"上传 "+demoFiles.length+" 个图标":"导入图标";uploadSubmit.disabled=(uploadTab==="file"?!demoFiles.length:!document.querySelector("#import-url").value.trim())||(uploadConflicts.length>0&&!uploadOverwrite.checked);uploadSubmit.classList.toggle("danger",uploadOverwrite.checked);}
-function renderFiles(){fileList.replaceChildren();demoFiles.forEach((file,index)=>{const li=document.createElement("li"),meta=document.createElement("div"),name=document.createElement("span"),size=document.createElement("small");name.textContent=file.name;size.textContent=file.size;meta.append(name,size);const remove=makeButton("×",()=>{demoFiles.splice(index,1);renderFiles();clearUploadConflict();});remove.setAttribute("aria-label","移除 "+file.name);li.append(meta,remove);fileList.append(li);});document.querySelector("#file-count").textContent="已选择 "+demoFiles.length+" 个文件";updateUploadButton();}
-function addFiles(files){demoFiles.push(...Array.from(files,f=>({name:f.name,size:(f.size/1024).toFixed(1)+" KB"})));renderFiles();clearUploadConflict();}
+function updateUploadButton(){uploadSubmit.textContent=uploadOverwrite.checked?"确认覆盖":uploadTab==="file"?"上传 "+demoFiles.length+" 个图标":"导入图标";uploadSubmit.disabled=uploadBusy||(uploadTab==="file"?!demoFiles.length:!document.querySelector("#import-url").value.trim())||(uploadConflicts.length>0&&!uploadOverwrite.checked);uploadSubmit.classList.toggle("danger",uploadOverwrite.checked);}
+function renderFiles(){fileList.replaceChildren();demoFiles.forEach((file,index)=>{const li=document.createElement("li"),meta=document.createElement("div"),name=document.createElement("span"),size=document.createElement("small");name.textContent=file.name;size.textContent=demoSize(file.size);meta.append(name,size);const remove=makeButton("×",()=>{demoFiles.splice(index,1);renderFiles();clearUploadConflict();});remove.setAttribute("aria-label","移除 "+file.name);li.append(meta,remove);fileList.append(li);});document.querySelector("#file-count").textContent="已选择 "+demoFiles.length+" 个文件";updateUploadButton();}
+function addFiles(files){demoFiles.push(...files);renderFiles();clearUploadConflict();}
 function switchUpload(tab){uploadTab=tab;document.querySelector("#file-panel").hidden=tab!=="file";document.querySelector("#url-panel").hidden=tab!=="url";document.querySelectorAll("[data-tab]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.tab===tab)));clearUploadConflict();}
 document.querySelector("#upload").addEventListener("click",()=>{demoFiles=[];document.querySelector("#upload-form").reset();renderFiles();switchUpload("file");uploadDialog.showModal();});
 document.querySelectorAll("[data-tab]").forEach(b=>b.addEventListener("click",()=>switchUpload(b.dataset.tab)));
 document.querySelector("#choose-files").addEventListener("click",()=>document.querySelector("#upload-files").click());
 document.querySelector("#upload-files").addEventListener("change",e=>{addFiles(e.target.files);e.target.value="";});
-document.querySelector("#demo-files").addEventListener("click",()=>{demoFiles.push({name:"docker.svg",size:"2.4 KB"},{name:"homepage-new.svg",size:"4.2 KB"});renderFiles();clearUploadConflict();});
+document.querySelector("#demo-files").addEventListener("click",()=>{demoFiles.push({name:"docker.svg",size:2610,asset:{format:"SVG",bytes:2610}},{name:"homepage-new.svg",size:4301,asset:{format:"SVG",bytes:4301}});renderFiles();clearUploadConflict();});
 document.querySelector("#clear-files").addEventListener("click",()=>{demoFiles=[];renderFiles();clearUploadConflict();});
 const dropArea=document.querySelector("#drop-area");dropArea.addEventListener("dragover",e=>{e.preventDefault();dropArea.classList.add("dragging");});dropArea.addEventListener("dragleave",()=>dropArea.classList.remove("dragging"));dropArea.addEventListener("drop",e=>{e.preventDefault();dropArea.classList.remove("dragging");addFiles(e.dataTransfer.files);});
 ["#import-url","#import-name"].forEach(id=>document.querySelector(id).addEventListener("input",clearUploadConflict));
 document.querySelectorAll("[data-suggest]").forEach(b=>b.addEventListener("click",()=>{clearUploadConflict();try{const u=new URL(document.querySelector("#import-url").value);if(!["http:","https:"].includes(u.protocol))throw Error();if(b.dataset.suggest==="site"){setUploadFeedback("网站名称建议由现有后端接口生成；原型不自行推断。");return;}const name=decodeURIComponent(u.pathname.split("/").pop());if(!/\.[^.]+$/.test(name)){setUploadFeedback("无法从地址识别文件名，请手动填写。");return;}document.querySelector("#import-name").value=name;}catch(e){setUploadFeedback("请输入有效的 HTTP(S) 原图地址。");}}));
 uploadOverwrite.addEventListener("change",updateUploadButton);
-document.querySelector("#upload-form").addEventListener("submit",e=>{
-  e.preventDefault();let names=demoFiles.map(f=>f.name);
+document.querySelector("#upload-form").addEventListener("submit",async e=>{
+  e.preventDefault();if(uploadBusy)return;let names=demoFiles.map(f=>f.name);
   if(uploadTab==="url"){try{const u=new URL(document.querySelector("#import-url").value);if(!["http:","https:"].includes(u.protocol))throw Error();names=[document.querySelector("#import-name").value.trim()||decodeURIComponent(u.pathname.split("/").pop())];}catch(e){setUploadFeedback("请输入有效的 HTTP(S) 原图地址。");return;}}
-  if(names.some(n=>!/\.(svg|png|jpe?g|webp|gif|ico|avif)$/i.test(n))){setUploadFeedback("存在不支持的文件名或格式（模拟检查），请修正后重试。");return;}
+  if(names.some(n=>!validDemoName(n))){setUploadFeedback("存在不支持的文件名或格式（模拟检查），请修正后重试。");return;}
   if(new Set(names.map(n=>n.toLowerCase())).size!==names.length){setUploadFeedback("本批文件存在同名，整批拒绝，请移除重复项。");return;}
-  const conflicts=names.filter(n=>existingDemoName(n,null));if(conflicts.length&&!uploadOverwrite.checked){uploadConflicts=conflicts;setUploadFeedback("同名冲突："+conflicts.join("、")+"。请移除冲突文件、修改导入文件名或明确确认覆盖。");document.querySelector("#upload-overwrite-row").hidden=false;updateUploadButton();return;}
-  setUploadFeedback("模拟提交完成：未上传、下载或修改任何真实文件。");uploadConflicts=[];uploadOverwrite.checked=false;document.querySelector("#upload-overwrite-row").hidden=true;updateUploadButton();
+  const targets=names.map(n=>findDemoName(n));
+  const conflicts=names.filter((_,i)=>targets[i]);if(conflicts.length&&!uploadOverwrite.checked){uploadConflicts=conflicts;setUploadFeedback("同名冲突："+conflicts.join("、")+"。请移除冲突文件、修改导入文件名或明确确认覆盖。");document.querySelector("#upload-overwrite-row").hidden=false;updateUploadButton();return;}
+  uploadBusy=true;updateUploadButton();
+  const assets=uploadTab==="file"?await Promise.all(demoFiles.map(file=>file.asset||demoAssetFromFile(file))):[{}];
+  const invalid=names.filter((_,i)=>!assets[i]);
+  if(invalid.length){uploadBusy=false;updateUploadButton();setUploadFeedback("无法识别图标格式："+invalid.join("、"));return;}
+  const written=names.map((name,i)=>writeDemoIcon(name,assets[i],{target:targets[i]}));
+  uploadBusy=false;demoFiles=[];uploadDialog.close();showGallery();returnBrowse();
+  showDemoWriteResult(written);
 });
 
 
@@ -1381,7 +1514,11 @@ const demoSources=[
 let nextSource=9,sourceEditing=null,sourceFormType="git",sourcePreflight=false,sourceBrowsing=null,sourceShown=0;
 const sourcePage=document.querySelector("#source-page"),sourceBrowsePage=document.querySelector("#source-browse-page"),galleryPage=document.querySelector("#gallery-page"),sourceListDemo=document.querySelector("#source-list-demo"),sourceMenuDialog=document.querySelector("#source-menu-dialog"),sourceFormDialog=document.querySelector("#source-form-dialog");
 const $s=id=>document.getElementById(id);
-cards.forEach(c=>{const s=demoSources.find(s=>s.name===c.querySelector(".source").textContent);if(s)c.dataset.sourceId=s.id;});seedSearchExamples();refreshLocalSourceFilter();
+cards.forEach(c=>{
+ const source=c.querySelector(".source"),s=demoSources.find(s=>s.name===source.textContent);
+ if(s)c.dataset.sourceId=s.id;else{source.textContent="";source.title="";source.hidden=true;}
+ demoAssets.set(c,{...demoFixtureSpecs.get(demoName(c)),preview:c.querySelector(".icon-preview").innerHTML});
+});seedSearchExamples();refreshLocalSourceFilter();
 function sourceStatus(message){$s("source-status").textContent=message;}
 function sourceTypeLabel(s){return s.type==="git"?"Git":s.type==="api"?"API":"URL Resolver";}
 function showSourcePage(){if(!leaveSettings(()=>showSourcePage()))return;exitDemoSearch();notificationPage.hidden=true;pendingPage.hidden=true;trashPage.hidden=true;galleryPage.hidden=true;sourceBrowsePage.hidden=true;sourcePage.hidden=false;renderSourceList();}
@@ -1418,9 +1555,16 @@ $s("source-form").addEventListener("submit",e=>{e.preventDefault();const name=$s
  refreshLocalSourceFilter();
  sourceFormDialog.close();renderSourceList();sourceStatus(s.name+" 已"+(sourceEditing?"修改":"添加")+"（模拟）");applyDemoBrowse();renderTrash();});
 function openSourceBrowse(s){if(!leaveSettings(()=>openSourceBrowse(s)))return;exitDemoSearch();notificationPage.hidden=true;pendingPage.hidden=true;trashPage.hidden=true;sourceBrowsing=s;sourceShown=0;sourcePage.hidden=true;galleryPage.hidden=true;sourceBrowsePage.hidden=false;$s("source-browse-name").textContent=s.name;$s("source-browse-dirs").textContent="搜索范围："+(s.dirs.length?s.dirs.join("、"):"根目录");$s("source-browse-grid").replaceChildren();appendSourceBatch();}
-function appendSourceBatch(){const samples=cards.filter(c=>c.dataset.origin==="remote"&&c.dataset.sourceId===sourceBrowsing.id);const template=cards.find(c=>c.dataset.origin==="remote");const end=Math.min(sourceShown+4,samples.length);
- for(let i=sourceShown;i<end;i++){const sample=samples[i],c=template.cloneNode(true);c.hidden=false;c.dataset.index="browse-"+sourceBrowsing.id+"-"+i;c.dataset.sourceId=sourceBrowsing.id;const name=sample.querySelector(".filename").textContent;c.querySelector(".icon-preview").replaceChildren(sample.querySelector(".icon-preview svg").cloneNode(true));const fn=c.querySelector(".filename");fn.textContent=name;fn.title=name;const sn=c.querySelector(".source");sn.textContent=sourceBrowsing.name;sn.title=sourceBrowsing.name;c.querySelector(".card-body").setAttribute("aria-label","查看 "+name);c.querySelector(".card-actions").setAttribute("aria-label",name+" 快捷操作");c.querySelector(".card-body").addEventListener("click",()=>openSheet(c,inputType!=="touch"));c.querySelectorAll("[data-action]").forEach(b=>b.addEventListener("click",()=>action(c,b.dataset.action)));$s("source-browse-grid").append(c);}
- sourceShown=end;$s("source-browse-count").textContent="已显示 "+sourceShown+" 个图标 · 模拟";$s("source-browse-more").hidden=sourceShown>=samples.length;$s("source-browse-empty").hidden=samples.length!==0;$s("source-browse-end").hidden=!(sourceShown>0&&sourceShown>=samples.length);}
+function appendSourceBatch(){
+ const samples=cards.filter(c=>c.dataset.origin==="remote"&&c.dataset.sourceId===sourceBrowsing.id);
+ const end=Math.min(sourceShown+4,samples.length);
+ for(const sample of samples.slice(sourceShown,end)){
+  const card=demoCandidateCopy(sample);bindDemoCard(card);$s("source-browse-grid").append(card);
+ }
+ sourceShown=end;$s("source-browse-count").textContent="已显示 "+sourceShown+" 个图标 · 模拟";
+ $s("source-browse-more").hidden=sourceShown>=samples.length;$s("source-browse-empty").hidden=samples.length!==0;
+ $s("source-browse-end").hidden=!(sourceShown>0&&sourceShown>=samples.length);
+}
 $s("source-back").addEventListener("click",showGallery);$s("source-browse-back").addEventListener("click",showSourcePage);$s("source-add").addEventListener("click",()=>openSourceForm());$s("source-browse-more").addEventListener("click",appendSourceBatch);
 
 
@@ -1429,26 +1573,36 @@ const trashPage=$s("trash-page"),trashGrid=$s("trash-grid"),trashConfirm=$s("tra
 let trashRows=[],trashOperation=null;
 const trashIcons={restore:"<svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M3 12a9 9 0 1 0 3-7M3 4v8h8\"/></svg>","permanent-delete":"<svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7\"/></svg>",more:"<svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"5\" cy=\"12\" r=\"1\"/><circle cx=\"12\" cy=\"12\" r=\"1\"/><circle cx=\"19\" cy=\"12\" r=\"1\"/></svg>"};
 const missingIcon="<svg width=\"48\" height=\"48\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"3\" y=\"3\" width=\"18\" height=\"18\" rx=\"2\"/><path d=\"m3 3 18 18M3 16l5-5 4 4\"/></svg>";
+const genericIcon='<svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8" cy="8" r="1"/><path d="m3 17 5-5 4 4 4-5 5 6"/></svg>';
 function demoDate(ms){const d=new Date(Number(ms));return d.toLocaleString("zh-CN",{year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hour12:false});}
 function trashShortDate(ms){const d=new Date(Number(ms));return d.toLocaleString("zh-CN",{month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hour12:false});}
-function bindTrashCard(c){c.querySelector(".card-body").addEventListener("click",()=>openSheet(c,inputType!=="touch"));c.querySelectorAll("[data-action]").forEach(b=>b.addEventListener("click",()=>action(c,b.dataset.action)));}
-function createTrashEntry(original,at,expired=false,missing=false){original.dataset.state="trashed";original.hidden=true;original.dataset.missing=String(missing);const item={original,at,expired,missing};trashRows.push(item);return item;}
+function bindDemoCard(c){c.querySelector(".card-body").addEventListener("click",()=>openSheet(c,inputType!=="touch"));c.querySelectorAll("[data-action]").forEach(b=>b.addEventListener("click",()=>action(c,b.dataset.action)));}
+function createTrashEntry(original,at,expired=false){
+ original.dataset.state="trashed";original.hidden=true;const item={original,at,expired};trashRows.push(item);return item;
+}
+const trashMissing=item=>item.original.dataset.missing==="true";
 function seedTrash(){
  const samples=cards.filter(c=>c.dataset.origin==="local").slice(0,6);
- samples.forEach((s,i)=>{const c=s.cloneNode(true),fn=c.querySelector(".filename");const newName=fn.textContent.replace(/\.[^.]+$/,m=>"-old"+m);fn.textContent=newName;fn.title=newName;c.dataset.index="trash-example-"+i;c.dataset.origin="local";c.querySelector(".card-body").setAttribute("aria-label","查看 "+newName);c.querySelector(".card-actions").setAttribute("aria-label",newName+" 快捷操作");c.querySelector(".local-mark")?.setAttribute("hidden","");if(i===4)c.querySelector(".icon-preview").innerHTML=missingIcon;cards.push(c);document.querySelector("#gallery-page .icon-grid").append(c);createTrashEntry(c,Date.now()-(i===3?35:i+1)*86400000,i===3,i===4);});
+ samples.forEach((sample,i)=>{
+  const card=sample.cloneNode(true);card.dataset.index="trash-example-"+i;
+  renameDemoCard(card,demoName(sample).replace(/\.[^.]+$/,extension=>"-old"+extension));
+  setDemoAsset(card,demoAsset(sample),i===4);
+  cards.push(card);galleryGrid.append(card);createTrashEntry(card,Date.now()-(i===3?35:i+1)*86400000,i===3);
+ });
 }
 function renderTrash(){
  trashGrid.replaceChildren();
- trashRows.forEach(item=>{const c=item.original.cloneNode(true);c.hidden=false;c.classList.add("trash-card");c.dataset.origin="trash";c.dataset.expired=String(item.expired);c.dataset.missing=String(item.missing);c.dataset.trashedAt=String(item.at);c.querySelector(".local-mark")?.remove();if(item.missing)c.querySelector(".icon-preview").innerHTML=missingIcon;
+ trashRows.forEach(item=>{const c=item.original.cloneNode(true);c.hidden=false;c.classList.add("trash-card");c.dataset.origin="trash";c.dataset.expired=String(item.expired);c.dataset.missing=String(trashMissing(item));c.dataset.trashedAt=String(item.at);c.querySelector(".local-mark")?.remove();if(trashMissing(item))c.querySelector(".icon-preview").innerHTML=missingIcon;
  const controls=c.querySelector(".card-actions");controls.replaceChildren();[["restore","恢复图标"],["permanent-delete","永久删除"],["more","更多操作"]].forEach(([key,label])=>{const b=document.createElement("button");b.type="button";b.dataset.action=key;b.title=label;b.setAttribute("aria-label",label);b.innerHTML=trashIcons[key];if(key==="permanent-delete")b.className="danger";if(key==="restore"&&item.expired){b.disabled=true;b.title="已超过保留期，不能恢复";}controls.append(b);});
- const meta=document.createElement("div");meta.className="trash-meta";const date=document.createElement("span");date.textContent=trashShortDate(item.at);date.title=demoDate(item.at);const state=document.createElement("span");state.textContent=item.expired?"已超过保留期":item.missing?"原文件缺失 · 保留期内":"保留期内";state.className=item.expired?"expired":item.missing?"missing":"";meta.append(date,state);c.append(meta);bindTrashCard(c);trashGrid.append(c);});
+ const meta=document.createElement("div");meta.className="trash-meta";const date=document.createElement("span");date.textContent=trashShortDate(item.at);date.title=demoDate(item.at);const state=document.createElement("span");state.textContent=item.expired?"已超过保留期":trashMissing(item)?"原文件缺失 · 保留期内":"保留期内";state.className=item.expired?"expired":trashMissing(item)?"missing":"";meta.append(date,state);c.append(meta);demoAssets.set(c,demoAsset(item.original));bindDemoCard(c);trashGrid.append(c);});
  $s("trash-count").textContent=trashRows.length+" 个图标";$s("trash-empty").hidden=trashRows.length!==0;$s("trash-clear-demo").disabled=trashRows.length===0;
 }
 function showTrashPage(){if(!leaveSettings(()=>showTrashPage()))return;exitDemoSearch();notificationPage.hidden=true;pendingPage.hidden=true;galleryPage.hidden=true;sourcePage.hidden=true;sourceBrowsePage.hidden=true;trashPage.hidden=false;renderTrash();}
 function trashStatus(t){$s("trash-status").textContent=t;}
 function getTrashRow(card){return trashRows.find(r=>r.original.dataset.index===card.dataset.index);}
-function moveToTrash(card){if(card.dataset.origin!=="local"||card.dataset.state==="trashed")return;createTrashEntry(card,Date.now(),false,card.dataset.missing==="true");if(sheet.open)sheet.close();applyDemoBrowse();trashStatus(card.querySelector(".filename").textContent+" 已移入回收站（模拟）");renderTrash();}
-function restoreTrash(item){if(!item||item.expired)return;item.original.dataset.state="active";trashRows=trashRows.filter(r=>r!==item);if(sheet.open)sheet.close();applyDemoBrowse();renderTrash();trashStatus(item.original.querySelector(".filename").textContent+(item.missing?" 已恢复对象，原文件仍缺失（模拟）":" 已恢复（模拟）"));}
+function moveToTrash(card){if(card.dataset.origin!=="local"||card.dataset.state==="trashed")return;createTrashEntry(card,Date.now());
+ pendingItems=pendingItems.filter(item=>item.context.icon_id!==demoId(card));renderPendingList();if(sheet.open)sheet.close();applyDemoBrowse();trashStatus(card.querySelector(".filename").textContent+" 已移入回收站（模拟）");renderTrash();}
+function restoreTrash(item){if(!item||item.expired)return;item.original.dataset.state="active";trashRows=trashRows.filter(r=>r!==item);if(sheet.open)sheet.close();applyDemoBrowse();renderTrash();trashStatus(item.original.querySelector(".filename").textContent+(trashMissing(item)?" 已恢复对象，原文件仍缺失（模拟）":" 已恢复（模拟）"));}
 function openTrashConfirm(type,item=null){trashOperation={type,item};const name=item?.original.querySelector(".filename").textContent||"";const restoreMode=type==="restore";
  $s("trash-confirm-title").textContent=restoreMode?"恢复图标":type==="clear"?"清空回收站":"永久删除";
  $s("trash-confirm-text").textContent=restoreMode?name+" 的原文件已缺失。恢复后仍需要修复原文件。":type==="clear"?"确定永久删除回收站内全部 "+trashRows.length+" 个图标？":"确定永久删除 "+name+"？";
@@ -1463,9 +1617,9 @@ seedTrash();
 /* 第七轮：待处理中心原型。数据为本地模拟，不连接真实 API。 */
 const pendingPage=$s("pending-page"),pendingList=$s("pending-list"),pendingDialog=$s("pending-dialog"),pendingBody=$s("pending-dialog-body"),pendingFooter=$s("pending-dialog-footer");
 let pendingItems=[
- {id:101,kind:"thumbnail_failed",issue_key:"I_demo_001",context:{icon_id:"I_demo_001",filename:"docker.svg"},actions:["regenerate_thumbnail","dismiss"],attempt_count:2,last_error:"WebP 缩略图生成失败：示例编码错误",created_at:Date.now()-3600000,last_attempt_at:Date.now()-1800000,failNext:true},
- {id:102,kind:"icon_missing",issue_key:"I_demo_002",context:{icon_id:"I_demo_002",filename:"github.png",source_url:"https://assets.example.test/github.png"},actions:["restore_from_source","upload_replace","search_candidate","trash","dismiss"],attempt_count:0,last_error:null,created_at:Date.now()-7200000,last_attempt_at:null},
- {id:103,kind:"icon_missing",issue_key:"I_demo_003",context:{icon_id:"I_demo_003",filename:"homepage.svg",source_url:null},actions:["upload_replace","search_candidate","trash","dismiss"],attempt_count:1,last_error:"上传替换文件校验失败（示例）",created_at:Date.now()-86400000,last_attempt_at:Date.now()-4000000},
+ {id:101,kind:"thumbnail_failed",issue_key:"I_demo-0",context:{icon_id:"I_demo-0",filename:"docker.svg"},actions:["regenerate_thumbnail","dismiss"],attempt_count:2,last_error:"WebP 缩略图生成失败：示例编码错误",created_at:Date.now()-3600000,last_attempt_at:Date.now()-1800000,failNext:true},
+ {id:102,kind:"icon_missing",issue_key:"I_demo-1",context:{icon_id:"I_demo-1",filename:"github.png",source_url:"https://assets.example.test/github.png"},actions:["restore_from_source","upload_replace","search_candidate","trash","dismiss"],attempt_count:0,last_error:null,created_at:Date.now()-7200000,last_attempt_at:null},
+ {id:103,kind:"icon_missing",issue_key:"I_demo-4",context:{icon_id:"I_demo-4",filename:"homepage.svg",source_url:null},actions:["upload_replace","search_candidate","trash","dismiss"],attempt_count:1,last_error:"上传替换文件校验失败（示例）",created_at:Date.now()-86400000,last_attempt_at:Date.now()-4000000},
  {id:104,kind:"unknown_file",issue_key:"a2/custom-icon.svg",context:{path:"a2/custom-icon.svg"},actions:["import","delete","dismiss"],attempt_count:0,last_error:null,created_at:Date.now()-3000000,last_attempt_at:null}
 ];
 const pendingKindInfo={
@@ -1474,8 +1628,15 @@ const pendingKindInfo={
  unknown_file:{title:"未知文件",icon:"<svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'><path d='M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z'/><path d='M14 2v6h6M10 13a2 2 0 1 1 3 1.7c-.7.4-1 .8-1 1.3m0 3h.01'/></svg>",primary:"处理"}
 };
 const pendingOrder=["thumbnail_failed","icon_missing","unknown_file"];
-let pendingCurrent=null,pendingCandidateId=null,pendingConfirmAction=null,pendingSelectedFile=null,pendingSearchDone=false,pendingSearchQuery="";
-function pendingName(item){return item.kind==="unknown_file"?(item.context.path||item.issue_key):(item.context.filename||item.issue_key);}
+let pendingCurrent=null,pendingCandidateId=null,pendingConfirmAction=null,pendingSelectedFile=null,pendingSearchQuery="",pendingCandidates=[];
+const pendingIcon=item=>cards.find(c=>c.dataset.origin==="local"&&demoId(c)===item.context.icon_id);
+function pendingName(item){
+ const card=pendingIcon(item);
+ return card?demoName(card):item.context.path||item.issue_key;
+}
+pendingItems.filter(item=>item.kind==="icon_missing").forEach(item=>{
+ const card=pendingIcon(item);setDemoAsset(card,demoAsset(card),true);
+});
 function pendingTime(ms){return ms?new Date(ms).toLocaleString("zh-CN",{year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hour12:false}):"—";}
 function pendingActionNames(item){return Array.isArray(item.actions)?item.actions.filter(action=>action!=="dismiss"):[];}
 function pendingCanDismiss(item){return Array.isArray(item.actions)&&item.actions.includes("dismiss");}
@@ -1534,7 +1695,7 @@ function pendingFooterButtons(cancelLabel,confirmLabel,fn,danger,enabled=true){
  if(confirmLabel){const confirm=pendingButton(confirmLabel,fn,"primary"+(danger?" danger":""));confirm.disabled=!enabled;pendingFooter.append(confirm);}
 }
 function openPendingDialog(item,mode){
- pendingCurrent=item;pendingCandidateId=null;pendingSearchDone=false;pendingSearchQuery="";pendingSelectedFile=null;
+ pendingCurrent=item;pendingCandidateId=null;pendingSearchQuery="";pendingCandidates=[];pendingSelectedFile=null;
  renderPendingDialog(mode);if(!pendingDialog.open)pendingDialog.showModal();
 }
 function renderPendingDialog(mode){
@@ -1569,24 +1730,52 @@ function renderPendingDialog(mode){
  }
  if(mode==="search"){
   pendingBody.append(pendingNode("p","pending-note","复用现有 Search 候选。选择可用于修复的候选原图，修复原 Icon Object，不创建新对象。"));
-  const form=pendingNode("div","pending-search-row"),input=pendingNode("input");input.type="search";input.placeholder="名称、域名或关键词";input.value=pendingSearchQuery||pendingName(item).replace(/\.[^.]+$/,"");
-  input.addEventListener("input",()=>{pendingSearchQuery=input.value;pendingCandidateId=null;});
-  form.append(input,pendingButton("搜索",()=>{pendingSearchQuery=input.value;pendingSearchDone=true;renderPendingDialog("search");},"primary"));pendingBody.append(form);
-  if(pendingSearchDone){
-   const list=pendingNode("div","pending-candidate-list"),candidate=pendingNode("button","pending-candidate");candidate.type="button";candidate.setAttribute("aria-pressed",pendingCandidateId==="C_demo_01"?"true":"false");
-   candidate.append(pendingNode("span","",pendingName(item)),pendingNode("small","","Iconify · 已物化候选"));
-   candidate.addEventListener("click",()=>{pendingCandidateId="C_demo_01";renderPendingDialog("search");});list.append(candidate);pendingBody.append(list);
-   pendingBody.append(pendingNode("p","pending-note","正式界面仅展示后端确认已物化、具有可用临时原图的候选。"));
+  const form=pendingNode("form","pending-search-row"),input=pendingNode("input");input.type="search";input.required=true;input.setAttribute("aria-label","搜索候选");input.placeholder="名称、域名或关键词";input.value=pendingSearchQuery||pendingName(item).replace(/\.[^.]+$/,"");
+  const submit=pendingNode("button","pending-button primary","搜索");submit.type="submit";
+  form.append(input,submit);pendingBody.append(form);
+  const list=pendingNode("div","icon-grid pending-candidate-list");
+  function renderCandidates(){
+   list.replaceChildren();
+   pendingCandidates.forEach(candidate=>{
+    const card=demoCandidateCopy(candidate);card.classList.add("pending-candidate");card.querySelector(".card-actions").remove();
+    const button=card.querySelector(".card-body");button.removeAttribute("aria-haspopup");button.setAttribute("aria-label","选择 "+demoName(candidate));button.setAttribute("aria-pressed",String(candidate.dataset.index===pendingCandidateId));
+    button.addEventListener("click",()=>{
+     pendingCandidateId=candidate.dataset.index;
+     list.querySelectorAll(".card-body").forEach(control=>control.setAttribute("aria-pressed",String(control===button)));
+     confirm.disabled=false;
+    });list.append(card);
+   });
+   if(pendingSearchQuery&&!pendingCandidates.length)list.append(pendingNode("p","prototype-note","没有可用于修复的候选"));
   }
-  pendingFooterButtons("返回","确认修复",()=>runPendingAction("search_candidate"),false,!!pendingCandidateId);return;
+  form.addEventListener("submit",e=>{
+   e.preventDefault();pendingSearchQuery=input.value.trim();pendingCandidateId=null;
+   pendingCandidates=pendingSearchQuery?demoSearchMatches({origin:"simple",raw_input:pendingSearchQuery}).filter(card=>card.dataset.origin==="remote"):[];
+   renderCandidates();confirm.disabled=true;
+  });
+  input.addEventListener("input",()=>{pendingSearchQuery="";pendingCandidateId=null;pendingCandidates=[];renderCandidates();confirm.disabled=true;});
+  pendingBody.append(list);
+  pendingFooterButtons("返回","确认修复",()=>runPendingAction("search_candidate"),false,!!pendingCandidateId);
+  const confirm=pendingFooter.lastElementChild;renderCandidates();return;
  }
  if(mode==="upload"){
   pendingBody.append(pendingNode("p","pending-note","上传文件用于替换原图，保留原 Icon ID；上传内容仍需通过现有格式及内容校验。"));
-  const fileLabel=pendingNode("label","pending-note","选择替换文件"),file=pendingNode("input");file.type="file";file.accept=".svg,.png,.jpg,.jpeg,.webp,.gif,.ico";
-  file.addEventListener("change",()=>{pendingSelectedFile=file.files&&file.files[0]||null;renderPendingDialog("upload");});fileLabel.append(file);pendingBody.append(fileLabel);
-  if(pendingSelectedFile)pendingBody.append(pendingNode("small","pending-muted","已选择："+pendingSelectedFile.name));
-  const nameLabel=pendingNode("label","pending-note","最终文件名（可沿用原文件名）"),nameInput=pendingNode("input");nameInput.type="text";nameInput.value=pendingSelectedFile?pendingSelectedFile.name:pendingName(item);nameInput.className="pending-upload-row";nameLabel.append(nameInput);pendingBody.append(nameLabel);
-  pendingFooterButtons("返回","确认替换",()=>runPendingAction("upload_replace"),false,!!pendingSelectedFile);return;
+  const fileLabel=pendingNode("label","pending-file-field","选择替换文件"),file=pendingNode("input");file.type="file";file.accept=".svg,.png,.jpg,.jpeg,.webp,.gif,.ico,.avif";
+  fileLabel.append(file);pendingBody.append(fileLabel);
+  const nameLabel=pendingNode("label","pending-file-field","最终文件名"),nameInput=pendingNode("input");nameInput.type="text";nameInput.value=pendingName(item);nameLabel.append(nameInput);
+  const error=pendingNode("p","inline-error");error.hidden=true;error.setAttribute("role","alert");pendingBody.append(nameLabel,error);
+  pendingFooterButtons("返回","确认替换",async ()=>{
+   const name=nameInput.value.trim(),selected=pendingSelectedFile;
+   if(!validDemoName(name)){error.textContent="请输入带受支持扩展名的单一文件名。";error.hidden=false;nameInput.focus();return;}
+   if(findDemoName(name,pendingIcon(item))){error.textContent="该文件名已被占用，请修改名称。";error.hidden=false;nameInput.focus();return;}
+   confirm.disabled=true;file.disabled=true;nameInput.disabled=true;
+   const asset=await demoAssetFromFile(selected);
+   if(!pendingDialog.open||!pendingBody.contains(nameInput))return;
+   if(!asset){error.textContent="无法识别替换文件的图标格式。";error.hidden=false;confirm.disabled=false;file.disabled=false;nameInput.disabled=false;return;}
+   runPendingAction("upload_replace",{name,asset});
+  },false,!!pendingSelectedFile);
+  const confirm=pendingFooter.lastElementChild;
+  file.addEventListener("change",()=>{pendingSelectedFile=file.files[0]||null;confirm.disabled=!pendingSelectedFile;});
+  nameInput.addEventListener("input",()=>{error.hidden=true;});return;
  }
  if(mode==="confirm"){
   const copy={trash:"将原 Icon Object 移入回收站。此操作不修复缺失的原图。",import:"验证未知文件后，将其导入为新的 Local Icon Object。",delete:"直接删除未知物理文件。该文件不是正式 Icon Object，不进入回收站。",dismiss:"仅删除待处理记录，不代表问题已解决；下次扫描再次发现时会重新报告。"};
@@ -1599,18 +1788,39 @@ function pendingRemoveItem(message){
  const name=pendingName(pendingCurrent);pendingItems=pendingItems.filter(x=>x.id!==pendingCurrent.id);
  if(pendingDialog.open)pendingDialog.close();renderPendingList();$s("pending-status").textContent=name+"："+message+"（模拟）";
 }
-function runPendingAction(action){
+function runPendingAction(action,replacement){
  const item=pendingCurrent;
  if(action==="regenerate_thumbnail"){
   if(item.failNext){item.failNext=false;item.attempt_count+=1;item.last_attempt_at=Date.now();item.last_error="缩略图重建失败：示例编码错误";renderPendingList();openPendingDialog(item,"actions");pendingBody.prepend(pendingNode("div","pending-inline-error","本次重新生成失败，问题仍保留；失败信息与次数已更新。"));$s("pending-status").textContent="缩略图重建失败，待处理事项仍保留。";return;}
   pendingRemoveItem("缩略图已重新生成，待处理自动关闭");return;
  }
- if(action==="restore_from_source"){pendingRemoveItem("已从原来源恢复，保留原 Icon ID");return;}
- if(action==="search_candidate"){pendingRemoveItem("候选已修复原图标对象，保留原 Icon ID");return;}
- if(action==="upload_replace"){pendingRemoveItem("替换文件已通过示例校验");return;}
+ const icon=pendingIcon(item);
+ if(!icon)return;
+ if(action==="restore_from_source"){
+  writeDemoIcon(demoName(icon),demoAsset(icon),{target:icon});applyDemoBrowse();
+  pendingRemoveItem("已从原来源恢复，保留原 Icon ID");
+ }
+ if(action==="search_candidate"){
+  const candidate=pendingCandidates.find(card=>card.dataset.index===pendingCandidateId);if(!candidate)return;
+  writeDemoIcon(demoName(icon),demoAsset(candidate),{target:icon});applyDemoBrowse();
+  pendingRemoveItem("候选已修复原图标对象，保留原 Icon ID");
+ }
+ if(action==="upload_replace"){
+  writeDemoIcon(replacement.name,replacement.asset,{target:icon});applyDemoBrowse();
+  pendingRemoveItem("替换文件已应用，保留原 Icon ID");
+ }
 }
 function finishPendingConfirm(){
- const action=pendingConfirmAction,message={trash:"已移入回收站",import:"已导入为新的图标对象",delete:"未知文件已删除",dismiss:"待处理记录已移除，问题不一定解决"};
+ const action=pendingConfirmAction,item=pendingCurrent;
+ if(action==="trash")moveToTrash(pendingIcon(item));
+ if(action==="import"){
+  const name=item.context.path.split("/").pop();
+  if(findDemoName(name)){
+   pendingBody.append(pendingNode("p","inline-error","该文件名已被占用，未知文件仍待处理。"));return;
+  }
+  writeDemoIcon(name,{format:"SVG",bytes:1860});applyDemoBrowse();
+ }
+ const message={trash:"已移入回收站",import:"已导入为新的图标对象",delete:"未知文件已删除",dismiss:"待处理记录已移除，问题不一定解决"};
  pendingRemoveItem(message[action]||"操作完成");
 }
 $s("pending-dialog-close").addEventListener("click",()=>pendingDialog.close());
@@ -1705,7 +1915,7 @@ refreshDemoNotificationBadge();
 /* 第九轮：检查结果为模拟数据，不扫描真实文件、不调用真实 API。 */
 const integrityDialog=$s("integrity-dialog"),duplicateDialog=$s("duplicate-dialog"),duplicateConfirm=$s("duplicate-confirm");
 let duplicateTarget=null;
-function openIntegrityCheck(){if(!leaveSettings(()=>openIntegrityCheck()))return;
+function openIntegrityCheck(){
  const body=$s("integrity-body"),footer=$s("integrity-footer");
  body.replaceChildren(pendingNode("p","trash-confirm-text","检查已保存的图标与本地文件是否一致，并发现未关联图标对象的文件。"),pendingNode("p","prototype-note","检查不会自动删除、替换或导入正式文件。"));
  footer.replaceChildren(makeButton("关闭",()=>integrityDialog.close()),makeButton("开始检查",renderIntegrityResult,true));
@@ -1722,14 +1932,15 @@ function duplicateDemoSeed(){
  const groups=[{base:"0",hash:"a84c"+"0".repeat(56)+"9f20",copies:[["docker-blue.svg","HD-Icons",false],["docker-original.svg","本地上传",false]]},{base:"1",hash:"6db2"+"0".repeat(56)+"4e81",copies:[["github-duplicate.png","本地上传",true]]}];
  groups.forEach((group,g)=>{
   const base=cards.find(c=>c.dataset.index===group.base);if(!base)return;
-  base.dataset.demoHash=group.hash;
+  base.dataset.demoHash=group.hash;demoAsset(base).hash=group.hash;
   group.copies.forEach(([name,source,missing],i)=>{
-   const c=base.cloneNode(true);c.dataset.index="duplicate-"+g+"-"+i;c.dataset.origin="local";c.dataset.state="active";c.dataset.demoHash=group.hash;c.dataset.missing=String(missing);
-   const fn=c.querySelector(".filename"),sn=c.querySelector(".source");fn.textContent=name;fn.title=name;sn.textContent=source;sn.title=source;
-   const s=demoSources.find(x=>x.name===source);if(s)c.dataset.sourceId=s.id;else delete c.dataset.sourceId;
-   if(missing)c.querySelector(".icon-preview").innerHTML=missingIcon;
-   c.querySelector(".card-body").setAttribute("aria-label","查看 "+name);c.querySelector(".card-actions").setAttribute("aria-label",name+" 快捷操作");c.querySelector(".card-body").addEventListener("click",()=>openSheet(c,inputType!=="touch"));c.querySelectorAll("[data-action]").forEach(btn=>btn.addEventListener("click",()=>action(c,btn.dataset.action)));
-   cards.push(c);document.querySelector("#gallery-page .icon-grid").append(c);
+   const c=base.cloneNode(true);c.dataset.index="duplicate-"+g+"-"+i;c.dataset.state="active";
+   renameDemoCard(c,name);
+   const sn=c.querySelector(".source"),s=demoSources.find(x=>x.name===source);
+   sn.textContent=s?.name||"";sn.title=sn.textContent;sn.hidden=!s;
+   if(s)c.dataset.sourceId=s.id;else delete c.dataset.sourceId;
+   setDemoAsset(c,demoAsset(base),missing);c.dataset.demoHash=group.hash;
+   cards.push(c);galleryGrid.append(c);
   });
  });
  applyDemoBrowse();
@@ -1750,13 +1961,16 @@ function renderDuplicates(){
   items.forEach(original=>{
    const card=original.cloneNode(true);card.hidden=false;card.classList.add("duplicate-card");card.querySelector(".local-mark")?.remove();card.querySelector(".card-actions")?.remove();
    const body=card.querySelector(".card-body");body.addEventListener("click",()=>openSheet(original,true));
-   const name=original.querySelector(".filename").textContent,format=name.split(".").pop().toUpperCase();
-   const spec=pendingNode("div","duplicate-spec",original.dataset.missing==="true"?"原文件缺失":format+" · "+(format==="SVG"?"2.4 KB":"18.6 KB"));
+   const name=demoName(original),asset=demoAsset(original),missing=original.dataset.missing==="true";
+   const specs=[asset.format];
+   if(missing)specs.push("原文件缺失");
+   else{if(demoDimensions(asset))specs.push(demoDimensions(asset));if(Number.isFinite(asset.bytes))specs.push(demoSize(asset.bytes));}
+   const spec=pendingNode("div","duplicate-spec",specs.filter(Boolean).join(" · "));
    const actions=pendingNode("div","duplicate-buttons");const view=makeButton("查看详情",()=>openSheet(original,true)),trash=makeButton("移入回收站",()=>{duplicateTarget=original;$s("duplicate-confirm-text").textContent="确定将 "+name+" 移入回收站？";duplicateConfirm.showModal();});trash.className="danger";actions.append(view,trash);card.append(spec,actions);grid.append(card);
   });group.append(grid);root.append(group);
  });
 }
-function openDuplicateCheck(){if(!leaveSettings(()=>openDuplicateCheck()))return;renderDuplicates();$s("duplicate-status").textContent="按示例数据库 Hash 分组；不重新验证文件内容。";duplicateDialog.showModal();}
+function openDuplicateCheck(){renderDuplicates();$s("duplicate-status").textContent="按示例数据库 Hash 分组；不重新验证文件内容。";duplicateDialog.showModal();}
 $s("duplicate-refresh").addEventListener("click",()=>{renderDuplicates();$s("duplicate-status").textContent="已重新读取当前模拟检测结果。";});
 $s("duplicate-confirm-submit").addEventListener("click",()=>{if(!duplicateTarget)return;const name=duplicateTarget.querySelector(".filename").textContent;duplicateConfirm.close();moveToTrash(duplicateTarget);duplicateTarget=null;renderDuplicates();$s("duplicate-status").textContent=name+" 已模拟移入回收站，重复组已更新。";});
 duplicateDemoSeed();
@@ -1918,7 +2132,7 @@ function openSheet(card,showDetail=false){
   sheet.dataset.origin=card.dataset.origin;
   sheet.querySelectorAll(".sheet-actions [data-action]").forEach(b=>{b.hidden=trash?!["restore","detail","permanent-delete"].includes(b.dataset.action):remote?!["save","detail"].includes(b.dataset.action):["save","restore","permanent-delete"].includes(b.dataset.action);b.disabled=trash&&b.dataset.action==="restore"&&card.dataset.expired==="true";});
   document.querySelector("#sheet-name").textContent=card.querySelector(".filename").textContent;
-  document.querySelector("#sheet-source").textContent=card.querySelector(".source").textContent;
+  const source=document.querySelector("#sheet-source");source.textContent=card.querySelector(".source").textContent;source.hidden=!source.textContent;
   renderDetails(card);
   detail.hidden=!showDetail; sheet.querySelector(".sheet-actions").hidden=showDetail; feedback.textContent=trash&&card.dataset.expired==="true"?"已超过保留期，等待系统清理。":"";
   if(!sheet.open)sheet.showModal();
@@ -1926,12 +2140,13 @@ function openSheet(card,showDetail=false){
 function action(card,type){
   if(type==="more"){openSheet(card);return;}
   if(type==="detail"){if(!sheet.open)openSheet(card,true);else showDetails();return;}
-  if(card.dataset.origin==="trash"){const item=getTrashRow(card);if(type==="restore"&&item&&!item.expired){if(item.missing)openTrashConfirm("restore",item);else restoreTrash(item);}else if(type==="permanent-delete"&&item)openTrashConfirm("delete",item);return;}
+  if(card.dataset.origin==="trash"){const item=getTrashRow(card);if(type==="restore"&&item&&!item.expired){if(trashMissing(item))openTrashConfirm("restore",item);else restoreTrash(item);}else if(type==="permanent-delete"&&item)openTrashConfirm("delete",item);return;}
   if(type==="trash"){moveToTrash(card);return;}
   if(type==="save"){openEdit(card,"save");return;}
   if(type==="rename"){openEdit(card,"rename");return;}
   if(card.dataset.origin==="remote")return;
   const name=card.querySelector(".filename").textContent;
+  if(["copy","download"].includes(type)&&card.dataset.missing==="true"){openSheet(card,true);feedback.textContent="原文件缺失，请前往待处理中心修复。";return;}
   if(type==="copy"){
     const url=demoLink(card);
     if(navigator.clipboard&&window.isSecureContext){
@@ -1947,10 +2162,7 @@ function action(card,type){
     if(sheet.open)feedback.textContent="下载的是原型示例 SVG，不是真实原图。";
   }else{feedback.textContent="原型仅展示操作入口，不执行真实数据修改。";}
 }
-cards.forEach(card=>{
-  card.querySelector(".card-body").addEventListener("click",()=>openSheet(card,inputType!=="touch"));
-  card.querySelectorAll("[data-action]").forEach(b=>b.addEventListener("click",()=>action(card,b.dataset.action)));
-});
+cards.forEach(bindDemoCard);
 sheet.querySelectorAll("[data-action]").forEach(b=>b.addEventListener("click",()=>action(current,b.dataset.action)));
 applyDemoBrowse();
 document.querySelector("#close").addEventListener("click",()=>sheet.close());
@@ -1985,7 +2197,7 @@ sheet.addEventListener("close",()=>{if(trigger&&trigger.isConnected)trigger.focu
 
 #### 5.7.5 原型与接入缺口
 
-原型支持详情、保存与重命名弹层、模拟同名冲突、保存后返回仓库与成功反馈、本地选择/拖放文件（只读取文件名大小）、链接导入表单。所有写入均为模拟，网站名称建议只演示入口；无网络请求。原型的模拟规则不是业务校验实现。现有上传 API 与候选保存核心已存在；管理端独立候选保存、按需详情及真实来源数据投影仍需补齐，上传参数与现有接口契约须核对。不在本次 UI 讨论中施工。
+原型支持详情、保存与重命名弹层、模拟同名冲突，以及保存后返回仓库并展示成功结果。本地选择或拖放文件时读取文件名、大小、从文件内容识别的格式和可解码的位图尺寸。链接导入使用模拟数据，未提供的规格留空。保存、重命名、上传及导入会更新本次会话的图标对象；同名覆盖保留原 Icon ID。网站名称建议只演示入口，原型不发送网络请求。原型的模拟规则不是业务校验实现。现有上传 API 与候选保存核心已存在；管理端独立候选保存、按需详情及真实来源数据投影仍需补齐，上传参数与现有接口契约须核对。不在本次 UI 讨论中施工。
 
 ## 6. 三端页面及组件范围
 
@@ -2063,7 +2275,7 @@ sheet.addEventListener("close",()=>{if(trigger&&trigger.isConnected)trigger.focu
 4. 缩略图失败的 Pending context 当前只含 icon_id；列表若要展示文件名，应由查询层从 icon 表派生，不把展示字段写入 pending_issue。
 5. Local Candidate 修复的临时原图契约尚未闭合，需在实施阶段先决定后端如何安全复用本地正式文件；UI 不自行暴露当前不可执行的候选。
 
-原型可从顶部待处理入口或管理菜单进入，体验三类分组、详情、类型对应动作、候选选择、上传替换、失败保留与手动移除。种子数据、候选与文件处理均为本地模拟，不连接真实 API；视觉 SVG 为布局参考，非浏览器实测截图。
+原型可从顶部待处理入口或管理菜单进入，体验三类分组、详情、类型对应动作、候选选择、上传替换、失败保留与手动移除。候选修复复用搜索数据和图标卡片，只允许选择有模拟临时原图的远程候选。上传替换提交可编辑的最终文件名，并在冲突时保留输入。修复更新原对象，移入回收站和导入也会反映在共享对象列表中。种子数据、候选与文件处理均为本地模拟，不连接真实 API；视觉 SVG 为布局参考，非浏览器实测截图。
 
 ### 6.4 通知中心【已认可方向】
 
@@ -2097,7 +2309,7 @@ sheet.addEventListener("close",()=>{if(trigger&&trigger.isConnected)trigger.focu
 
 **实现缺口（仅记录，不施工）：** 现有 checks.js 仍使用旧 Git Library /api/checks 和 duplicate-ignore 流程；/api/scans 已可用，Phase V /api/icons/duplicates 及对应实施任务尚未完成/纳入正式清单。完整性扫描仅在 available 转 missing 时上报，手动移除 Pending 后持续 missing 的对象可能不能再次报告，与 Pending 的再次发现规则不一致，实施时核对并修复；不通过 UI 人为增加记录。
 
-原型从管理菜单进入，完整性检查显示固定示例统计（不改变待处理数据），重复检测以同一原型仓库的示例 Hash 分组，逐个移入回收站复用现有模拟状态与回收站，查看详情复用原弹层；关闭不保存忽略记录。所有操作为内存模拟，真实 API、执行中/失败状态不接入。SVG 为布局参考，非浏览器实测截图。
+原型从管理菜单打开检查弹层，关闭后回到原页面并保留设置草稿。选择“前往待处理中心”时才执行页面导航。完整性检查显示固定示例统计（不改变待处理数据），重复检测以同一原型仓库的示例 Hash 分组，逐个移入回收站复用现有模拟状态与回收站，查看详情复用原弹层；关闭不保存忽略记录。所有操作为内存模拟，真实 API、执行中/失败状态不接入。SVG 为布局参考，非浏览器实测截图。
 
 ### 6.6 系统设置【已认可方向】
 
@@ -2298,3 +2510,12 @@ SQLite / 文件资产
 
 本轮不宣布 UI 冻结。只有用户审阅全部页面并明确确认后，才建立正式基线并启用 AGENTS.md 的待生效规则。
 
+
+## 13. 整体设计审阅修正（第二轮）
+
+- 手机回收站和重复检测卡片保留各自的内容空间，元数据与操作区不受仓库卡片固定高度覆盖。公共按钮继续使用同一套主题变量与控件尺寸。
+- 原型在本次会话内共享模拟对象。保存产生新 ID，同名覆盖和重命名保留原 ID。搜索修复、上传替换和原来源恢复更新原对象；Pending 移入回收站和未知文件导入分别影响回收站与仓库。
+- 详情与重复检测读取独立的规格字段。原文件缺失时保留已记录的格式和状态，省略无从取得的大小和尺寸。候选规格来自示例数据，真正的 API 投影仍需核实。
+- 来源删除及无 Source 引用图标的分类仍待讨论。无引用对象在原型中不显示模拟来源类别。整套 UI 仍为待审阅草案。
+
+Chrome 已检查 1440、1024、768、600、390、320px 下的浅色与深色布局，覆盖仓库和高级筛选、来源及浏览、回收站、设置、两类检查、待处理候选和通知。手机回收站和重复检测截图已复核。自动验证已走通候选保存与覆盖、重命名、上传与覆盖、链接导入、Pending 候选修复、上传替换与未知文件导入。完整交互脚本连续三次中断，后续手动浏览器无法打开本地文件地址。真实设备、完整键盘和触屏交互、其余弹层，以及正式 API 接入仍待验证。
