@@ -92,21 +92,21 @@ button { cursor:pointer; }
 button:focus-visible,input:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
 header { display:flex; gap:12px; align-items:center; padding:12px 20px; background:var(--surface); border-bottom:1px solid var(--border); }
 header strong { flex:1; }
-.icon-button { display:grid; place-items:center; width:36px; height:36px; border:1px solid var(--border); border-radius:7px; background:var(--surface); }
+.icon-button { display:grid; place-items:center; width:36px; height:36px; border:1px solid var(--border); border-radius:var(--radius-control); background:var(--surface); }
 main { max-width:1440px; padding:20px; margin:auto; }
 h1 { font-size:19px; margin:0 0 12px; font-weight:600; }
-.search { display:flex; align-items:center; gap:8px; background:var(--surface); border:1px solid var(--border); border-radius:7px; padding:8px 12px; }
+.search { display:flex; align-items:center; gap:8px; background:var(--surface); border:1px solid var(--border); border-radius:var(--radius-control); padding:8px 12px; }
 .search input { width:100%; min-width:0; border:0; background:transparent; outline:none; }
 .count { color:var(--muted); margin:14px 0 9px; font-size:12px; }
 .icon-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(120px,1fr)); gap:10px; }
 .icon-card { position:relative; height:122px; min-width:0; border:1px solid var(--border); border-radius:var(--radius-card); background:var(--surface); overflow:hidden; }
-.card-body { display:flex; flex-direction:column; align-items:center; width:100%; height:100%; padding:8px 6px; gap:2px; border:0; background:transparent; text-align:center; }
-.icon-preview { height:76px; width:100%; display:grid; place-items:center; }
+.card-body { display:grid; grid-template-rows:71px 18px 15px; justify-items:center; align-content:start; width:100%; height:100%; padding:6px; gap:2px; border:0; background:transparent; text-align:center; }
+.icon-preview { height:71px; width:100%; display:grid; place-items:center; }
 .icon-preview svg { width:48px; height:48px; transition:transform .12s ease; }
 .filename,.source { display:block; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .filename { font-size:13px; font-weight:500; line-height:18px; }
 .source { font-size:11px; color:var(--muted); line-height:15px; }
-.source[hidden] { display:none; }
+.source.is-empty { visibility:hidden; }
 .card-actions { position:absolute; display:flex; justify-content:space-evenly; align-items:center; gap:2px; left:8px; right:8px; top:54px; height:30px; border-radius:6px; background:var(--hover); opacity:0; visibility:hidden; pointer-events:none; }
 .card-actions button { display:grid; place-items:center; min-width:30px; height:28px; padding:0; border:0; border-radius:4px; background:transparent; }
 .card-actions button:hover { background:var(--surface); }
@@ -138,7 +138,8 @@ dialog::backdrop { background:rgb(0 0 0 / .28); }
   header { padding:10px 12px; }
   main { padding:12px; }
   .icon-grid { grid-template-columns:repeat(auto-fill,minmax(96px,1fr)); gap:8px; }
-  .icon-preview { height:70px; }
+  .card-body { grid-template-rows:65px 18px 15px; }
+  .icon-preview { height:65px; }
   .card-actions { top:48px; }
   .filename { font-size:12px; }
   dialog { position:fixed; inset:auto 0 0; margin:0; width:100%; max-width:none; border-radius:16px 16px 0 0; padding-bottom:max(16px,env(safe-area-inset-bottom)); }
@@ -156,7 +157,7 @@ dialog::backdrop { background:rgb(0 0 0 / .28); }
 .toolbar .search {flex:1;min-width:0;padding:0 0 0 12px;height:36px;}
 .search-submit {height:34px;width:36px;flex:none;display:grid;place-items:center;border:0;border-left:1px solid var(--border);background:transparent;border-radius:0 6px 6px 0;}
 .toolbar .icon-button {flex:none;}
-.upload-button {display:flex;align-items:center;justify-content:center;gap:5px;flex:none;height:36px;padding:0 12px;border:0;border-radius:7px;background:var(--accent);color:var(--color-on-accent);}
+.upload-button {display:flex;align-items:center;justify-content:center;gap:5px;flex:none;height:36px;padding:0 12px;border:0;border-radius:var(--radius-control);background:var(--accent);color:var(--color-on-accent);}
 .browse-bar {margin:12px 0 8px;justify-content:space-between;}
 .browse-bar select,.prototype-form select {height:34px;max-width:100%;background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:0 8px;font:inherit;}
 .browse-bar .count {margin:0;text-align:right;}
@@ -178,7 +179,7 @@ dialog::backdrop { background:rgb(0 0 0 / .28); }
 
 /* 第三轮已认可：候选复用卡片；只有搜索中的本地已有图标显示角标。 */
 [hidden]{display:none!important;}
-.local-mark{position:absolute;right:5px;top:5px;line-height:0;pointer-events:none;}
+.local-mark{position:absolute;right:5px;top:5px;line-height:0;pointer-events:none;color:var(--color-success);}
 .card-actions .save-action{display:flex;align-items:center;justify-content:center;gap:3px;flex:1;font-size:12px;}
 .back-button{border:0;background:transparent;color:var(--accent);padding:4px 0;white-space:nowrap;}
 .search-label{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;color:var(--muted);}
@@ -189,7 +190,7 @@ dialog::backdrop { background:rgb(0 0 0 / .28); }
 .operation-dialog{width:min(510px,calc(100% - 32px));}
 .operation-dialog .sheet-head{justify-content:space-between;}
 .operation-dialog .prototype-form{gap:12px;}
-.detail-preview{display:grid;place-items:center;min-height:130px;background:var(--hover);border-radius:7px;}
+.detail-preview{display:grid;place-items:center;min-height:130px;background:var(--hover);border-radius:var(--radius-control);}
 .detail-preview svg{width:96px;height:96px;}
 .detail-name{font-size:16px;font-weight:600;margin:8px 0 0;overflow-wrap:anywhere;}
 .detail-source{color:var(--muted);font-size:12px;margin:0 0 12px;}
@@ -210,10 +211,10 @@ dialog::backdrop { background:rgb(0 0 0 / .28); }
 #overwrite-row input{width:auto;height:auto;}
 .dialog-footer button:disabled{opacity:.45;cursor:not-allowed;}
 .dialog-footer button.danger{background:var(--color-danger-solid);color:var(--color-on-accent);border-color:var(--color-danger-solid);}
-.upload-tabs{display:flex;gap:4px;background:var(--hover);padding:3px;border-radius:7px;margin-top:12px;}
+.upload-tabs{display:flex;gap:4px;background:var(--hover);padding:3px;border-radius:var(--radius-control);margin-top:12px;}
 .upload-tabs button{flex:1;border:0;border-radius:5px;background:transparent;padding:7px;}
 .upload-tabs button[aria-pressed="true"]{background:var(--surface);font-weight:600;}
-.drop-area{border:1px dashed var(--muted);border-radius:7px;padding:18px;text-align:center;display:grid;gap:8px;justify-items:center;}
+.drop-area{border:1px dashed var(--muted);border-radius:var(--radius-control);padding:18px;text-align:center;display:grid;gap:8px;justify-items:center;}
 .drop-area.dragging{border-color:var(--accent);background:var(--hover);}
 .file-list{list-style:none;margin:0;padding:0;max-height:200px;overflow:auto;}
 .file-list li{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--border);}
@@ -263,7 +264,7 @@ dialog::backdrop { background:rgb(0 0 0 / .28); }
 .trash-meta .missing{color:var(--color-warning);}
 .trash-card .card-actions .danger{color:var(--color-danger);}
 .trash-card button:disabled,#sheet button:disabled{opacity:.4;cursor:not-allowed;}
-.trash-clear{border:1px solid var(--border);border-radius:7px;background:var(--surface);color:var(--color-danger);display:flex;align-items:center;gap:5px;padding:7px 10px;}
+.trash-clear{border:1px solid var(--border);border-radius:var(--radius-control);background:var(--surface);color:var(--color-danger);display:flex;align-items:center;gap:5px;padding:7px 10px;}
 .trash-clear:disabled{opacity:.4;cursor:not-allowed;}
 .trash-empty{text-align:center;padding:48px 12px;color:var(--muted);}
 .trash-empty strong{display:block;color:var(--text);margin:8px 0;}
@@ -282,7 +283,7 @@ dialog::backdrop { background:rgb(0 0 0 / .28); }
 .pending-list{border:1px solid var(--border);border-radius:8px;background:var(--surface);padding:0 12px;}
 .pending-row{display:grid;grid-template-columns:36px minmax(0,1fr) auto;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--border);}
 .pending-row:last-child{border-bottom:0;}
-.pending-kind-icon{width:34px;height:34px;display:grid;place-items:center;background:var(--hover);border-radius:7px;color:var(--muted);}
+.pending-kind-icon{width:34px;height:34px;display:grid;place-items:center;background:var(--hover);border-radius:var(--radius-control);color:var(--muted);}
 .pending-kind-icon svg{width:19px;height:19px;}
 .pending-row-info{min-width:0;display:grid;gap:3px;}
 .pending-row-info strong{font-size:13px;font-weight:550;overflow-wrap:anywhere;}
@@ -299,7 +300,7 @@ dialog::backdrop { background:rgb(0 0 0 / .28); }
 .pending-empty strong{display:block;color:var(--text);font-size:14px;margin:10px 0 4px;}
 #pending-dialog{width:min(520px,calc(100% - 32px));}
 #pending-dialog .pending-dialog-body{display:grid;gap:12px;padding:14px 0;max-height:min(66dvh,560px);overflow:auto;}
-.pending-dialog-summary{display:grid;gap:4px;padding:10px 12px;background:var(--hover);border-radius:7px;}
+.pending-dialog-summary{display:grid;gap:4px;padding:10px 12px;background:var(--hover);border-radius:var(--radius-control);}
 .pending-dialog-summary strong{font-size:14px;overflow-wrap:anywhere;}
 .pending-dialog-summary small,.pending-muted{font-size:12px;color:var(--muted);}
 .pending-detail-grid{display:grid;gap:9px;padding:4px 0;}
@@ -307,10 +308,10 @@ dialog::backdrop { background:rgb(0 0 0 / .28); }
 .pending-detail-line span:first-child{color:var(--muted);flex:none;}
 .pending-detail-line span:last-child{text-align:right;overflow-wrap:anywhere;min-width:0;}
 .pending-action-list{display:grid;gap:6px;}
-.pending-action-list button{display:flex;align-items:center;gap:10px;width:100%;min-height:42px;padding:9px 10px;border:1px solid var(--border);border-radius:7px;background:var(--surface);text-align:left;font-size:13px;}
+.pending-action-list button{display:flex;align-items:center;gap:10px;width:100%;min-height:42px;padding:9px 10px;border:1px solid var(--border);border-radius:var(--radius-control);background:var(--surface);text-align:left;font-size:13px;}
 .pending-action-list button:hover{background:var(--hover);}
 .pending-action-list button.danger{color:var(--color-danger);}
-.pending-inline-error{padding:10px 12px;border:1px solid var(--color-warning-border);border-radius:7px;background:var(--hover);font-size:12px;color:var(--color-warning);}
+.pending-inline-error{padding:10px 12px;border:1px solid var(--color-warning-border);border-radius:var(--radius-control);background:var(--hover);font-size:12px;color:var(--color-warning);}
 .pending-search-row{display:flex;gap:8px;}
 .pending-search-row input,.pending-file-field input[type=text]{min-width:0;flex:1;border:1px solid var(--border);border-radius:6px;background:var(--surface);padding:8px 10px;}
 #pending-dialog .pending-candidate-list{grid-template-columns:repeat(auto-fill,minmax(96px,1fr));}
@@ -338,7 +339,7 @@ dialog::backdrop { background:rgb(0 0 0 / .28); }
 .notification-count-badge{position:absolute;top:-4px;right:-5px;min-width:16px;height:16px;padding:0 3px;border-radius:9px;background:var(--accent);color:var(--color-on-accent);display:grid;place-items:center;font-size:10px;line-height:16px;pointer-events:none;}
 .notification-menu-count{margin-left:auto;font-size:11px;color:var(--muted);}
 .notification-tools{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:12px 0;}
-.notification-tabs{display:flex;gap:4px;padding:3px;border-radius:7px;background:var(--hover);}
+.notification-tabs{display:flex;gap:4px;padding:3px;border-radius:var(--radius-control);background:var(--hover);}
 .notification-tabs button{border:0;background:transparent;padding:6px 10px;border-radius:5px;white-space:nowrap;font-size:12px;}
 .notification-tabs button[aria-pressed=true]{background:var(--surface);font-weight:600;}
 .notification-row{display:flex;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid var(--border);}
@@ -373,7 +374,7 @@ dialog::backdrop { background:rgb(0 0 0 / .28); }
 .check-group-head code{display:block;padding:6px 0;user-select:all;}
 .duplicate-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px;}
 .icon-card.duplicate-card{height:auto;min-height:174px;display:flex;flex-direction:column;align-items:stretch;padding:6px;gap:5px;}
-.duplicate-card .card-body{height:112px;width:100%;position:relative;}
+.duplicate-card .card-body{height:112px;width:100%;position:relative;grid-template-rows:63px 18px 15px;}
 .duplicate-card .icon-preview svg{width:48px;height:48px;}
 .duplicate-card .duplicate-spec{font-size:11px;color:var(--muted);text-align:center;min-height:15px;}
 .duplicate-card .duplicate-buttons{display:flex;flex-wrap:wrap;justify-content:space-evenly;border-top:1px solid var(--border);padding-top:3px;}
@@ -398,7 +399,7 @@ dialog::backdrop { background:rgb(0 0 0 / .28); }
 .settings-field input[aria-invalid=true],.settings-number[aria-invalid=true]{border-color:var(--color-danger-solid);}
 .settings-number{width:86px;}
 .settings-unit{display:flex;align-items:center;gap:6px;flex:none;font-size:12px;}
-.settings-theme-options{display:flex;gap:4px;flex-wrap:wrap;padding:3px;background:var(--hover);border-radius:7px;}
+.settings-theme-options{display:flex;gap:4px;flex-wrap:wrap;padding:3px;background:var(--hover);border-radius:var(--radius-control);}
 .settings-theme-options button{background:transparent;border:0;border-radius:5px;padding:7px 10px;font-size:12px;}
 .settings-theme-options button[aria-pressed=true]{background:var(--surface);font-weight:600;}
 .settings-preview,.settings-readonly{background:var(--hover);padding:10px;border-radius:6px;overflow-wrap:anywhere;font-size:12px;}
@@ -446,7 +447,7 @@ dialog::backdrop { background:rgb(0 0 0 / .28); }
 #search-form .toolbar{margin-bottom:0;}
 #advanced{flex:none;display:flex;align-items:center;gap:4px;white-space:nowrap;padding:0 9px;width:auto;}
 #advanced[aria-expanded=true]{background:var(--hover);font-weight:600;}
-#advanced-panel{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:12px;border:1px solid var(--border);border-radius:7px;background:var(--surface);}
+#advanced-panel{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:12px;border:1px solid var(--border);border-radius:var(--radius-control);background:var(--surface);}
 #advanced-panel label{display:grid;gap:4px;font-size:12px;}
 #advanced-panel input{height:36px;padding:0 9px;min-width:0;width:100%;border:1px solid var(--border);border-radius:6px;background:var(--surface);color:var(--text);}
 #advanced-panel .advanced-footer{grid-column:1/-1;display:flex;justify-content:flex-end;}
@@ -495,7 +496,7 @@ dialog { border-radius:var(--radius-dialog); box-shadow:var(--shadow-dialog); ma
 .source-toggle[aria-checked="true"] { background:var(--accent); }
 .source-toggle span { width:16px; height:16px; background:var(--color-switch-thumb); }
 .notification-tabs { border-radius:var(--radius-control); }
-.notification-tabs button { min-height:32px; border-radius:var(--radius-control); }
+.notification-tabs button { min-height:var(--height-compact); border-radius:var(--radius-control); }
 .notification-row[data-unread=true] .notification-dot { background:var(--accent); }
 .trash-meta .expired,.trash-card .card-actions .danger,.trash-clear,.inline-error,.source-menu .danger,.pending-button.danger:not(.primary),.pending-action-list button.danger,.duplicate-card .duplicate-buttons .danger,.auth-inline-error { color:var(--color-danger); }
 .trash-meta .missing,.pending-row-info .pending-error,.pending-inline-error,.settings-warning { color:var(--color-warning); }
@@ -521,7 +522,8 @@ dialog { border-radius:var(--radius-dialog); box-shadow:var(--shadow-dialog); ma
   main { padding:12px 12px 32px; }
   .icon-grid { grid-template-columns:repeat(auto-fill,minmax(96px,1fr)); gap:8px; }
   .icon-card:where(:not(.trash-card,.duplicate-card)) { height:116px; }
-  .icon-preview { height:70px; }
+  .card-body { grid-template-rows:65px 18px 15px; }
+  .icon-preview { height:65px; }
   .source-page-head { gap:8px; }
   .source-page-head h1,.pending-page-head h1 { font-size:17px; }
   .settings-panel { padding:12px; }
@@ -578,7 +580,7 @@ dialog { border-radius:var(--radius-dialog); box-shadow:var(--shadow-dialog); ma
     </button>
     <div class="card-actions" role="group" aria-label="docker.png 快捷操作"><button type="button" class="save-action" data-action="save" aria-label="保存图标"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>保存</span></button><button type="button" data-action="detail" title="查看详情" aria-label="查看详情"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10h.01"/></svg></button></div>
   </article>
-  <article class="icon-card" data-index="0" data-origin="local"><span class="local-mark" title="本地已有" role="img" aria-label="本地已有" hidden><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="#337a4e" stroke="none"/><path d="m8 12 3 3 5-6" stroke="#fff"/></svg></span>
+  <article class="icon-card" data-index="0" data-origin="local"><span class="local-mark" title="本地已有" role="img" aria-label="本地已有" hidden><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="currentColor" stroke="none"/><path d="m8 12 3 3 5-6" stroke="var(--surface)"/></svg></span>
     <button class="card-body" type="button" aria-label="查看 docker.svg" aria-haspopup="dialog">
       <span class="icon-preview"><svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#2496ed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M8 6v12m8-12v12M3 11h18"/></svg></span>
       <span class="filename" title="docker.svg">docker.svg</span>
@@ -598,7 +600,7 @@ dialog { border-radius:var(--radius-dialog); box-shadow:var(--shadow-dialog); ma
     </button>
     <div class="card-actions" role="group" aria-label="docker-dark.svg 快捷操作"><button type="button" class="save-action" data-action="save" aria-label="保存图标"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>保存</span></button><button type="button" data-action="detail" title="查看详情" aria-label="查看详情"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10h.01"/></svg></button></div>
   </article>
-  <article class="icon-card" data-index="1" data-origin="local"><span class="local-mark" title="本地已有" role="img" aria-label="本地已有" hidden><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="#337a4e" stroke="none"/><path d="m8 12 3 3 5-6" stroke="#fff"/></svg></span>
+  <article class="icon-card" data-index="1" data-origin="local"><span class="local-mark" title="本地已有" role="img" aria-label="本地已有" hidden><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="currentColor" stroke="none"/><path d="m8 12 3 3 5-6" stroke="var(--surface)"/></svg></span>
     <button class="card-body" type="button" aria-label="查看 github.png" aria-haspopup="dialog">
       <span class="icon-preview"><svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#777777" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 19c-4 1-4-2-6-2m12 5v-3.9c0-1 .1-1.5-.5-2.1 3.2-.4 6.5-1.6 6.5-7A5.5 5.5 0 0 0 19.5 5 5 5 0 0 0 19.4 1s-1.2-.4-4.4 1.6a15 15 0 0 0-6 0C5.8.6 4.6 1 4.6 1A5 5 0 0 0 4.5 5 5.5 5.5 0 0 0 3 9c0 5.4 3.3 6.6 6.5 7-.5.5-.5 1-.5 2.1V22"/></svg></span>
       <span class="filename" title="github.png">github.png</span>
@@ -610,7 +612,7 @@ dialog { border-radius:var(--radius-dialog); box-shadow:var(--shadow-dialog); ma
       <button type="button" data-action="more" title="更多操作" aria-label="更多操作" aria-haspopup="dialog"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></button>
     </div>
   </article>
-  <article class="icon-card" data-index="2" data-origin="local"><span class="local-mark" title="本地已有" role="img" aria-label="本地已有" hidden><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="#337a4e" stroke="none"/><path d="m8 12 3 3 5-6" stroke="#fff"/></svg></span>
+  <article class="icon-card" data-index="2" data-origin="local"><span class="local-mark" title="本地已有" role="img" aria-label="本地已有" hidden><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="currentColor" stroke="none"/><path d="m8 12 3 3 5-6" stroke="var(--surface)"/></svg></span>
     <button class="card-body" type="button" aria-label="查看 cloudflare.svg" aria-haspopup="dialog">
       <span class="icon-preview"><svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#f38020" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 18h15a4 4 0 0 0 .5-8A6 6 0 0 0 8 8.5 4.8 4.8 0 0 0 4 18Z"/></svg></span>
       <span class="filename" title="cloudflare.svg">cloudflare.svg</span>
@@ -622,7 +624,7 @@ dialog { border-radius:var(--radius-dialog); box-shadow:var(--shadow-dialog); ma
       <button type="button" data-action="more" title="更多操作" aria-label="更多操作" aria-haspopup="dialog"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></button>
     </div>
   </article>
-  <article class="icon-card" data-index="3" data-origin="local"><span class="local-mark" title="本地已有" role="img" aria-label="本地已有" hidden><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="#337a4e" stroke="none"/><path d="m8 12 3 3 5-6" stroke="#fff"/></svg></span>
+  <article class="icon-card" data-index="3" data-origin="local"><span class="local-mark" title="本地已有" role="img" aria-label="本地已有" hidden><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="currentColor" stroke="none"/><path d="m8 12 3 3 5-6" stroke="var(--surface)"/></svg></span>
     <button class="card-body" type="button" aria-label="查看 truenas.png" aria-haspopup="dialog">
       <span class="icon-preview"><svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#0095d5" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 4 16 4 16 0V5M4 12c0 4 16 4 16 0"/></svg></span>
       <span class="filename" title="truenas.png">truenas.png</span>
@@ -634,11 +636,11 @@ dialog { border-radius:var(--radius-dialog); box-shadow:var(--shadow-dialog); ma
       <button type="button" data-action="more" title="更多操作" aria-label="更多操作" aria-haspopup="dialog"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></button>
     </div>
   </article>
-  <article class="icon-card" data-index="4" data-origin="local"><span class="local-mark" title="本地已有" role="img" aria-label="本地已有" hidden><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="#337a4e" stroke="none"/><path d="m8 12 3 3 5-6" stroke="#fff"/></svg></span>
+  <article class="icon-card" data-index="4" data-origin="local"><span class="local-mark" title="本地已有" role="img" aria-label="本地已有" hidden><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="currentColor" stroke="none"/><path d="m8 12 3 3 5-6" stroke="var(--surface)"/></svg></span>
     <button class="card-body" type="button" aria-label="查看 homepage.svg" aria-haspopup="dialog">
       <span class="icon-preview"><svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#6687a8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 10h18M10 10v11"/></svg></span>
       <span class="filename" title="homepage.svg">homepage.svg</span>
-      <span class="source" hidden></span>
+      <span class="source is-empty" aria-hidden="true"></span>
     </button>
     <div class="card-actions" role="group" aria-label="homepage.svg 快捷操作">
       <button type="button" data-action="copy" title="复制链接" aria-label="复制链接"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a4 4 0 0 0 6 .5l3-3a4 4 0 0 0-6-6l-1.5 1.5M14 11a4 4 0 0 0-6-.5l-3 3a4 4 0 0 0 6 6l1.5-1.5"/></svg></button>
@@ -646,7 +648,7 @@ dialog { border-radius:var(--radius-dialog); box-shadow:var(--shadow-dialog); ma
       <button type="button" data-action="more" title="更多操作" aria-label="更多操作" aria-haspopup="dialog"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></button>
     </div>
   </article>
-  <article class="icon-card" data-index="5" data-origin="local"><span class="local-mark" title="本地已有" role="img" aria-label="本地已有" hidden><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="#337a4e" stroke="none"/><path d="m8 12 3 3 5-6" stroke="#fff"/></svg></span>
+  <article class="icon-card" data-index="5" data-origin="local"><span class="local-mark" title="本地已有" role="img" aria-label="本地已有" hidden><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="currentColor" stroke="none"/><path d="m8 12 3 3 5-6" stroke="var(--surface)"/></svg></span>
     <button class="card-body" type="button" aria-label="查看 openwrt.ico" aria-haspopup="dialog">
       <span class="icon-preview"><svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#0099ba" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="12" width="18" height="8" rx="2"/><path d="M7 12V4m10 8V4M7 16h.01m4 0h.01"/></svg></span>
       <span class="filename" title="openwrt.ico">openwrt.ico</span>
@@ -658,7 +660,7 @@ dialog { border-radius:var(--radius-dialog); box-shadow:var(--shadow-dialog); ma
       <button type="button" data-action="more" title="更多操作" aria-label="更多操作" aria-haspopup="dialog"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></button>
     </div>
   </article>
-  <article class="icon-card" data-index="6" data-origin="local"><span class="local-mark" title="本地已有" role="img" aria-label="本地已有" hidden><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="#337a4e" stroke="none"/><path d="m8 12 3 3 5-6" stroke="#fff"/></svg></span>
+  <article class="icon-card" data-index="6" data-origin="local"><span class="local-mark" title="本地已有" role="img" aria-label="本地已有" hidden><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="currentColor" stroke="none"/><path d="m8 12 3 3 5-6" stroke="var(--surface)"/></svg></span>
     <button class="card-body" type="button" aria-label="查看 telegram.svg" aria-haspopup="dialog">
       <span class="icon-preview"><svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#229ed9" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m22 2-7 20-4-9-9-4 20-7ZM22 2 11 13"/></svg></span>
       <span class="filename" title="telegram.svg">telegram.svg</span>
@@ -670,7 +672,7 @@ dialog { border-radius:var(--radius-dialog); box-shadow:var(--shadow-dialog); ma
       <button type="button" data-action="more" title="更多操作" aria-label="更多操作" aria-haspopup="dialog"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></button>
     </div>
   </article>
-  <article class="icon-card" data-index="7" data-origin="local"><span class="local-mark" title="本地已有" role="img" aria-label="本地已有" hidden><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="#337a4e" stroke="none"/><path d="m8 12 3 3 5-6" stroke="#fff"/></svg></span>
+  <article class="icon-card" data-index="7" data-origin="local"><span class="local-mark" title="本地已有" role="img" aria-label="本地已有" hidden><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="currentColor" stroke="none"/><path d="m8 12 3 3 5-6" stroke="var(--surface)"/></svg></span>
     <button class="card-body" type="button" aria-label="查看 adguard.png" aria-haspopup="dialog">
       <span class="icon-preview"><svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#67b279" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11Z"/><path d="m9 12 2 2 4-4"/></svg></span>
       <span class="filename" title="adguard.png">adguard.png</span>
@@ -682,7 +684,7 @@ dialog { border-radius:var(--radius-dialog); box-shadow:var(--shadow-dialog); ma
       <button type="button" data-action="more" title="更多操作" aria-label="更多操作" aria-haspopup="dialog"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></button>
     </div>
   </article>
-  <article class="icon-card" data-index="8" data-origin="local"><span class="local-mark" title="本地已有" role="img" aria-label="本地已有" hidden><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="#337a4e" stroke="none"/><path d="m8 12 3 3 5-6" stroke="#fff"/></svg></span>
+  <article class="icon-card" data-index="8" data-origin="local"><span class="local-mark" title="本地已有" role="img" aria-label="本地已有" hidden><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="currentColor" stroke="none"/><path d="m8 12 3 3 5-6" stroke="var(--surface)"/></svg></span>
     <button class="card-body" type="button" aria-label="查看 jellyfin.svg" aria-haspopup="dialog">
       <span class="icon-preview"><svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#8b5cce" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 22 20H2L12 3Z"/><path d="m12 10 5 8H7l5-8Z"/></svg></span>
       <span class="filename" title="jellyfin.svg">jellyfin.svg</span>
@@ -914,7 +916,7 @@ function writeDemoIcon(name,asset,{target=findDemoName(name),sourceId}={}){
   if(sourceId)card.dataset.sourceId=sourceId;else delete card.dataset.sourceId;
   const source=card.querySelector(".source");
   source.textContent=demoSources.find(s=>s.id===sourceId)?.name||"";
-  source.title=source.textContent;source.hidden=!source.textContent;
+  source.title=source.textContent;source.classList.toggle("is-empty",!source.textContent);source.setAttribute("aria-hidden",String(!source.textContent));
   cards.push(card);bindDemoCard(card);galleryGrid.append(card);
  }
  renameDemoCard(card,name);setDemoAsset(card,asset);
@@ -983,7 +985,7 @@ function seedSearchExamples(){
  [["docker-desktop.svg","s1","SVG",1805],["docker-light.svg","s1","SVG",2143],["docker-blue.png","s2","PNG",8192,128,128],["docker-original.svg","s2","SVG",2512],["github-dark.svg","s1","SVG",1670],["github-desktop.svg","s2","SVG",1820],["github.svg","s3","SVG",1610],["docker-alt.svg","s1","SVG",2180],["docker-compact.svg","s2","SVG",1492]].forEach(([name,id,format,bytes,width,height],i)=>{
   const c=template.cloneNode(true);c.dataset.index="search-demo-"+i;c.dataset.sourceId=id;c.hidden=true;
   renameDemoCard(c,name);
-  const source=c.querySelector(".source");source.textContent=demoSources.find(s=>s.id===id).name;source.title=source.textContent;
+  const source=c.querySelector(".source");source.textContent=demoSources.find(s=>s.id===id).name;source.title=source.textContent;source.classList.remove("is-empty");source.removeAttribute("aria-hidden");
   setDemoAsset(c,{format,bytes,width,height,preview:c.querySelector(".icon-preview").innerHTML});
   cards.push(c);galleryGrid.append(c);
  });
@@ -1177,7 +1179,7 @@ const sourcePage=document.querySelector("#source-page"),sourceBrowsePage=documen
 const $s=id=>document.getElementById(id);
 cards.forEach(c=>{
  const source=c.querySelector(".source"),s=demoSources.find(s=>s.name===source.textContent);
- if(s)c.dataset.sourceId=s.id;else{source.textContent="";source.title="";source.hidden=true;}
+ if(s){c.dataset.sourceId=s.id;source.classList.remove("is-empty");source.removeAttribute("aria-hidden");}else{source.textContent="";source.title="";source.classList.add("is-empty");source.setAttribute("aria-hidden","true");}
  demoAssets.set(c,{...demoFixtureSpecs.get(demoName(c)),preview:c.querySelector(".icon-preview").innerHTML});
 });seedSearchExamples();refreshLocalSourceFilter();
 function sourceStatus(message){$s("source-status").textContent=message;}
@@ -1627,7 +1629,7 @@ function duplicateDemoSeed(){
    const c=base.cloneNode(true);c.dataset.index="duplicate-"+g+"-"+i;c.dataset.state="active";
    renameDemoCard(c,name);
    const sn=c.querySelector(".source"),s=demoSources.find(x=>x.name===source);
-   sn.textContent=s?.name||"";sn.title=sn.textContent;sn.hidden=!s;
+   sn.textContent=s?.name||"";sn.title=sn.textContent;sn.classList.toggle("is-empty",!s);sn.setAttribute("aria-hidden",String(!s));
    if(s)c.dataset.sourceId=s.id;else delete c.dataset.sourceId;
    setDemoAsset(c,demoAsset(base),missing);c.dataset.demoHash=group.hash;
    cards.push(c);galleryGrid.append(c);
