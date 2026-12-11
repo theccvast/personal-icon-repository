@@ -5,12 +5,13 @@ Provider-specific config 由 Provider 自身 `validate_config` 校验；builtin 
 不可删除、仅可 toggle enabled。禁用不影响已保存 Local Icon。
 """
 
+import hashlib
 import json
 
 from . import db, errors
 from .config import AppPaths
 from .ids import generate_source_id
-from .providers import get_provider
+from .providers import expected_source_type, get_identity_locator, get_provider
 from .resolvers import RESOLVER_PROVIDER_TYPE
 from .transactions import transaction
 
@@ -25,6 +26,39 @@ def _parse_config(value) -> dict:
 
 def _serialize_config(config: dict) -> str:
     return json.dumps(config or {}, ensure_ascii=False)
+
+
+def _parse_identity_locator(value) -> dict:
+    try:
+        parsed = json.loads(value or "{}")
+    except (TypeError, ValueError):
+        return {}
+    return parsed if isinstance(parsed, dict) else {}
+
+
+def _canonical_json(value) -> str:
+    """用于来源身份的稳定 JSON 编码。"""
+    return json.dumps(
+        value,
+        ensure_ascii=False,
+        sort_keys=True,
+        separators=(",", ":"),
+        allow_nan=False,
+    )
+
+
+def _build_identity(source_type: str, provider_type: str, identity_locator: dict) -> tuple[str, str]:
+    """返回 SHA-256 identity_key 与规范化后的 identity_locator JSON。"""
+    if not isinstance(identity_locator, dict):
+        raise ValueError("identity_locator 必须是 JSON 对象")
+    locator_json = _canonical_json(identity_locator)
+    identity_payload = _canonical_json({
+        "source_type": source_type,
+        "provider_type": provider_type,
+        "identity_locator": identity_locator,
+    })
+    identity_key = hashlib.sha256(identity_payload.encode("utf-8")).hexdigest()
+    return identity_key, locator_json
 
 
 def _validate_config(provider, provider_type: str, config):
@@ -42,6 +76,8 @@ def _validate_config(provider, provider_type: str, config):
 def _row_to_dict(row) -> dict:
     item = dict(row)
     item["config"] = _parse_config(item.get("config"))
+    if "identity_locator" in item:
+        item["identity_locator"] = _parse_identity_locator(item.get("identity_locator"))
     return item
 
 
@@ -104,15 +140,41 @@ def create_source(
     provider = get_provider(provider_type)
     if provider is None:
         raise errors.ApiError(400, "unknown_provider", f"未知 Provider：{provider_type}")
+    expected_type = expected_source_type(provider)
+    if expected_type is not None and source_type != expected_type:
+        raise errors.ApiError(
+            400,
+            "source_type_mismatch",
+            f"Provider {provider_type} 必须使用 source_type={expected_type}",
+        )
     normalized = _validate_config(provider, provider_type, config)
+    try:
+        identity_locator = get_identity_locator(provider, normalized)
+        identity_key, identity_locator_json = _build_identity(
+            source_type, provider_type, identity_locator
+        )
+    except Exception as error:
+        raise errors.ApiError(
+            400, "invalid_identity_locator", f"Provider 身份定位无效：{error}"
+        ) from error
     with transaction(paths) as conn:
         existing = [row[0] for row in conn.execute("SELECT source_id FROM source")]
         source_id = generate_source_id(existing)
         conn.execute(
             "INSERT INTO source"
-            " (source_id, name, source_type, provider_type, enabled, builtin, config)"
-            " VALUES (?, ?, ?, ?, 1, ?, ?)",
-            (source_id, name, source_type, provider_type, int(builtin), _serialize_config(normalized)),
+            " (source_id, name, source_type, provider_type, enabled, builtin, config,"
+            " identity_key, identity_locator)"
+            " VALUES (?, ?, ?, ?, 1, ?, ?, ?, ?)",
+            (
+                source_id,
+                name,
+                source_type,
+                provider_type,
+                int(builtin),
+                _serialize_config(normalized),
+                identity_key,
+                identity_locator_json,
+            ),
         )
     return get_source(paths, source_id)
 
@@ -144,6 +206,18 @@ def update_source(
                     "immutable_source_identity",
                     f"Source 身份字段 {key} 不可修改；如需更换请删除旧 Source 后新建",
                 )
+        try:
+            updated_identity_locator = get_identity_locator(provider, normalized_config)
+        except Exception as error:
+            raise errors.ApiError(
+                400, "invalid_identity_locator", f"Provider 身份定位无效：{error}"
+            ) from error
+        if updated_identity_locator != current.get("identity_locator"):
+            raise errors.ApiError(
+                400,
+                "immutable_source_identity",
+                "配置变更会改变 Source Identity；如需更换来源定位，请新建 Source",
+            )
     with transaction(paths) as conn:
         if enabled is not None:
             conn.execute(

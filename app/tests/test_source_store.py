@@ -4,11 +4,13 @@ import time
 
 import pytest
 
-from icon_library import dispatcher, errors, schema, source
-from icon_library.providers import RawResult, register_provider
+from icon_library import db, dispatcher, errors, schema, source
+from icon_library.providers import RawResult, get_identity_locator, register_provider
 
 
 class _FakeProvider:
+    immutable_config_keys = frozenset({"repository_url"})
+
     def __init__(self, provider_type, *, results=None, sleep=0.0):
         self.provider_type = provider_type
         self.results = results or []
@@ -18,6 +20,11 @@ class _FakeProvider:
         if config.get("bad"):
             raise ValueError("bad config")
         return {**config, "normalized": True}
+
+    def identity_locator(self, config):
+        if "repository_url" in config:
+            return {"repository_url": config["repository_url"]}
+        return {}
 
     def search(self, context, source):
         if self.sleep:
@@ -66,14 +73,24 @@ def test_update_enabled(initialized, fake_provider):
     item = source.create_source(initialized, name="x", source_type="git", provider_type="fake")
     updated = source.update_source(initialized, item["source_id"], enabled=False)
     assert updated["enabled"] == 0
+    assert updated["identity_key"] == item["identity_key"]
+    assert updated["identity_locator"] == item["identity_locator"]
 
 
 def test_update_config_requires_provider(initialized, fake_provider):
-    item = source.create_source(initialized, name="x", source_type="git", provider_type="fake")
+    item = source.create_source(
+        initialized,
+        name="x",
+        source_type="git",
+        provider_type="fake",
+        config={"repository_url": "https://github.com/a/b", "search_dirs": []},
+    )
     updated = source.update_source(
-        initialized, item["source_id"], config={"repository_url": "https://github.com/a/b"}
+        initialized, item["source_id"], config={"search_dirs": ["icons"]}
     )
     assert updated["config"]["normalized"] is True
+    assert updated["config"]["repository_url"] == "https://github.com/a/b"
+    assert updated["config"]["search_dirs"] == ["icons"]
 
 
 def test_delete_builtin_rejected(initialized, fake_provider):
@@ -185,7 +202,7 @@ def test_sources_api(initialized, fake_provider, client):
     assert client.delete(f"/api/sources/{item['source_id']}").status_code == 204
     assert client.delete(f"/api/sources/{item['source_id']}").status_code == 404
 class _IdentityProvider(_FakeProvider):
-    """带 immutable_config_keys 的假 Provider（L-003 通用护栏测试）。"""
+    """带身份定位契约的假 Provider（B-001 / L-003 测试）。"""
 
     immutable_config_keys = frozenset({"repo"})
 
@@ -193,6 +210,9 @@ class _IdentityProvider(_FakeProvider):
         if config.get("bad"):
             raise ValueError("bad config")
         return {**config, "normalized": True}
+
+    def identity_locator(self, config):
+        return {"repo": config["repo"]}
 
 
 def test_update_immutable_identity_rejected(initialized):
@@ -273,3 +293,152 @@ def test_api_sources_list_includes_browsable(initialized, fake_provider, client)
     body = client.get("/api/sources").get_json()
     entry = next(s for s in body["items"] if s["source_id"] == item["source_id"])
     assert entry["browsable"] is False
+
+
+
+def test_create_source_persists_canonical_identity(initialized):
+    register_provider(_IdentityProvider("canonical"))
+    item = source.create_source(
+        initialized,
+        name="Display Name",
+        source_type="git",
+        provider_type="canonical",
+        config={"repo": "https://example.com/repo", "search_dirs": ["icons"]},
+    )
+    expected_locator = {"repo": "https://example.com/repo"}
+    expected_key, expected_locator_json = source._build_identity(
+        "git", "canonical", expected_locator
+    )
+    assert item["identity_key"] == expected_key
+    assert item["identity_locator"] == expected_locator
+
+    conn = db.connect(initialized)
+    try:
+        row = conn.execute(
+            "SELECT identity_key, identity_locator FROM source WHERE source_id = ?",
+            (item["source_id"],),
+        ).fetchone()
+    finally:
+        conn.close()
+    assert row["identity_key"] == expected_key
+    assert row["identity_locator"] == expected_locator_json
+    assert row["identity_locator"] == '{"repo":"https://example.com/repo"}'
+
+
+def test_identity_key_is_deterministic_and_canonical():
+    first = {"repository_url": "https://example.com/repo", "branch": "main"}
+    reordered = {"branch": "main", "repository_url": "https://example.com/repo"}
+    key_a, locator_a = source._build_identity("git", "github", first)
+    key_b, locator_b = source._build_identity("git", "github", reordered)
+    assert key_a == key_b
+    assert locator_a == locator_b
+    assert len(key_a) == 64
+    assert all(char in "0123456789abcdef" for char in key_a)
+
+
+def test_identity_key_changes_with_source_locator():
+    key_a, _ = source._build_identity(
+        "git", "github", {"repository_url": "https://example.com/a", "branch": "main"}
+    )
+    key_b, _ = source._build_identity(
+        "git", "github", {"repository_url": "https://example.com/b", "branch": "main"}
+    )
+    assert key_a != key_b
+
+
+def test_identity_key_includes_source_and_provider_types():
+    locator = {"endpoint": "https://example.com/icons"}
+    key_a, _ = source._build_identity("api", "provider_a", locator)
+    key_b, _ = source._build_identity("api", "provider_b", locator)
+    key_c, _ = source._build_identity("resolver", "provider_a", locator)
+    assert key_a != key_b
+    assert key_a != key_c
+
+
+def test_identity_locator_excludes_runtime_search_dirs():
+    provider = _IdentityProvider("identity_runtime")
+    first = {"repo": "https://example.com/repo", "search_dirs": ["icons"], "normalized": True}
+    second = {"repo": "https://example.com/repo", "search_dirs": ["logos"], "normalized": True}
+    locator_a = get_identity_locator(provider, first)
+    locator_b = get_identity_locator(provider, second)
+    assert locator_a == locator_b == {"repo": "https://example.com/repo"}
+    key_a, _ = source._build_identity("git", "identity_runtime", locator_a)
+    key_b, _ = source._build_identity("git", "identity_runtime", locator_b)
+    assert key_a == key_b
+
+
+def test_identity_locator_changes_when_identity_field_changes():
+    provider = _IdentityProvider("identity_change")
+    first = get_identity_locator(provider, {"repo": "https://example.com/a"})
+    second = get_identity_locator(provider, {"repo": "https://example.com/b"})
+    key_a, _ = source._build_identity("git", "identity_change", first)
+    key_b, _ = source._build_identity("git", "identity_change", second)
+    assert key_a != key_b
+
+
+def test_create_source_rejects_provider_source_type_mismatch(initialized):
+    class _GitOnlyProvider(_FakeProvider):
+        source_type = "git"
+
+    register_provider(_GitOnlyProvider("git_only"))
+    with pytest.raises(errors.ApiError) as exc:
+        source.create_source(
+            initialized,
+            name="wrong type",
+            source_type="api",
+            provider_type="git_only",
+        )
+    assert exc.value.code == "source_type_mismatch"
+
+
+def test_identity_locator_must_be_object(initialized):
+    class _InvalidIdentityProvider(_FakeProvider):
+        def identity_locator(self, config):
+            return ["not", "an", "object"]
+
+    register_provider(_InvalidIdentityProvider("invalid_identity"))
+    with pytest.raises(errors.ApiError) as exc:
+        source.create_source(
+            initialized,
+            name="invalid identity",
+            source_type="git",
+            provider_type="invalid_identity",
+        )
+    assert exc.value.code == "invalid_identity_locator"
+
+
+def test_legacy_provider_identity_fallback_uses_immutable_fields():
+    class _LegacyProvider:
+        provider_type = "legacy"
+        immutable_config_keys = frozenset({"repo", "branch"})
+
+    locator = get_identity_locator(
+        _LegacyProvider(),
+        {"repo": "https://example.com/repo", "branch": "main", "search_dirs": ["icons"]},
+    )
+    assert locator == {"repo": "https://example.com/repo", "branch": "main"}
+
+
+
+def test_update_config_cannot_change_identity_locator_without_immutable_keys(initialized):
+    class _LocatorOnlyProvider(_FakeProvider):
+        immutable_config_keys = frozenset()
+
+        def identity_locator(self, config):
+            return {"endpoint": config["endpoint"]}
+
+    register_provider(_LocatorOnlyProvider("locator_only"))
+    item = source.create_source(
+        initialized,
+        name="resolver",
+        source_type="resolver",
+        provider_type="locator_only",
+        config={"endpoint": "https://example.com/a"},
+    )
+    with pytest.raises(errors.ApiError) as exc:
+        source.update_source(
+            initialized,
+            item["source_id"],
+            config={"endpoint": "https://example.com/b"},
+        )
+    assert exc.value.code == "immutable_source_identity"

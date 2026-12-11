@@ -40,6 +40,10 @@ class Provider(Protocol):
         """校验并规范化自身 config；非法抛 ValueError / ApiError。"""
         ...
 
+    def identity_locator(self, config: dict) -> dict:
+        """从已校验 config 返回规范化、可 JSON 序列化的来源身份定位对象。"""
+        ...
+
     def search(self, context: CanonicalSearchContext, source: dict) -> list[RawResult]:
         ...
 
@@ -63,3 +67,47 @@ def get_provider(provider_type: str) -> Provider | None:
 
 def provider_types() -> set[str]:
     return set(_registry)
+
+
+# 当前内置 Provider 的 Source Type 约束。自定义 Provider 可在实例上声明 source_type。
+_PROVIDER_SOURCE_TYPES = {
+    "github": "git",
+    "iconify": "api",
+    "grida": "api",
+    "open_icon": "api",
+    "url_icon_resolver": "resolver",
+}
+
+
+def expected_source_type(provider: Provider) -> str | None:
+    """返回 Provider 允许创建的 Source Type；未声明的扩展 Provider 不强行推断。"""
+    declared = getattr(provider, "source_type", None)
+    if declared is not None:
+        return declared
+    return _PROVIDER_SOURCE_TYPES.get(provider.provider_type)
+
+
+def get_identity_locator(provider: Provider, normalized_config: dict) -> dict:
+    """调用 Provider 身份契约；旧 Provider 暂以 immutable_config_keys 兼容回退。
+
+    已声明身份字段的 Provider 只取这些字段；尚未实现身份方法的旧 Provider
+    暂以完整规范化 config 防止不同配置意外折叠。对应 Provider 的后续 B 任务
+    应提供显式 identity_locator，并明确排除运行筛选参数。
+    """
+    identity_method = getattr(provider, "identity_locator", None)
+    if callable(identity_method):
+        locator = identity_method(normalized_config)
+    else:
+        immutable_keys = getattr(provider, "immutable_config_keys", frozenset())
+        if immutable_keys:
+            locator = {
+                key: normalized_config[key]
+                for key in sorted(immutable_keys)
+                if key in normalized_config
+            }
+        else:
+            locator = dict(normalized_config)
+
+    if not isinstance(locator, dict):
+        raise ValueError("identity_locator 必须返回 JSON 对象")
+    return locator

@@ -353,6 +353,9 @@ Candidate ID、source_url、域名、文件名、MIME 和前端提交参数均�
 
 ### B-001 增加最小 Provider Identity 契约
 
+**执行状态：** 代码实现已提交；CI 专项验收待完成。
+**实现说明：** Provider Identity 契约与 Source Store 哈希计算已接入。尚未迁移到显式 identity_locator 的既有 Provider 暂按 immutable_config_keys 或规范化 config 兼容取值；其最终身份字段由 B-002、B-003、B-004 分别收敛。
+
 **涉及文件：**
 - app/icon_library/providers.py
 - app/icon_library/source.py
