@@ -1,6 +1,6 @@
 # PIR 2.0 v0.6 来源身份与统一入库改造实施任务清单 v1.2
 
-> **版本状态：** 执行中；A-001～A-004、B-001 已完成，下一项为 B-002。
+> **版本状态：** 执行中；A-001～A-004、B-001、B-002 已完成，下一项为 B-003。
 >
 > **替代关系：** v1.2 取代 v1.1 作为后续实施依据。v1.1 保留为历史审查稿，不覆盖、不删除。
 >
@@ -16,7 +16,7 @@
 >
 > **基线测试：** 2026-12-11 GitHub Actions 全量 pytest：502 passed，19.77s。
 
-> **当前阶段测试状态：** 最新全量 CI 为 447 passed / 103 failed（[Run 48831314685](https://github.com/theccvast/personal-icon-repository/actions/runs/48831314685)）。B-001 的 Source Store 专项测试全部通过；剩余 103 项失败为尚未完成的下游入库接线：102 项涉及 icon.source_id 写入，另 1 项涉及未知文件导入的 Repair 路径。该状态是已知阶段性集成缺口，不代表全量回归通过；须在 D 阶段完成后恢复全量测试。
+> **当前阶段测试状态：** 最新全量 CI 为 456 passed / 103 failed（[Run 48834243610](https://github.com/theccvast/personal-icon-repository/actions/runs/48834243610)）。B-001、B-002 专项测试均通过；与 B-001 验收时相比，103 项失败集合完全相同，没有新增或扩大的失败。剩余 103 项为已知下游集成缺口：102 项涉及 icon.source_id 写入，另 1 项涉及未知文件导入的 Repair 路径。该状态不代表全量回归通过；须在 D 阶段完成后恢复全量测试。
 >
 > **本清单性质：** 精确实施任务，不修改 PRD / V1.14 的产品规则；任务勾选必须以代码、测试和验收证据为准。
 
@@ -351,7 +351,7 @@ Candidate ID、source_url、域名、文件名、MIME 和前端提交参数均�
 
 ## 4. Phase B — Provider 身份规范化与 Source Store
 
-**阶段状态：** 进行中（B-001 已完成；下一项 B-002）。
+**阶段状态：** 进行中（B-001、B-002 已完成；下一项 B-003）。
 
 ### B-001 增加最小 Provider Identity 契约
 
@@ -383,30 +383,16 @@ Candidate ID、source_url、域名、文件名、MIME 和前端提交参数均�
 
 ### B-002 GitHub Source Identity
 
-**涉及文件：**
-- app/icon_library/github_provider.py
-- app/icon_library/libraries/git_url.py
-- app/icon_library/source.py
-- app/icon_library/api/sources.py
-- app/icon_library/static/js/sources.js
-- app/tests/test_github_source.py
-- app/tests/test_source_store.py
-
-**实施：**
-1. identity_locator 仅包含规范化 repository_url 与明确 branch/ref。
-2. branch 必须是实际默认分支或用户明确选择的分支；创建时不得长期保存 NULL。
-3. 现有 Git Add Preflight 已返回 default_branch；确认前端创建请求将该值原样传入。
-4. 如果 API 请求缺少 branch，创建层必须先取得明确默认分支或拒绝；不能在 Search 时动态改变来源身份。
-5. search_dirs 继续通过现有规则校验，但不得参与 identity_key。
-6. repository_url / branch 继续不可原地修改；需要换仓库或分支时创建新的 Source Identity。
-7. 改 search_dirs 只更新 Provider Configuration。
-
-**验收：**
-- 同仓库同 branch 重复添加命中同一 Source ID。
-- 同仓库不同 branch 生成不同 Source ID。
-- 不同仓库生成不同 Source ID。
-- 改名和改 search_dirs 不改变 Source ID。
-- branch 不明确时不能生成模糊身份。
+**执行状态：** 已完成。
+**代码提交：** [B-002 实施提交](https://github.com/theccvast/personal-icon-repository/commit/41d5d07bcd0a00739677fc7580d720da93844312)。
+**CI 验收：** [Run 48834243610](https://github.com/theccvast/personal-icon-repository/actions/runs/48834243610) — 456 passed / 103 failed；B-002 专项测试通过，103 项失败集合与 B-001 阶段完全一致，没有新增失败。
+**失败归属：** 102 项为尚未完成的 icon.source_id 下游写入接线，1 项为 Repair 未知文件导入路径；均为既有阶段性集成缺口，不归属 B-002。
+**实现记录：**
+- GitHub identity_locator 仅包含规范化 repository_url 与明确 branch。
+- branch 缺失时创建请求返回 missing_branch；Preflight 不再用 main 兜底，搜索阶段也不再动态获取默认分支。
+- 同一仓库、同一 branch 重复创建复用既有 Source ID；API 对复用结果返回 200。
+- search_dirs 不参与身份计算，仍可通过配置更新；重复创建不会隐式覆盖已有名称或目录配置。
+- 前端仓库地址变化后清除旧 Preflight 结果，创建前确认预检仓库与当前输入一致。
 
 ### B-003 三个固定 API Provider 身份
 
