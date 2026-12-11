@@ -1,3 +1,5 @@
+> **已被 PRD v0.6 取代。** 本文件仅作为上一版基线留存；当前有效的产品与架构实现约束以 [PRD v0.6](./Personal_Icon_Repository_2.0_PRD_v0.6_正式实现基线.md) 为准。
+
 # Personal Icon Repository 2.0 产品需求文档（PRD）v0.5
 
 > 文档类型：正式产品需求文档 / 当前代码实现基线  
