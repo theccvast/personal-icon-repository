@@ -1,3 +1,5 @@
+> **当前基线已更新：** 本清单原以 PRD v0.5 为依据。来源身份、Source Registry、正式 Icon 必须携带 source_id、Candidate 前后端投影等改造，以 [PRD v0.6](../../PRD2.0/Personal_Icon_Repository_2.0_PRD_v0.6_正式实现基线.md) 和 [v0.6 来源身份改造任务清单 v1.1](./PIR_2.0_v0.6_来源身份与统一入库改造_实施任务清单_v1.1.md) 为准。本文件保留旧任务推进记录；不得将其已勾选状态直接视为 v0.6 已验收。
+
 # Personal Icon Repository 2.0 详细实现任务清单 v1.0
 
 > 文档类型：代码实现任务清单 / 执行约束  
