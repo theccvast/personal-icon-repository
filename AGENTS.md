@@ -8,7 +8,7 @@
 
 ## 当前开发阶段
 
-当前处于 PIR 2.0 实施阶段：以 `docs/PRD2.0/Personal_Icon_Repository_2.0_PRD_v0.6_正式实现基线.md` 为唯一产品与架构基线，按 `docs/tasks/active/Personal_Icon_Repository_2.0_详细实现任务清单_v1.0.md` 执行，任务完成状态以清单勾选为准；旧的 1.0 实施任务清单已删除，不再作为事实来源。
+当前处于 PIR 2.0 v0.6 实施阶段：以 `docs/PRD2.0/Personal_Icon_Repository_2.0_PRD_v0.6_正式实现基线.md` 和当前冻结决策记录为产品与架构依据；跨版本执行顺序以 `docs/tasks/active/PIR_2.0_v0.6_跨版本统一实施路线图_v1.0.md` 为准。来源身份、统一入库、Candidate 来源及 Source API/UI 改造按 `docs/tasks/active/PIR_2.0_v0.6_来源身份与统一入库改造_实施任务清单_v1.2.md` 执行；其余未被 v1.2 覆盖的总体工程、旧架构清理与最终验收仍按 `docs/tasks/active/Personal_Icon_Repository_2.0_详细实现任务清单_v1.0.md` 执行。任务状态以原始清单为记录位置，但勾选状态必须有当前代码、测试和验收证据；不得把 v1.0 的历史完成状态直接视为 v0.6 已验收。
 
 功能只有在相关业务规则、数据模型和失败边界已经冻结后，才可以开始实现。未冻结事项可以分析、提出方案、验证假设和编写决策草案，但不得直接实现为数据库 Schema、持久化格式、接口、目录结构、设置项、候选/物化状态或兼容逻辑。
 
