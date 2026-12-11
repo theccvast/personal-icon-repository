@@ -1,0 +1,1306 @@
+# PIR 2.0 v0.6 来源身份与统一入库改造实施任务清单 v1.2
+
+> **版本状态：** 待实施；本清单是本轮正式执行版本。
+>
+> **替代关系：** v1.2 取代 v1.1 作为后续实施依据。v1.1 保留为历史审查稿，不覆盖、不删除。
+>
+> **产品依据：** [PRD v0.6](../../PRD2.0/Personal_Icon_Repository_2.0_PRD_v0.6_正式实现基线.md)
+>
+> **决策依据：** [决策记录 V1.14](../../PRD2.0/决策记录/决策记录_V1.14.md)
+>
+> **UI 依据：** [Web UI 统一设计与响应式适配草案 v0.1](../../issues/open/PIR_2.0_Web_UI_统一设计与响应式适配草案_v0.1.md)
+>
+> **代码基线：** dev 分支 HEAD = a817dbad47e5b030b02dbf6b5914aaa710e9b8ce。该提交仅新增 v1.1 文档并调整文档规则，业务代码仍以其父提交 7633eb5cc65ab42fba2eee2f763e61680b161241 为准。
+>
+> **基线测试：** 2026-12-11 GitHub Actions 全量 pytest：502 passed，19.77s。
+>
+> **本清单性质：** 精确实施任务，不修改 PRD / V1.14 的产品规则；任务勾选必须以代码、测试和验收证据为准。
+
+---
+
+## 0. 实施总则
+
+### 0.1 本次目标
+
+本次只解决以下相互关联的问题：
+
+1. Source Identity 成为长期存在、可被正式 Icon 引用的来源身份。
+2. Provider Configuration 可以独立启停、移除和重新建立，不再决定 Source Identity 的生死。
+3. 每个正式 Icon 必须引用一个真实 Source Identity。
+4. 所有正式创建、覆盖和修复入口都把正确的 source_id 交给 Local Publish。
+5. Candidate 在后端保留真实来源上下文，前端只获得 PRD 规定的最小展示投影。
+6. Source Browse、Management UI、Browser Extension 使用相同 Candidate Materialization / Save 主链，不再各自保存 RawResult。
+7. Browser Native / DOM / Manifest 图标线索按用户最终选择的资源路径正确归类。
+8. 来源筛选和来源名称全部来自 Source Registry，不再从 source_url 推测。
+
+### 0.2 明确不做
+
+- 不迁移旧版 PIR 1.x 数据。
+- 不为现有开发期 2.0 数据建立来源回填或猜测映射。
+- 不创建 Unclassified Source，不允许正式 Icon 使用 NULL source_id。
+- 不从 source_url、域名、文件名、MIME、Candidate ID 或显示名称推断 Source ID。
+- 不新增 acquisition_method、source_name 快照、历史名称表、来源审计表。
+- 第一版不拆出独立 Provider Configuration 数据表；采用现有 source 表承载逻辑分离。
+- 不建设万能 Provider 配置平台，不开放任意 API Endpoint / Header / JSONPath / Script。
+- 不让所有 Provider 都实现 Browse；只开放实际具备枚举能力的 Provider。
+- 不把 Candidate / Candidate Group 写入 SQLite。
+- 不重做 Search Engine、Soft Evaluation、Candidate TTL、Materialization、Bucket、Stable URL、Homepage Safe Write。
+- 不重做 UI 视觉、布局、卡片尺寸、触控尺寸或响应式规格。
+- 不删除旧 Sync / Library 包，不在本任务中清理 v1.0 Phase U / V / W 的全部遗留模块。
+- 不把 Source Identity 改造成图标所有权或资产生命周期控制对象。
+
+### 0.3 实施和提交规则
+
+1. 实施前再次确认 dev HEAD；若 HEAD 已变化，先比较新增提交，不得直接覆盖他人改动。
+2. 按下方依赖关系推进；允许同一阶段内明确标记的独立任务并行。
+3. 一个完整、可审查的实施批次统一一个 Commit；禁止按文件、单个函数或单个操作拆成零散提交。
+4. 每批先补测试，再实现；先运行对应专项测试，通过后再运行全量 pytest。
+5. 自动测试连续失败三次，立即停止重复运行，转为定位失败原因、检查测试前提并手动验证；不得无意义地反复重跑。
+6. 不因测试旧断言失败而保留违反 PRD v0.6 / V1.14 的旧行为；应更新过时测试并保留其原本要验证的业务边界。
+7. 每个任务完成时记录实际修改文件、专项测试、全量测试和人工验收结果；未完成下游任务不得提前勾选。
+8. 本清单未授权的架构重写、依赖替换和 UI 视觉改动一律不做。
+
+---
+
+## 1. 代码现状与本次改造边界
+
+以下为 dev 基线已核实的代码事实。实施时如代码已变化，以最新代码重新核对，不得照抄旧行号。
+
+| 模块 | 当前实现 | 本次必须改变的部分 |
+|---|---|---|
+| app/icon_library/schema.py | SCHEMA_VERSION=3；icon 无 source_id；source 仅支持 git/api/resolver，provider_type 必填；Source 无 identity_key / identity_locator | Schema v4；Upload Source；Source Identity 字段；可空 Provider Configuration；icon.source_id 外键与索引 |
+| app/icon_library/source.py | create_source 每次随机生成新 ID；delete_source 物理删除；配置与身份同一生命周期；Resolver 初始化只要发现任意 Resolver 就跳过全部 | identity_key 匹配恢复；配置移除保留身份；名称独立修改；按 identity_key 幂等初始化 |
+| app/icon_library/ids.py | Source ID 使用 S_ + 8 位十六进制随机生成 | 固定 Upload ID 保留；随机生成器排除保留 ID |
+| app/icon_library/providers.py | Provider 有 validate_config/search，可选 browse；无统一身份定位声明 | 为 Provider 增加最小身份定位契约，不建设通用配置框架 |
+| app/icon_library/github_provider.py | GitHub Provider 已声明 repository_url / branch 不可变；search_dirs 可变；branch 允许为空 | identity 必须使用规范化仓库地址和明确 branch/ref |
+| app/icon_library/api_providers.py | Iconify / Grida / Open Icon 已注册，但没有对应 Source 初始化记录 | 三个固定 API Provider 必须各有一个可调度的内置 Source Identity |
+| app/icon_library/resolvers.py | Resolver immutable_config_keys 为空 | endpoint_template 纳入身份定位并禁止原地改指向 |
+| app/icon_library/bootstrap.py | 只初始化内置 Resolver；启动时没有固定 Upload Identity | 初始化 Upload、固定 API Source 和内置 Resolver；按 identity_key 逐项幂等 |
+| app/icon_library/publish/engine.py | publish_create / publish_overwrite 不接收 source_id；SQL 不写来源身份 | 两个正式内容写入入口都必须强制接收 source_id |
+| app/icon_library/uploads/upload.py | 本地上传走 Publish，但未提供来源身份 | 固定归入 Upload |
+| app/icon_library/uploads/remote.py | 用户直接 URL 导入走 Publish，记录实际最终 URL，但没有来源身份 | 固定归入 Upload |
+| app/icon_library/materialize.py | Remote Candidate 保存不传来源；投影没有 source_name；无扩展名 slug 的完整文件名主要在 Save 阶段推导 | 保存时按 Candidate 实际来源入库；预览和 Save 使用同一文件名推导；投影 source_name |
+| app/icon_library/search/local.py | Local Search 未查询 source_id | Local Candidate 必须从 icon.source_id 取得来源 |
+| app/icon_library/candidates.py | Remote Candidate 有 source_id；Local Candidate 未附来源；内部 Candidate 序列化含内部字段 | 后端上下文统一保留来源；外部 API 只能返回安全投影 |
+| app/icon_library/api/search.py | candidate resolve 响应包含 fetch_locator；没有管理页 Candidate Save API | Resolve 不泄露内部定位；增加管理页 Save API 并复用现有保存函数 |
+| app/icon_library/api/sources.py | Browse 直接返回 RawResult；没有检查来源配置是否存在、是否启用 | Browse 转入 Candidate Group / Materialization / Save 主链 |
+| app/icon_library/api/browser.py | Browser Submit 已调用 materialize.save_candidate，再写 Homepage | 保持既有 Bookmark / Homepage 边界；补齐来源与 Browser Hint 归属 |
+| app/icon_library/repair.py | 原来源恢复、上传替换、Candidate 修复、未知文件导入均调用 Publish，但未传来源 | 四条路径分别保留原来源、归 Upload 或归 Candidate 实际来源 |
+| app/icon_library/api/icons.py | source label 由 source_url host 推导；筛选使用 source_url LIKE；仍注册 /api/libraries 兼容端点 | 使用 icon.source_id 精确筛选并关联 Source.name；迁移前端后删除该兼容端点 |
+| app/icon_library/static/js/icons.js | 调用 /api/libraries；使用 library_id / library_name / source_path；生成旧 /u/、/l/ 链接 | 改用 Source Registry 与 Stable Icon ID；不再构造不存在的旧路径 |
+| app/icon_library/static/js/sources.js | 来源删除按钮表达物理删除；没有 Source.name 改名；Browse 仅弹候选数量 | 改为配置移除语义、名称独立编辑、真实 Candidate Browse |
+| browser-extension/popup/popup.js | 已收集 Browser Native / DOM / Manifest hints；Candidate 卡片显示 origin 而非 source_name | 让 Hint 真正进入可选择候选；显示 source_name；保持原有轻量发现规则 |
+| app/icon_library/remote_fetch.py | 已有 BROWSER_AUTO_HINT 和 page_url 安全判断 | Materialization 必须正确传入该上下文与页面 URL |
+
+### 1.1 继续保留的既有能力
+
+- Local Publish Journal、Manifest、Crash Recovery、Single Writer。
+- Candidate Group Store、TTL、分页、Materialization、Temporary Original 清理。
+- GitHub / Iconify / Grida / Open Icon / URL Resolver Provider 的检索实现。
+- source_url 在 Local Search 中用于域名相关性判断的现有用途。
+- source_url 作为正式内容实际获取 URL 的事实记录。
+- Homepage Adapter、Bookmark Preflight、Final Recheck、Safe Write。
+- Browser Extension 现有 Browser Native 优先、DOM / Manifest 兜底和 URL 去重规则。
+
+---
+
+## 2. 固定实现决策
+
+本节是 v1.2 为避免实现时反复选择而固定的工程约束；不得借此改变 PRD / V1.14 业务语义。
+
+### 2.1 Source Identity 与 Provider Configuration 的物理结构
+
+第一版继续使用一张 source 表，不新增 provider_configuration 表。
+
+Source Identity 字段：
+
+| 字段 | 约束与职责 |
+|---|---|
+| source_id | 永久主键；创建后不因改名、禁用、移除配置或重新添加而变化 |
+| name | 当前显示名称；可独立修改，不参与 identity_key |
+| source_type | upload / git / api / resolver |
+| provider_type | Upload 为 NULL；远端来源保存具体 Provider 类型 |
+| identity_key | NOT NULL、唯一；由规范化身份数据确定 |
+| identity_locator | NOT NULL；保存可读、可恢复的规范化身份定位 JSON |
+| builtin | 标记系统内置来源及其保护规则 |
+
+Provider Configuration 字段：
+
+| 字段 | 约束与职责 |
+|---|---|
+| enabled | 仅存在运行配置时为 0 / 1；配置移除后为 NULL |
+| config | 仅存在运行配置时为 JSON；配置移除后为 NULL |
+
+三种合法状态：
+
+1. Upload：provider_type=NULL、enabled=NULL、config=NULL、builtin=1。
+2. 已配置远端 Source：provider_type 非空、enabled 为 0/1、config 为有效 JSON（允许空对象）。
+3. 已移除配置的远端 Source：provider_type 保留、enabled=NULL、config=NULL；Identity 其余字段完整保留。
+
+不允许只把 enabled 改成 NULL 却留下运行 config，也不允许 config=NULL 但 enabled 仍为 0/1。
+
+### 2.2 Source ID 与 identity_key
+
+- Upload 固定 Source ID 使用 S_00000000。
+- S_00000000 为保留值，随机 Source ID 生成器必须显式排除。
+- 其他 Source ID 继续使用现有 S_ + 8 位十六进制随机格式。
+- identity_key 使用规范化身份数据生成；建议由 source_type、provider_type、Provider 返回的规范化 identity_locator 组成 canonical JSON，再计算 SHA-256。
+- identity_locator 保存规范化、可读的身份字段；不得只保存无法还原来源的摘要。
+- name、enabled、builtin、search_dirs、普通运行参数不参与身份键。
+- identity_key 唯一约束必须在 SQLite 层和 Source Store 层同时生效。
+- 相同 identity_key 不得创建第二条 Source Identity。
+
+### 2.3 Provider 身份字段
+
+| 来源 | identity_locator 的核心内容 | 不参与身份匹配 |
+|---|---|---|
+| Upload | 固定系统身份 | URL、文件名、导入次数 |
+| GitHub | 规范化 repository_url + 明确 branch/ref | search_dirs、name |
+| Iconify | 固定 Iconify 服务 / Catalog 身份 | name、prefix/category 等运行筛选参数 |
+| Grida | 固定 Grida 服务 / Catalog 身份 | name、普通运行参数 |
+| Open Icon | 固定 Open Icon 服务 / Catalog 身份 | name、普通运行参数 |
+| URL Resolver | 规范化 endpoint_template | name；其他字段只有在确属身份定位字段时才可纳入 |
+
+Provider 必须提供一个最小身份定位方法，例如 identity_locator(normalized_config)，返回规范化身份字段。Source Store 统一负责 canonical JSON、identity_key 计算、唯一查询和持久化。
+
+现有 immutable_config_keys 必须与 Provider 身份字段一致：
+
+- GitHub：repository_url、branch。
+- URL Resolver：endpoint_template。
+- 固定 API Provider：身份由固定 Provider / Catalog 决定，不允许借 config 创建任意 API 身份。
+
+Git 创建流程必须将 preflight 返回的默认 branch 显式写入 Source。缺少 branch 时，创建接口必须先取得明确默认分支或拒绝创建；不得将 branch=NULL 当作长期稳定身份。
+
+### 2.4 内置 Source 初始化范围
+
+启动时按 identity_key 分别确保：
+
+1. Upload：固定 ID S_00000000，name 默认 Upload，无 Provider Configuration。
+2. Iconify：一个固定 API Source，source_type=api，provider_type=iconify，builtin=true。
+3. Grida Icons：一个固定 API Source，source_type=api，provider_type=grida，builtin=true。
+4. Open Icon：一个固定 API Source，source_type=api，provider_type=open_icon，builtin=true。
+5. 当前三个内置 Resolver：DuckDuckGo Icons、favicon.vip、bqb.cool，各自按 endpoint_template identity_key 独立确保。
+
+三个 API Source 使用各自 Provider 的默认空配置；初始启用。它们是固定 Provider 的 Source 实例，不代表开放任意 API 配置平台。
+
+不创建默认 Git Source；PRD 没有指定可作为默认内置 Git Source 的固定仓库。
+
+初始化规则：
+
+- 每个 identity_key 单独检查，不能因为已有一个 Resolver 就跳过其他 Resolver。
+- 已存在的 Source ID、用户改过的 name、enabled 和现有 config 不得被启动初始化覆盖。
+- 内置 Source 只在不存在时创建。
+- Upload 初始化失败属于核心启动错误，不得静默启动一个无法正确归类正式图标的应用。
+- 远端 Provider 临时不可访问不得导致其他 Provider 的初始化或整个应用 Health 失败。
+
+### 2.5 Source 配置移除与重新添加
+
+- 普通可移除远端 Source 的 DELETE API 语义改为移除 Provider Configuration。
+- 数据库中保留 source_id、name、source_type、provider_type、identity_key、identity_locator、builtin。
+- 配置移除后设置 enabled=NULL、config=NULL。
+- 绝不 DELETE Source Identity，绝不级联删除 Icon，绝不把 Icon 改归 Upload。
+- 重新添加相同 identity_key：恢复原 source_id、原 name，重新写入 Provider Configuration。
+- 若同源已存在且配置仍有效，重复 POST 返回现有来源，不创建第二个身份、不静默覆盖用户当前配置。
+- name 通过独立 PATCH 操作修改；恢复同源时不使用新提交的 name 覆盖原 name。
+- 内置来源沿用 builtin 保护规则；Upload 永远不可删除、不可禁用、无 Browse。
+- 被移除配置的 Source 仍可供历史 Icon 显示名称和筛选使用，但不能 Search / Browse / Fetch。
+
+### 2.6 正式 Icon 与 Candidate 的来源规则
+
+| 实际采用的资源 | 最终 source_id | source_url |
+|---|---|---|
+| 本地文件上传 | Upload ID | NULL |
+| 用户直接提供 URL 导入 | Upload ID | 实际取得资源的最终 URL |
+| Git Candidate | 实际 Git Source ID | 实际取得原文件的 URL |
+| API Candidate | 实际 API Source ID | 实际取得原文件的 URL |
+| Resolver Candidate | 实际 Resolver Source ID | 实际取得的最终资源 URL |
+| Browser Native / 页面显式 Hint，用户选择后直接获取 | Upload ID | 实际取得资源的最终 URL |
+| Browser Extension 中用户选择的 Git / API / Resolver Candidate | 对应实际 Source ID | 实际取得原文件的 URL |
+| Local Candidate | 保留原 Icon 的 source_id | 保留原值 |
+| 从原来源恢复原内容 | 保留原 Icon 的 source_id | 更新为本次实际取得的最终 URL |
+| 上传文件替换 | Upload ID | NULL |
+| 用 Remote Candidate 修复缺失图标 | Candidate 实际 source_id | Candidate 实际取得的 URL |
+| 未知文件手动导入 | Upload ID | NULL |
+
+Candidate ID、source_url、域名、文件名、MIME 和前端提交参数均不能代替后端真实来源上下文。
+
+---
+
+## 3. Phase A — Schema v4 与 Source Identity 数据模型
+
+### A-001 升级正式 Fresh Schema 到 v4
+
+**涉及文件：**
+- app/icon_library/schema.py
+- app/tests/test_schema.py
+
+**实施：**
+1. SCHEMA_VERSION 从 3 升级到 4。
+2. 将 v4 作为当前 PIR 2.0 正式 Fresh Schema。
+3. 不为 v1 / v2 / v3 开发期 Schema 编写自动数据迁移。
+4. 已存在版本 1、2、3 的数据库明确报错，提示开发期数据目录需按当前正式 Schema 重新初始化。
+5. 版本高于 4 同样明确拒绝。
+6. 版本 4 重复初始化保持幂等。
+7. 非空且 user_version=0 的数据库继续明确拒绝。
+8. 删除已经不再适用的 v1→v3、v2→v3 迁移分支和旧 Source Schema 定义，避免新旧规则并存。
+
+**禁止：**
+- 不从旧 icon.source_url 推测 source_id。
+- 不把旧 Icon 批量改归 Upload。
+- 不静默 DROP 旧表。
+- 不保留一个“看起来能启动”但 source_id 语义不完整的兼容模式。
+
+**验收：**
+- Fresh Schema 创建成功且 user_version=4。
+- v4 重复初始化成功。
+- v1/v2/v3 均明确拒绝，不发生数据改写。
+- 非空未版本化数据库明确拒绝。
+- 全量测试夹具从 Fresh Schema 建立。
+
+### A-002 重建 source 表字段和约束
+
+**涉及文件：**
+- app/icon_library/schema.py
+- app/tests/test_source.py
+- app/tests/test_schema.py
+
+**实施：**
+1. source_type CHECK 增加 upload。
+2. provider_type 允许 NULL，但只允许 Upload 使用 NULL。
+3. 增加 identity_key TEXT NOT NULL UNIQUE。
+4. 增加 identity_locator TEXT NOT NULL，内容为有效 JSON 对象。
+5. enabled 与 config 允许 NULL，以表达运行配置已移除。
+6. 保留 source_id、name、source_type、provider_type、builtin。
+7. 增加 CHECK 约束，分别验证 Upload、已配置远端 Source、已移除配置远端 Source 三种合法组合。
+8. name 仍然 NOT NULL 且非空。
+9. 不给 name 增加唯一约束；不同 Source 可以使用相同显示名称。
+10. 不增加 source_name 快照、rename 字段、历史配置表或额外审计字段。
+
+**验收：**
+- Upload 可以在无 Provider Configuration 的情况下合法存在。
+- Git/API/Resolver 已配置时必须有 provider_type、enabled 和 config。
+- Git/API/Resolver 配置移除后，provider_type 与身份字段保留，enabled/config 同时为 NULL。
+- 非法混合状态被 SQLite 拒绝。
+- identity_key 重复被 SQLite 拒绝。
+
+### A-003 增加 icon.source_id 外键和索引
+
+**涉及文件：**
+- app/icon_library/schema.py
+- app/icon_library/db.py
+- app/tests/test_icon.py
+- app/tests/test_schema.py
+
+**实施：**
+1. icon 增加 source_id TEXT NOT NULL。
+2. source_id 外键引用 source.source_id，使用 RESTRICT / NO ACTION 语义，禁止级联删除。
+3. 增加 idx_icon_source_id 索引。
+4. icon 八字段必须严格对应 PRD v0.6：icon_id、filename、content_hash、source_id、source_url、status、file_status、trashed_at。
+5. 确认每个 SQLite 连接都启用 foreign_keys。
+6. 保持现有 filename、content_hash、status、file_status、trashed_at 约束。
+7. 不增加 source_name、acquisition_method、created_at 等字段。
+
+**验收：**
+- 缺少 source_id 的 Icon INSERT 失败。
+- 引用不存在 Source ID 的 INSERT / UPDATE 失败。
+- 引用 Upload ID 的 INSERT 成功。
+- 删除仍被 Icon 引用的 Source Identity 失败。
+- source_id 索引存在。
+- PRD 八字段没有额外扩张。
+
+### A-004 固定 Upload Source ID
+
+**涉及文件：**
+- app/icon_library/ids.py
+- app/tests/test_ids.py
+
+**实施：**
+1. 定义固定 Upload Source ID：S_00000000。
+2. 随机 Source ID 生成器显式排除该值。
+3. 保持其他 Source ID 的现有格式和随机生成规则。
+4. 不改变 Icon ID / 其他 ID 的生成逻辑。
+
+**验收：**
+- 固定 Upload ID 满足现有 Source ID 格式校验。
+- 随机生成器在空集合及普通集合下均不会生成保留 ID。
+- normalize_external_id 对固定 Upload ID 正常工作。
+
+---
+
+## 4. Phase B — Provider 身份规范化与 Source Store
+
+### B-001 增加最小 Provider Identity 契约
+
+**涉及文件：**
+- app/icon_library/providers.py
+- app/icon_library/source.py
+- app/tests/test_source_store.py
+
+**实施：**
+1. Provider 增加一个统一身份定位方法，输入已校验的 config，返回规范化 identity_locator。
+2. Source Store 统一组合 source_type、provider_type、identity_locator 生成 identity_key。
+3. canonical JSON 使用稳定键顺序和稳定编码；identity_key 使用 SHA-256。
+4. identity_locator 原样保存在 Source Identity 中，供配置移除后识别同一来源。
+5. Provider 的 immutable_config_keys 必须与身份定位字段一致。
+6. 不新增通用 Provider Capability Matrix，不建设独立 Provider Registry 数据表。
+7. Source Type 与 Provider Type 不匹配时拒绝创建。
+
+**验收：**
+- 同样的规范化身份输入在不同运行中生成完全相同 identity_key。
+- 改变 name、enabled、search_dirs 不改变 identity_key。
+- 改变真实来源定位字段会生成不同 identity_key。
+- 不同 provider_type 即使 endpoint/name 相同也不能意外合并。
+
+### B-002 GitHub Source Identity
+
+**涉及文件：**
+- app/icon_library/github_provider.py
+- app/icon_library/libraries/git_url.py
+- app/icon_library/source.py
+- app/icon_library/api/sources.py
+- app/icon_library/static/js/sources.js
+- app/tests/test_github_source.py
+- app/tests/test_source_store.py
+
+**实施：**
+1. identity_locator 仅包含规范化 repository_url 与明确 branch/ref。
+2. branch 必须是实际默认分支或用户明确选择的分支；创建时不得长期保存 NULL。
+3. 现有 Git Add Preflight 已返回 default_branch；确认前端创建请求将该值原样传入。
+4. 如果 API 请求缺少 branch，创建层必须先取得明确默认分支或拒绝；不能在 Search 时动态改变来源身份。
+5. search_dirs 继续通过现有规则校验，但不得参与 identity_key。
+6. repository_url / branch 继续不可原地修改；需要换仓库或分支时创建新的 Source Identity。
+7. 改 search_dirs 只更新 Provider Configuration。
+
+**验收：**
+- 同仓库同 branch 重复添加命中同一 Source ID。
+- 同仓库不同 branch 生成不同 Source ID。
+- 不同仓库生成不同 Source ID。
+- 改名和改 search_dirs 不改变 Source ID。
+- branch 不明确时不能生成模糊身份。
+
+### B-003 三个固定 API Provider 身份
+
+**涉及文件：**
+- app/icon_library/api_providers.py
+- app/icon_library/providers.py
+- app/icon_library/source.py
+- app/tests/test_api_providers.py
+- app/tests/test_source_store.py
+
+**实施：**
+1. Iconify identity_locator 指向固定 Iconify 服务 / Catalog。
+2. Grida identity_locator 指向固定 Grida 服务 / Catalog。
+3. Open Icon identity_locator 指向固定 Open Icon 服务 / Catalog。
+4. provider_type 分别为 iconify、grida、open_icon。
+5. Provider 的 prefix/category 等可选运行筛选参数不得进入身份键。
+6. 不允许用户通过任意 API URL 建立新 Provider 身份。
+7. 三个 Provider 继续复用现有 Search、RawResult、Remote Fetch、Materialization。
+
+**验收：**
+- 三个 Provider 分别得到不同 identity_key。
+- 同一个 API Provider 重复添加不会生成多个 Source Identity。
+- 修改运行筛选参数不改变 Source ID。
+- 不引入第四个 API Provider 或任意 API 配置入口。
+
+### B-004 URL Resolver Source Identity
+
+**涉及文件：**
+- app/icon_library/resolvers.py
+- app/icon_library/source.py
+- app/tests/test_resolvers.py
+- app/tests/test_source_store.py
+
+**实施：**
+1. Resolver identity_locator 至少包含规范化 endpoint_template。
+2. endpoint_template 纳入 immutable_config_keys，禁止已有 Source ID 原地改指向另一解析服务。
+3. input_mode / response_type 继续按 Provider 当前规则校验。
+4. name 不参与身份键。
+5. 不把 Resolver 变成额外 Source Type；继续使用 source_type=resolver、provider_type=url_icon_resolver。
+
+**验收：**
+- 相同规范化 endpoint_template 恢复同一 Source ID。
+- 不同 endpoint_template 生成不同 Source ID。
+- 改名不改变身份。
+- 原地修改 endpoint_template 返回 immutable_source_identity。
+- Resolver 的 LAN / URL 输入和响应类型现有测试不回退。
+
+### B-005 Source Store 创建与同源恢复
+
+**涉及文件：**
+- app/icon_library/source.py
+- app/tests/test_source_store.py
+
+**实施：**
+1. create_source 先调用 Provider validate_config，再生成 identity_locator / identity_key。
+2. 在事务中按 identity_key 查找已有 Source Identity。
+3. 不存在时创建新 source_id。
+4. 已存在且 Provider Configuration 已移除时：复用原 source_id、原 name，恢复 config 并设置 enabled=true。
+5. 已存在且配置仍有效时：返回现有 Source，不创建第二条记录，不静默覆盖原 name/config。
+6. 同源恢复不得使用本次 POST 的 name 覆盖历史 name。
+7. 身份字段与 config 写入必须在同一事务中完成。
+8. 并发添加相同 identity_key 时由唯一约束兜底；冲突后重新读取已有记录，不生成重复身份。
+
+**验收：**
+- 新建、重复添加、移除后重新添加三个场景均通过测试。
+- 同源恢复保留原 Source ID 和 name。
+- 不同 identity_key 创建新 ID。
+- 并发唯一冲突不会产生重复记录或半写入配置。
+
+### B-006 Source.name 独立修改与 Provider Configuration 移除
+
+**涉及文件：**
+- app/icon_library/source.py
+- app/icon_library/api/sources.py
+- app/tests/test_source_store.py
+
+**实施：**
+1. update_source 支持独立修改 name。
+2. name 修改不得改变 identity_key / identity_locator / source_id。
+3. enabled 更新只作用于存在的 Provider Configuration。
+4. config 更新只作用于存在的 Provider Configuration；已移除配置必须通过同源重新添加恢复，不能通过 PATCH 伪造半配置状态。
+5. delete_source 的物理删除行为改为 remove_provider_configuration。
+6. 对普通可移除远端来源，移除时将 enabled/config 同时置 NULL。
+7. 不删除 Source Identity，不改动引用它的 Icon。
+8. Upload 不允许改为 disabled / 无配置以外的状态，也不允许删除。
+9. builtin 远端 Source 继续遵循现有不可删除规则。
+10. 已移除配置的来源不能 Search / Browse / Fetch，但仍可通过 get_source / list_sources 查询身份。
+
+**验收：**
+- name PATCH 独立生效，identity_key 不变。
+- 配置移除后 Source 仍可查询。
+- 配置移除后已有 Icon 的 source_id 不变。
+- 配置移除后 Search / Browse 不会调用该 Provider。
+- 同源重新添加恢复原 ID 和名称。
+- Upload 删除 / 禁用请求被拒绝。
+- builtin 远端来源移除请求被拒绝。
+
+### B-007 Source 列表与可用能力状态
+
+**涉及文件：**
+- app/icon_library/source.py
+- app/icon_library/dispatcher.py
+- app/tests/test_source_store.py
+
+**实施：**
+1. list_sources 返回所有 Source Identity，包括已移除配置的身份。
+2. 对外附加明确的 configured 状态；它由 Provider Configuration 是否存在推导，不额外持久化字段。
+3. Upload 的 configured=false、enabled 不适用、browsable=false。
+4. 已移除配置的远端 Source configured=false、enabled 不适用、browsable=false。
+5. list_enabled_sources 只返回存在配置且 enabled=true 的 Git/API/Resolver。
+6. browsable 只有在存在配置、enabled=true 且 Provider 实际实现 browse 时为 true。
+7. Dispatcher 不得尝试调用 Upload 或已移除配置的 Source。
+
+**验收：**
+- Source Registry 可返回历史身份。
+- Dispatcher 只调用配置存在且启用的远端来源。
+- 无 Provider 的 Upload 不进入 Dispatcher。
+- Provider 不支持 browse 时不显示 Browse 能力。
+
+---
+
+## 5. Phase C — Bootstrap 与内置来源初始化
+
+### C-001 统一内置来源初始化
+
+**涉及文件：**
+- app/icon_library/source.py
+- app/icon_library/bootstrap.py
+- app/tests/test_source_store.py
+- 新增 app/tests/test_source_bootstrap.py（如现有测试结构适合，可合并到对应测试文件）
+
+**实施：**
+1. 用统一 ensure_builtin_sources 替代只初始化 Resolver 的单一入口。
+2. Schema 初始化完成、Provider 注册完成后执行 Source 初始化。
+3. 先确保固定 Upload Source。
+4. 再分别确保 Iconify、Grida、Open Icon 三个固定 API Source。
+5. 再分别确保 DuckDuckGo Icons、favicon.vip、bqb.cool 三个 Resolver Source。
+6. 每条记录按 identity_key 单独检查；禁止“发现任意一个 Resolver 就跳过全部”的逻辑。
+7. 只在 Source Identity 不存在时插入。
+8. 已有 Source 的 name、enabled、config 不得被 Bootstrap 重置。
+9. 不自动创建默认 Git 仓库。
+10. Upload Identity 初始化失败必须阻止应用进入可写业务状态；不能让正式入库在缺少 Upload Source 时继续运行。
+
+**验收：**
+- 全新数据库启动后存在一个 Upload、三个固定 API Source 和三个内置 Resolver Source。
+- 连续启动多次不重复创建。
+- 数据库中已有一个 Resolver 时，其他缺失 Resolver 仍会分别补齐。
+- 用户改过 Source.name / enabled / config 后重启不被覆盖。
+- 不生成默认 Git Source。
+- Upload 固定 ID 始终为 S_00000000。
+
+---
+
+## 6. Phase D — Local Publish 与所有正式入库路径
+
+### D-001 publish_create 强制写入 source_id
+
+**涉及文件：**
+- app/icon_library/publish/engine.py
+- app/icon_library/publish/__init__.py
+- app/tests/test_publish.py
+- app/tests/test_local_publish_journal.py
+
+**实施：**
+1. publish_create 增加必填 source_id 参数，不设置默认值。
+2. 正式 INSERT 将 source_id 与其他 Icon 字段写入同一 SQLite 事务。
+3. source_id 不存在时由外键拒绝。
+4. Publish Journal / Manifest 不增加 source_name 快照或冗余身份字段。
+5. 原有文件 Staging、Manifest、Crash Recovery、FTS 更新和 Thumbnail 后续处理保持。
+
+**验收：**
+- 创建后 icon.source_id 等于调用方传入值。
+- 缺少 source_id 的调用无法执行。
+- 无效 source_id 写入失败且不会留下正式文件或未完成 Journal。
+- 原有 create 崩溃恢复测试通过。
+
+### D-002 publish_overwrite 强制更新 source_id
+
+**涉及文件：**
+- app/icon_library/publish/engine.py
+- app/icon_library/publish/__init__.py
+- app/tests/test_publish.py
+- app/tests/test_local_publish_journal.py
+
+**实施：**
+1. publish_overwrite 增加必填 source_id 参数，不设置默认值。
+2. 最终 SQLite 事务同时更新 content_hash、source_url、source_id。
+3. 覆盖仍保留原 Icon ID。
+4. source_id 表示新内容实际采用的来源，而不是旧 Icon 原来的来源。
+5. Rename、Trash、Restore 不调用来源更新，不改变 source_id。
+6. Permanent Delete 只删除 Icon，不删除 Source Identity。
+7. 不为 Journal 新增 Source 名称快照。
+
+**验收：**
+- 同一 Icon ID 被不同来源覆盖后 source_id 更新为新来源。
+- hash / source_url / source_id 在同一事务提交。
+- 覆盖失败后旧文件、hash、source_url、source_id 保持一致。
+- 原有 overwrite 崩溃恢复和 Single Writer 测试通过。
+- Rename / Trash / Restore 不改变来源。
+
+### D-003 本地文件上传统一归 Upload
+
+**涉及文件：**
+- app/icon_library/uploads/upload.py
+- app/icon_library/api/uploads.py
+- app/tests/test_upload_lifecycle.py
+
+**实施：**
+1. commit_upload_files 的 create / overwrite 均传固定 Upload ID。
+2. 不接受客户端 source_id；客户端伪造 source_id 必须被忽略或明确拒绝，绝不能影响最终来源。
+3. source_url 继续为 NULL。
+4. 原图仍使用 Objects Bucket，不创建 upload 物理目录。
+5. 批量上传的原有整批校验、冲突和覆盖行为保持。
+6. 盘点 upload.py 中旧的直接写库辅助函数；只有确认无生产调用且不被当前测试/主链依赖时，才可作为本次防旁路清理，不得顺手删除其他旧模块。
+
+**验收：**
+- 单文件、多文件创建均归 Upload。
+- 覆盖 Git/API/Resolver Icon 后 source_id 更新为 Upload。
+- 客户端无法伪造其他 Source ID。
+- source_url 为 NULL。
+- 原有批量冲突与文件校验行为不回退。
+
+### D-004 用户直接 URL 导入统一归 Upload
+
+**涉及文件：**
+- app/icon_library/uploads/remote.py
+- app/icon_library/uploads/common.py
+- app/icon_library/api/uploads.py
+- app/tests/test_upload_lifecycle.py
+- app/tests/test_uploads_remote.py
+
+**实施：**
+1. import_remote_icon 的 create / overwrite 均传 Upload ID。
+2. source_url 继续记录本次实际取得内容的最终 URL。
+3. FetchContext 继续使用 EXPLICIT_USER_URL。
+4. 与 Local Upload 共用 Publish 的 source_id 强制规则。
+5. 不把 Direct URL Import 归入 Resolver；Resolver Candidate 仍按实际 Resolver Source 归类。
+
+**验收：**
+- URL 导入新建 Icon 归 Upload。
+- URL 导入覆盖旧 Icon 后来源更新为 Upload。
+- source_url 记录实际最终 URL。
+- Redirect / SSRF / 内容校验现有测试通过。
+
+### D-005 Remote Candidate 保存使用 Candidate 实际来源
+
+**涉及文件：**
+- app/icon_library/materialize.py
+- app/icon_library/candidates.py
+- app/icon_library/publish/engine.py
+- app/tests/test_materialize.py
+- app/tests/test_api_providers.py
+- app/tests/test_github_source.py
+- app/tests/test_resolvers.py
+
+**实施：**
+1. Remote Candidate 在后端保留真实 source_id。
+2. materialize.save_candidate 将 Candidate.source_id 传给 publish_create / publish_overwrite。
+3. 不从 fetch_locator、final_url、域名或 Provider 响应临时推断 source_id。
+4. Local Candidate 不执行第二次 Publish；返回原 Icon ID 并保留原 source_id。
+5. Remote Candidate Save 继续复用 Temporary Original，不进行第二次 Remote GET。
+6. source_url 继续记录 Temporary Original 对应的实际最终 URL。
+7. Overwrite 更新为新 Candidate 的实际 source_id。
+
+**验收：**
+- Git / Iconify / Grida / Open Icon / Resolver 各自保存到正确 source_id。
+- Local Candidate 不复制对象、不改来源。
+- Remote Overwrite 保留 Icon ID 但更新来源。
+- Save 不触发第二次 Remote GET。
+- Materialization 失败仍按现有规则静默淘汰，不进入 Pending / Notification。
+
+### D-006 Repair 四条来源归属路径
+
+**涉及文件：**
+- app/icon_library/repair.py
+- app/icon_library/materialize.py
+- app/icon_library/publish/engine.py
+- app/tests/test_repair.py
+
+**实施：**
+1. restore_from_source：读取原 Icon 行的 source_id，恢复时继续使用该 source_id；不得因 source_url 失效或重定向改变来源身份。
+2. upload_replace：使用固定 Upload ID；source_url=NULL。
+3. repair_from_candidate：使用所选 Remote Candidate 的实际 source_id；继续复用 Candidate Temporary Original，不二次 Fetch。
+4. import_unknown_file：新建和强制覆盖均使用 Upload ID；source_url=NULL。
+5. trash_icon_missing、regenerate_thumbnail 等不替换内容的操作不得修改 source_id。
+6. 四条路径均必须通过 publish_overwrite / publish_create，不得直接绕过 Publish 写入正式内容。
+
+**验收：**
+- 原来源恢复保留原 source_id。
+- 上传替换改归 Upload。
+- Candidate 修复改归 Candidate 来源。
+- 未知文件导入归 Upload。
+- 修复失败不提前修改 source_id。
+- Icon ID 保留规则沿用既有 Repair / Publish 语义。
+
+**范围边界：**
+当前 upload_replace 存在“先单独更新 filename，再执行 Publish”的既有实现。它的原子重命名问题不属于来源身份规则本身，不得在本任务中以补偿性二次 Rename 方式掩盖。实施 D-006 时必须增加失败场景验证；若确认该路径会留下错误正式状态，应单独扩展 Publish Journal / Manifest，确保文件名、内容、hash、source_url、source_id 在同一可恢复 Publish 操作中提交，不允许只修 source_id 而引入新的半完成状态。
+
+### D-007 全仓正式内容写入边界扫描
+
+**涉及文件：**
+- app/icon_library/publish/
+- app/icon_library/uploads/
+- app/icon_library/materialize.py
+- app/icon_library/repair.py
+- app/icon_library/trash.py
+- app/icon_library/sync/（只扫描，不在本任务删除）
+- 相关测试
+
+**实施：**
+1. 全仓搜索所有 INSERT INTO icon。
+2. 全仓搜索所有会改变正式内容的 UPDATE icon。
+3. 将写入分为：正式创建、内容覆盖、Rename、Trash/Restore、file_status 等生命周期更新。
+4. 正式创建和内容覆盖必须经 Publish 且必须提供 source_id。
+5. Rename / Trash / Restore / file_status 允许保留现有受控生命周期更新，但不得改 source_id。
+6. 旧 sync / libraries 包仅标记其是否属于未注册旧主链；不在本任务删除。
+7. 每一个仍可从已注册 API / 当前业务流程到达的正式内容写入点都必须纳入 D-003～D-006 或明确证明不可达。
+
+**验收：**
+- 当前可达的正式 Icon 创建 / 内容覆盖没有绕过 Publish。
+- 所有 Publish 调用点都传 source_id。
+- 仅生命周期更新的 SQL 不误改 source_id。
+- 不以“搜索到 INSERT”作为删除模块的理由，必须判断可达性和业务职责。
+
+---
+
+## 7. Phase E — Candidate 来源上下文、投影与 Browser Hint
+
+### E-001 Local Candidate 取得正式 source_id
+
+**涉及文件：**
+- app/icon_library/search/local.py
+- app/icon_library/candidates.py
+- app/tests/test_search.py
+- app/tests/test_candidates.py
+
+**实施：**
+1. Local Search 查询 icon.source_id。
+2. build_candidate_group 创建 Local Candidate 时写入原 Icon 的 source_id。
+3. Local Candidate 仍使用 existing icon_id 作为后端引用。
+4. Local Candidate 不生成新 Source Identity，不复制正式文件。
+5. Local Candidate 来源名称通过 Source Registry 当前 name 解析，不存候选名称快照。
+
+**验收：**
+- 不同来源的 Local Candidate 分别保留正确 source_id。
+- Source 改名后重新投影显示新 name。
+- Source 配置移除后 Local Candidate 仍能解析来源。
+
+### E-002 统一 Candidate Projection
+
+**涉及文件：**
+- app/icon_library/materialize.py
+- app/icon_library/candidates.py
+- app/icon_library/source.py
+- app/tests/test_materialize.py
+- app/tests/test_candidates.py
+
+**实施：**
+1. _projection 增加 source_name。
+2. Local Candidate 通过 icon.source_id 查询 Source Registry 当前 name。
+3. Remote Candidate 通过 Candidate.source_id 查询 Source Registry 当前 name。
+4. source_name 不从 source_url、域名、文件名或 provider_type 的显示别名推导。
+5. Candidate 展示数据至少包含 candidate_id、thumbnail、display_name、source_name、origin。
+6. 现有 format / width / height / file_size 仍可作为非卡片常驻详情字段；不得增加默认卡片常驻规格。
+7. candidate_id 仍为不透明临时选择凭证，不包含 Source ID。
+8. display_name 必须是完整建议文件名，包含扩展名。
+9. 对 Iconify / Grida / Open Icon 等无扩展名 slug，使用 Materialization 已确认的真实格式生成建议扩展名。
+10. 预览和最终 Save 必须调用同一文件名推导逻辑，防止预览文件名与最终保存名称不同。
+11. Local Candidate 保留正式文件名，不重新推导扩展名。
+
+**禁止：**
+- 不把 source_id、icon_id、fetch_locator、Provider 私有 config 暴露给 Candidate Card。
+- 不把 Source.name 写入 Candidate 持久化快照。
+- 不将 origin=local/remote 作为额外来源标签展示。
+
+**验收：**
+- Candidate Card 展示预览、完整文件名、Source.name。
+- Local / Remote 均能解析来源名称。
+- Candidate API 响应字段白名单通过。
+- 任何候选都不泄露 source_id、icon_id、fetch_locator。
+- 无扩展名 slug 在 Materialize 时即可显示正确扩展名，最终 Save 名称一致。
+
+### E-003 Candidate Resolve 不泄露内部定位
+
+**涉及文件：**
+- app/icon_library/api/search.py
+- app/tests/test_search_api.py
+
+**实施：**
+1. 检查 /api/candidate/resolve 的实际调用方。
+2. 若保留该 API，只返回完成 Resolve 所必需的状态和行为属性。
+3. 不返回 icon_id、source_id、fetch_locator、Provider config。
+4. Remote Candidate 的内部 locator 只由 PIR 后端通过 candidate_id 在 Candidate Group Store 中读取。
+5. Local Candidate 的 existing icon_id 只由 PIR 后端使用。
+6. 不因 Resolve API 清理而破坏 Browser Submit 的 bookmark.icon=candidate_id 契约。
+
+**验收：**
+- Local / Remote Resolve 均可判断有效性。
+- API 响应不含内部 Icon ID 或 Remote locator。
+- 失效 Candidate / 过期 Group 仍按现有错误语义返回。
+
+### E-004 Browser Hint 进入可选择 Candidate
+
+**涉及文件：**
+- app/icon_library/search/context.py
+- app/icon_library/candidates.py
+- app/icon_library/materialize.py
+- app/icon_library/remote_fetch.py
+- app/icon_library/api/browser.py
+- app/tests/test_browser_context_fields.py
+- app/tests/test_browser_api.py
+- app/tests/test_remote_fetch.py
+- app/tests/test_materialize.py
+
+**实施：**
+1. 修正 icon_hints 的内部类型与校验，使其能够保留 PRD 规定的 URL、rel、sizes、type 等页面事实；当前 popup 发送的是对象列表，不得错误地按普通字符串处理。
+2. Browser Native favicon 仍优先；有效时不额外扫描 DOM / Manifest。
+3. Browser Native 不可用时，继续只读取页面显式声明的 DOM / Manifest Hint。
+4. 所有经过确定性去重的 Hint 均提交 PIR；不新增爬虫、路径猜测或最佳图标算法。
+5. 将 Hint 转成 Candidate Group 中可选择的临时候选；不注册 Browser Provider，不创建 Browser Source Type。
+6. Browser Hint Candidate 的 source_id 固定为 Upload ID。
+7. Browser Hint Candidate 的 Fetch 必须显式使用 FetchContext.BROWSER_AUTO_HINT，并传入当前页面 page_url。
+8. 不允许 Browser Hint 因 provider_type 为空而错误落入 API_PROVIDER_ASSET。
+9. 普通 LAN Hint 只有在当前页面属于 LAN 且目标与页面合理关联时才允许 Fetch。
+10. 公网页面不得借 Hint 访问无关内网；Loopback、Link-local、Multicast、Unspecified、Reserved、Metadata 等危险目标仍禁止。
+11. 用户选择 Git / API / Resolver Candidate 时仍归对应 Source；不能因为通过 Browser Extension 提交就统一归 Upload。
+12. 用户选择 Local Candidate 时保留原 source_id。
+13. 未被用户选择的 Hint / Candidate 不创建正式 Icon，随 Candidate Group 生命周期清理。
+
+**验收：**
+- Browser Native Hint 可成为可选择候选并归 Upload。
+- DOM / Manifest 多 Hint 均可进入候选列表。
+- 公网页面无法利用 Hint 访问无关私有 LAN。
+- 合法 LAN 页面可按既有安全规则访问关联 LAN 图标。
+- 特殊危险地址仍被拒绝。
+- Git / API / Resolver / Local Candidate 来源映射不受影响。
+- Candidate Group 关闭或过期后临时文件清理。
+
+### E-005 Browser Extension Candidate 展示与提交
+
+**涉及文件：**
+- browser-extension/popup/popup.js
+- browser-extension/popup/popup.html
+- app/icon_library/api/browser.py
+- app/tests/test_browser_api.py
+
+**实施：**
+1. Candidate 卡片显示 thumbnail、完整 display_name、source_name。
+2. 不再将 origin=local/remote 作为来源名称展示。
+3. candidate_id 仅作为 radio / 内部状态保存，用户不可见。
+4. 不显示 source_id、icon_id、fetch_locator。
+5. Bookmark 最终提交继续使用 bookmark.icon=candidate_id。
+6. overrides 继续只包含用户明确修改的 filename / force_overwrite。
+7. 不向 Browser Extension 增加 source_id 或 fetch_locator 提交字段。
+8. Browser Submit 继续在 PIR 后端 Resolve Candidate、执行保存，然后由 Homepage Adapter 写 Bookmark。
+9. Homepage Adapter 不接收 Source ID，不承担来源判断。
+
+**验收：**
+- Browser Extension 卡片三项展示信息完整。
+- 最终提交不携带 source_id / icon_id / fetch_locator。
+- Browser Submit 根据 Candidate 后端上下文写入正确 source_id。
+- Homepage YAML 不新增 Source / Candidate 内部字段。
+- 既有 Bookmark、Preflight、Safe Write 测试通过。
+
+---
+
+## 8. Phase F — 统一 Candidate Save 与 Source Browse
+
+### F-001 管理页 Candidate Save API
+
+**涉及文件：**
+- app/icon_library/api/search.py
+- app/icon_library/materialize.py
+- app/tests/test_search_api.py
+
+**实施：**
+1. 现有 materialize.save_candidate 已经是统一后端保存服务；本次复用它，不新建重复的 save_candidate_by_id 服务。
+2. 新增管理页 POST /api/candidate/save。
+3. 请求只接收 group_id、candidate_id、可选 filename、可选 force_overwrite。
+4. 不接受 source_id、icon_id、fetch_locator 或客户端构造的来源信息。
+5. API 从 Candidate Group Store 获取真实 Candidate，再调用 materialize.save_candidate。
+6. Local Candidate 仍返回既有 Icon ID，不创建第二份资产。
+7. Remote Candidate 复用 Temporary Original，不第二次 Fetch。
+8. Save 失败时 Candidate Group 保持现有失败语义；成功后按现有规则关闭 Group 并释放临时资源。
+9. Browser Submit 继续调用同一个 materialize.save_candidate 函数，不复制保存逻辑。
+
+**验收：**
+- 管理页 API 可保存 Local / Remote Candidate。
+- Local Candidate 不复制对象。
+- Remote Candidate 不二次 GET。
+- 来源始终由后端 Candidate 上下文决定。
+- 伪造 source_id / locator 不影响结果。
+- Browser Submit 与管理页 Save 的 Publish 行为一致。
+
+### F-002 Source Browse 转入 Candidate Group
+
+**涉及文件：**
+- app/icon_library/api/sources.py
+- app/icon_library/candidates.py
+- app/icon_library/materialize.py
+- app/tests/test_source_store.py
+- app/tests/test_github_source.py
+- 新增或扩展 Source Browse API 测试
+
+**实施：**
+1. 保留现有 GET /api/sources/{id}/browse 入口，但不再返回 asdict(RawResult)。
+2. 必须确认 Source Identity 存在、Provider Configuration 存在且 enabled=true。
+3. 必须确认 Provider 实际实现 browse；否则返回 provider_not_browsable。
+4. 调用现有 Provider.browse，取得 RawResult。
+5. 校验每条 RawResult 归属当前 Source；不得接受 Provider 返回的其他 Source ID。
+6. RawResult 进入现有 Hard Filter 和 Candidate Group Store。
+7. Browse 不调用 Local Search，不构造虚假的 Search Context，不执行与查询词无关的 Soft Evaluation；保持 Provider Browse 顺序。
+8. 复用现有 Candidate ID、Candidate Group TTL、Materialization、Temporary Original、Thumbnail 和 Candidate Projection。
+9. 首批只物化当前需要展示的范围；失败按现有 Materialization 规则跳过并补位。
+10. 响应统一返回 group_id、items、position、total。
+11. 后续分页复用 POST /api/search/next；不新增第二套 Browse 分页系统。
+12. Browse 保存复用 F-001 的管理页 Save API。
+13. 取消 Browse 复用 POST /api/search/cancel。
+
+**能力边界：**
+- 当前 GitHub Provider 有 browse，可提供 Source Browse。
+- 当前 Iconify / Grida / Open Icon Provider 没有 browse，不因其存在 Catalog API 就强制新增 Browse。
+- 当前 URL Resolver 不具备无输入 Browse，不增加空输入浏览。
+- 不建设通用 Capability Matrix。
+
+**验收：**
+- Git Browse 返回可物化 Candidate Card，不再返回 RawResult。
+- Browse Candidate 有正确 source_name。
+- Browse Candidate 保存后 source_id 为对应 Git Source。
+- Browse 只能使用启用且有配置的来源。
+- Query-only API / Resolver 不显示 Browse。
+- 分页、取消、Group 过期和临时资源清理通过测试。
+
+### F-003 Source Browse 前端接线
+
+**涉及文件：**
+- app/icon_library/static/js/sources.js
+- app/icon_library/templates/sources.html
+- 需要复用的 Candidate 展示代码（如需抽取，只抽取最小共享渲染逻辑）
+- 对应 UI / API 测试
+
+**实施：**
+1. 点击 Browse 后打开候选展示区，不再 alert 候选数量。
+2. 使用 Candidate Projection 展示预览、完整文件名、来源名称。
+3. 保存动作只提交 group_id、candidate_id 和用户明确的文件名 / 覆盖参数。
+4. 保存成功后关闭 Candidate Group，返回本地仓库并刷新图标列表。
+5. 用户取消或离开 Browse 时关闭 Group。
+6. 加载更多复用 /api/search/next。
+7. 只对 browsable=true 的来源显示 Browse。
+8. 不为 API / Resolver 制造 Browse 入口。
+9. 不改变已冻结的 UI 布局和视觉规格。
+
+**验收：**
+- Source Browse 可查看、翻页、保存和取消。
+- 预览与最终文件名一致。
+- Browse 页面没有 source_id / fetch_locator 等内部字段。
+- 保存后本地 Icon 列表显示正确 Source.name。
+
+---
+
+## 9. Phase G — Icon API、Source API 与管理 UI
+
+### G-001 Icon API 改为 Source Registry 关联
+
+**涉及文件：**
+- app/icon_library/api/icons.py
+- app/icon_library/source.py
+- app/tests/test_icons_api.py
+
+**实施：**
+1. 删除 _source_label(source_url)。
+2. 删除 _source_hosts(paths)。
+3. Icon 列表查询通过 icon.source_id 关联 source.name。
+4. 返回 source_id 和 source_name；不返回 library_id、library_name、source_path 等旧字段。
+5. source_url 仍可作为资源事实字段保留，但不得用于分类或来源筛选。
+6. source 筛选参数继续使用当前 API 参数名时，其值必须是完整 Source ID，并通过等值条件过滤 icon.source_id。
+7. Upload 筛选使用固定 Upload Source ID，不再使用字符串 upload 特判。
+8. Source 配置移除后，历史 Icon 仍能通过 Source Registry 读取来源名称并被筛选。
+9. 同 host 不同 Source 必须分开；同一 Source 下不同 host 不得被拆分。
+10. 不改变 status / q / initial / pagination 的既有语义。
+
+**验收：**
+- source_id 精确筛选。
+- source_name 来自 Registry。
+- 同 host 不会错误合并。
+- 配置移除后历史 Icon 仍可显示和筛选。
+- source_url 仍可用于资源详情与 Local Search 相关性，但不参与来源归属。
+
+### G-002 迁移 /api/libraries 兼容调用并删除兼容端点
+
+**涉及文件：**
+- app/icon_library/api/icons.py
+- app/icon_library/static/js/icons.js
+- app/tests/test_icons_api.py
+- app/tests/test_api_surface.py
+
+**实施：**
+1. icons.js 的 loadSources 从 /api/libraries 改为 /api/sources。
+2. 前端下拉选项 value 使用 source_id、label 使用 Source.name。
+3. Upload、内置 API / Resolver、普通 Git、已移除配置但仍有历史 Icon 的 Source 都从 Source Registry 读取。
+4. 确认没有其他当前前端调用 /api/libraries。
+5. 删除 api/icons.py 中的 list_libraries_compat 路由。
+6. 不因该路由删除而顺带删除 app/icon_library/api/libraries.py、sync.py、duplicate_ignore.py 等未注册旧模块。
+
+**验收：**
+- 当前前端不再请求 /api/libraries。
+- 路由表不再注册 /api/libraries。
+- /api/sources 返回 Source Identity 列表。
+- 旧 Sync / Duplicate Ignore 清理仍留给 v1.0 对应任务。
+
+### G-003 图标管理页 Source Filter 与卡片
+
+**涉及文件：**
+- app/icon_library/static/js/icons.js
+- app/icon_library/templates/icons.html
+- app/icon_library/api/icons.py
+- 对应 UI / API 测试
+
+**实施：**
+1. sourceFilter / advSource 的 option value 改为 source_id。
+2. Upload 选项使用固定 Upload Source ID。
+3. 来源名称显示 Source.name。
+4. 图标卡片显示后端 source_name，不从 source_url 推导。
+5. 筛选来源列表来自 Source Registry，不只来自当前 enabled Provider Configuration。
+6. 已移除配置但仍被 Icon 引用的 Source 继续可筛选。
+7. 移除 library_id / library_name / source_path 前端状态依赖。
+8. Stable URL 继续使用 Icon ID。
+9. 当前 assets.py 明确不再提供 /u/、/l/ 路径；icons.js 不得继续生成这些不存在的旧链接。
+10. 不为旧路径新增兼容路由；路径复制若仍出现在设置中，必须回归到 PRD 当前支持的 Stable Icon ID 链接，不得伪造新路径。
+11. 不改变图标网格、卡片视觉、分页、首字母筛选和现有操作面板。
+
+**验收：**
+- Upload、Git、API、Resolver 图标均显示正确 Source.name。
+- 来源筛选使用 source_id。
+- 配置移除后仍能筛选历史 Icon。
+- 页面不再依赖 library_* / source_path 字段。
+- 复制链接不再生成 /u/ 或 /l/。
+- Stable Icon ID URL 行为不回退。
+
+### G-004 Source 管理 UI 生命周期
+
+**涉及文件：**
+- app/icon_library/static/js/sources.js
+- app/icon_library/templates/sources.html
+- app/icon_library/api/sources.py
+- 对应 UI / API 测试
+
+**实施：**
+1. Source 列表显示 Source Identity，不因配置移除而消失。
+2. 显示 Upload 内置来源行。
+3. Upload 不显示启停、删除、Browse 操作。
+4. 内置 Git / API / Resolver 保留 builtin 标记和现有保护规则。
+5. Source.name 提供独立改名操作，调用 PATCH name。
+6. 改名成功后刷新来源管理和图标卡片名称。
+7. 普通可移除来源的按钮文案使用“移除配置”或同义语义，不再写“删除来源”。
+8. 确认提示必须明确：移除的是远端运行配置；历史图标、Source ID 和来源名称保留。
+9. 配置移除后保留来源身份行，但隐藏启停、配置编辑和 Browse 操作。
+10. 同源重新添加后恢复原身份行，不新增重复行。
+11. 已禁用但仍有配置的来源可以重新启用；已移除配置的来源不能通过 Toggle 恢复，必须同源重新添加。
+12. Browse 入口只显示在 configured=true、enabled=true、browsable=true 的来源上。
+13. Git search_dirs 编辑继续只改运行配置，不改 Source Identity。
+14. API 内置 Source 仅显示管理与启停，不开放任意 API URL 创建表单。
+15. Resolver 添加继续使用现有模板表单；Git 添加继续使用 Preflight。
+
+**验收：**
+- Upload 行可见且不可删除 / 禁用 / Browse。
+- Source.name 可独立修改。
+- 移除配置后历史身份行和历史 Icon 名称保留。
+- 同源重新添加恢复原 ID / name。
+- Git search_dirs 修改不改变身份。
+- UI 没有“物理删除 Source”的误导语义。
+
+---
+
+## 10. Phase H — 测试、验收与代码残留扫描
+
+### H-001 Schema 与 Source Identity 测试
+
+**涉及测试：**
+- app/tests/test_schema.py
+- app/tests/test_source.py
+- app/tests/test_ids.py
+- app/tests/test_source_store.py
+- app/tests/test_source_bootstrap.py（若新增）
+
+**必须覆盖：**
+- Fresh Schema v4。
+- 旧 v1 / v2 / v3 明确拒绝。
+- Upload 固定 ID 与保留规则。
+- Source Identity 字段唯一约束。
+- Source Configuration 三种合法状态。
+- identity_key 规范化。
+- Git repo/branch 身份差异。
+- API Provider 身份差异。
+- Resolver endpoint 身份差异。
+- 改名不改变身份。
+- 配置移除不删除身份。
+- 同源恢复原 ID / name。
+- 内置来源初始化幂等且不覆盖用户修改。
+- Source FK / Icon FK 行为。
+
+### H-002 Publish 与入库路径测试
+
+**涉及测试：**
+- app/tests/test_publish.py
+- app/tests/test_local_publish_journal.py
+- app/tests/test_upload_lifecycle.py
+- app/tests/test_uploads_remote.py
+- app/tests/test_materialize.py
+- app/tests/test_repair.py
+
+**必须覆盖：**
+- Publish Create 必须提供 source_id。
+- Publish Overwrite 必须提供 source_id。
+- 外键拒绝无效来源。
+- Local Upload → Upload。
+- Direct URL Import → Upload。
+- Git / API / Resolver Candidate → 实际 Source。
+- Local Candidate → 保留原 Source。
+- Restore from source → 保留原 Source。
+- Upload Replace → Upload。
+- Repair from Candidate → Candidate Source。
+- Unknown File Import → Upload。
+- Overwrite 来源更新与 hash / source_url 同事务。
+- Crash Recovery 不丢失旧来源或写入半成品。
+- Rename / Trash / Restore 不改变 source_id。
+- Temporary Original 不发生第二次 Remote GET。
+
+### H-003 Candidate / Browser / Browse API 测试
+
+**涉及测试：**
+- app/tests/test_candidates.py
+- app/tests/test_search_api.py
+- app/tests/test_browser_api.py
+- app/tests/test_browser_context_fields.py
+- app/tests/test_remote_fetch.py
+- app/tests/test_github_source.py
+- app/tests/test_resolvers.py
+- Source Browse API 专项测试
+
+**必须覆盖：**
+- Local Candidate 有 source_id。
+- Remote Candidate 有真实 Source Identity。
+- Candidate Projection 包含 source_name。
+- display_name 包含扩展名且预览 / Save 一致。
+- Candidate 响应不泄露 source_id / icon_id / fetch_locator。
+- Resolve API 不泄露内部定位。
+- Browser Hint 归 Upload。
+- Browser Git/API/Resolver 候选归实际来源。
+- Browser Local Candidate 保留原来源。
+- Browser Hint LAN 安全上下文与 page_url 生效。
+- 未选择候选不创建正式 Icon。
+- Source Browse 只接受启用且已配置的可浏览 Provider。
+- Source Browse 结果进入 Candidate Group / Materialization。
+- Source Browse 保存复用统一 Save。
+- Browse 分页 / 取消 / 过期清理有效。
+
+### H-004 API / UI 测试
+
+**涉及测试：**
+- app/tests/test_icons_api.py
+- app/tests/test_source_store.py
+- app/tests/test_api_surface.py
+- app/tests/test_browser_api.py
+- app/tests/test_homepage_adapter.py
+
+**必须覆盖：**
+- /api/icons source_id 精确筛选。
+- Source.name 通过 Registry 查询。
+- 已移除配置的 Source 仍可显示 / 筛选历史 Icon。
+- /api/libraries 前端调用清零，兼容路由删除。
+- Source name PATCH。
+- DELETE 只移除 Provider Configuration。
+- Upload / builtin 保护规则。
+- Source Browse UI 展示候选而非 alert 数量。
+- 管理页 Candidate Save API。
+- Browser Submit 与管理页 Save 复用同一后端保存服务。
+- Homepage YAML 不出现 source_id / fetch_locator / Candidate ID。
+
+### H-005 全量回归
+
+**执行：**
+1. 先运行本阶段专项测试。
+2. 再运行 app 目录全量 pytest。
+3. 对比当前基线 502 passed；新增测试数量单独记录。
+4. 原有测试因旧语义被替代时，更新断言并说明原因，不允许删除测试来制造通过。
+5. 自动测试连续失败三次停止重复执行，进入定位与手动验证。
+6. 在浏览器中手动验证 Source 管理、改名、配置移除、同源恢复、图标来源筛选、Source Browse、Candidate Save。
+7. 验证 Browser Extension Native Favicon / DOM / Manifest Hint、Git/API/Resolver Candidate 选择与最终保存来源。
+8. 若浏览器内网 Hint 安全场景无法在自动测试完整覆盖，必须进行有记录的手动安全验证。
+
+**验收：**
+- 全量 pytest 通过。
+- CI 通过。
+- 浏览器手动验收通过。
+- 没有未解释的测试删减或跳过。
+- 所有未完成问题有独立记录，不得勾选为完成。
+
+### H-006 全仓来源身份残留扫描
+
+**扫描范围：** app/icon_library、browser-extension、app/tests。
+
+**必须扫描：**
+1. 所有 INSERT INTO icon。
+2. 所有改变 content_hash / source_url 的 UPDATE icon。
+3. 所有 publish_create / publish_overwrite 调用点。
+4. 所有 source_url 被用于来源分类、标签或筛选的代码。
+5. 所有 library_id / library_name / source_path 前端依赖。
+6. 所有 /api/libraries 调用和路由。
+7. 所有 /u/、/l/ 旧路径构造。
+8. 所有 Candidate API 序列化入口。
+9. 所有 fetch_locator 暴露入口。
+10. 所有物理 DELETE Source Identity 的路径。
+11. 所有 Provider Browse 入口。
+12. 所有 Browser Hint Fetch 上下文。
+
+**验收：**
+- 正式 Icon 不存在 NULL source_id。
+- 正式创建 / 内容覆盖均经过 Publish。
+- 不存在 URL host 推断来源。
+- 不存在 Candidate 前端 locator 泄露。
+- 不存在 Source Identity 物理删除旁路。
+- Browser Hint 使用 BROWSER_AUTO_HINT 和 page_url。
+- 旧 Library API / 字段 / 路径不再被当前主链依赖。
+
+---
+
+## 11. 端到端来源验收矩阵
+
+| 场景 | 正式 source_id | source_url | Icon ID |
+|---|---|---|---|
+| 本地文件上传 | Upload | NULL | 新建 |
+| 用户直接 URL 导入 | Upload | 实际最终 URL | 新建 |
+| Git Candidate 新建 | 对应 Git Source | 实际获取 URL | 新建 |
+| API Candidate 新建 | 对应 API Source | 实际获取 URL | 新建 |
+| Resolver Candidate 新建 | 对应 Resolver Source | 实际获取 URL | 新建 |
+| Browser Native / 页面 Hint 直接导入 | Upload | 实际最终 URL | 新建 |
+| Browser Extension 选择 Git/API/Resolver | 对应实际 Source | 实际获取 URL | 新建 |
+| Browser Extension 选择 Local | 原 Source | 原值 | 保留 |
+| Local Candidate Save | 原 Source | 原值 | 保留 |
+| Rename | 不变 | 不变 | 保留 |
+| Trash / Restore | 不变 | 不变 | 保留 |
+| 原来源恢复 | 原 Source | 本次实际最终 URL | 保留 |
+| 上传替换 | Upload | NULL | 按既有 Repair 规则保留 |
+| Candidate 修复 | Candidate Source | Candidate 实际 URL | 按既有 Repair 规则保留 |
+| 未知文件导入 | Upload | NULL | 新建或按覆盖规则保留 |
+| 移除 Provider Configuration | 不变 | 不变 | 不变 |
+| 同源重新添加 | 恢复原 Source ID | 不变 | 不变 |
+
+---
+
+## 12. 实施依赖与推荐批次
+
+严格依赖：
+
+1. A-001 → A-002 → A-003 → A-004。
+2. A 完成后进入 B；B-001 是 B-002～B-006 的前置。
+3. B-002 / B-003 / B-004 完成后，执行 B-005 / B-006。
+4. B-005 / B-006 完成后执行 B-007。
+5. C-001 / C-002 完成后才能实施 D-003～D-006。
+6. C-003 / C-004 / C-005 / C-006 可在 Publish 边界完成后按独立入口推进。
+7. E-001 依赖 A-003；E-002 / E-003 依赖 E-001。
+8. E-004 / E-005 依赖 Upload Identity、Candidate Projection 和 Remote Fetch 安全上下文。
+9. F-001 依赖 D-001 / D-002 / E-002 / E-003。
+10. F-002 依赖 B-007、E-002 和 Candidate Group Store。
+11. F-003 依赖 F-001 / F-002。
+12. G-001 / G-002 / G-003 / G-004 依赖 Source API 和 Candidate / Publish 主链稳定。
+13. H 阶段最后执行；每个阶段仍需运行其专项测试，不得把所有测试留到最后。
+
+推荐按以下完整工作批次提交：
+
+| 批次 | 范围 | 结果 |
+|---|---|---|
+| Batch 1 | Phase A + B | Schema v4、Source Identity、Provider Identity、配置生命周期 |
+| Batch 2 | Phase C + D | Publish source_id、Upload / URL / Repair / Candidate 正式入库 |
+| Batch 3 | Phase E | Candidate 来源上下文、最小投影、Browser Hint |
+| Batch 4 | Phase F | 管理页 Save API、Source Browse Candidate 主链 |
+| Batch 5 | Phase G | Icon API、Source API、管理 UI 接线 |
+| Batch 6 | Phase H | 全量测试、浏览器验收、残留扫描 |
+
+每个 Batch 内的所有文件统一一个 Commit；不得按文件拆分提交。若某批因测试失败需要修复，修复应合并回该批次的最终提交，不制造连续失败的小提交。
+
+---
+
+## 13. 与 v1.0 任务清单的边界
+
+以下工作仍由 v1.0 任务清单管理，本次不重复施工：
+
+| v1.0 阶段 | 本次处理 |
+|---|---|
+| Phase U-003 删除 /api/sync/* | 保留在 v1.0；本次不删除 |
+| Phase U-004 删除 duplicate_ignore API | 保留在 v1.0；本次不删除 |
+| Phase V Bootstrap / Worker 生命周期 | 本次只增加 Source 初始化，不重做 Worker 生命周期 |
+| Phase W 删除 sync/ / libraries/ 旧业务包 | 保留在 v1.0；本次不删除 |
+| Phase Y Local Icon / Missing / Unknown File 等完整 E2E | 本次只增加来源归属专项用例；完整 E2E 仍由 v1.0 管理 |
+
+本次唯一必须处理的旧兼容入口是 app/icon_library/api/icons.py 内仍注册、且当前 icons.js 正在使用的 /api/libraries。迁移 icons.js 到 /api/sources 后，删除该兼容路由。不得把它扩大成旧 Sync / Library 包整体清理。
+
+---
+
+## 14. Definition of Done
+
+只有同时满足以下条件，才允许将本清单标记为完成：
+
+- [ ] Schema v4 与 PRD 八字段 Icon 模型一致。
+- [ ] Source Identity / Provider Configuration 生命周期分离。
+- [ ] Upload 固定 Source ID 且无 Provider。
+- [ ] Git / API / Resolver identity_key 规则可重复、可测试。
+- [ ] 同源重新添加恢复原 Source ID / name。
+- [ ] 配置移除不删除 Source Identity。
+- [ ] 正式 Icon source_id 非空且有外键。
+- [ ] 所有正式创建 / 内容覆盖入口都经过 Publish 并写入 source_id。
+- [ ] Repair 四条来源归属正确。
+- [ ] Local / Remote Candidate 均能解析真实 Source.name。
+- [ ] Candidate 投影不泄露 source_id / icon_id / fetch_locator。
+- [ ] Browser Hint 使用 Upload 来源及 BROWSER_AUTO_HINT 安全上下文。
+- [ ] 管理页 Candidate Save 与 Browser Submit 复用同一保存服务。
+- [ ] Source Browse 使用 Candidate Group / Materialization / Save 主链。
+- [ ] Icon API 和来源筛选只使用 source_id。
+- [ ] Source 管理 UI 使用“移除运行配置”语义。
+- [ ] 当前前端不再依赖 /api/libraries、library_*、/u/、/l/。
+- [ ] 502 项基线测试无无理由退化，新增测试全部通过。
+- [ ] 浏览器手动验收通过。
+- [ ] 全仓来源身份残留扫描通过。
+- [ ] 所有未完成问题有独立记录，没有通过勾选或删除测试掩盖。
+
+**最终完成标准：** 无论图标从本地上传、直接 URL、Git、API、Resolver、Browser Hint、Candidate 修复还是未知文件导入，正式 Icon 都只能通过统一 Publish 写入，并且 source_id 永远表达当前正式内容的真实来源；Source 配置移除不会破坏历史资产；Candidate 只作为临时选择凭证，不成为正式资产或来源身份。
