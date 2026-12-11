@@ -721,6 +721,18 @@ local_publish_journal.created_at
 
 ---
 
+# PIR 2.0 数据范围与迁移边界【冻结】
+
+当前 PIR 2.0 尚未公开发布；更早的已发布版本与当前 2.0 相互独立，旧版本数据不导入当前 2.0。
+
+因此：
+
+- 不建立旧版 Icon / Source ID 映射；
+- 不建立历史来源回填或未分类数据迁移；
+- 不要求兼容旧版 Library / Sync Schema；
+- PIR 2.0 按当前正式 Schema 初始化；
+- 开发期测试数据不形成产品迁移兼容约束。
+
 # 正式文件存储
 
 ## 1 Formal Asset【冻结】
@@ -1060,12 +1072,14 @@ Hash 只回答：
 ↓
 更新 content_hash
 ↓
+更新 source_id（指向新内容的实际来源）
+↓
 更新 source_url（如适用）
 ↓
 重建 Thumbnail
 ```
 
-同 filename 不代表同内容。
+同 filename 不代表同内容。source_id 表示当前正式内容的实际来源；仅 Rename、Trash、Restore 等不替换内容的操作不改变 source_id。
 
 未经用户明确确认：
 
@@ -4326,6 +4340,23 @@ Homepage Final Recheck 失败
 
 ---
 
+# Browser Extension Candidate 来源确定
+
+Browser Extension 采集网页 URL、Title、Favicon、DOM / Manifest 等线索，只负责提供发现上下文，不直接决定最终正式图标的来源。
+
+最终来源由用户选中的 Candidate 决定：
+
+| 最终选择 | 正式来源 |
+|---|---|
+| Browser Native / 页面直接发现的图标，按其资源 URL 直接保存 | Upload |
+| Git Candidate | 实际 Git Source ID |
+| API Candidate | 实际 API Source ID |
+| Resolver Candidate | 实际 Resolver Source ID |
+| Local Candidate | 保留已有 icon.source_id |
+
+未被用户选择的候选不创建正式资产。Candidate ID 仅供插件提交给 PIR；PIR 在后端 Resolve 来源并完成 Publish。Homepage Adapter 只接收最终稳定图标 URL，不负责判断来源分类。
+
+---
 # Homepage Adapter
 
 ## 1 定位【冻结】
@@ -4783,6 +4814,7 @@ Settings / 必要配置
 icon_id
 filename
 content_hash
+source_id
 source_url
 status
 file_status
@@ -4826,21 +4858,33 @@ is_read
 created_at
 ```
 
-## Source
+## Source Identity Registry
 
-公共主体保持小：
+逻辑主体：
 
 ```text
 source_id
 name
 source_type
-provider_type
-enabled
+provider_type?
+identity_key
+identity_locator
 builtin
+```
+
+## Provider Configuration
+
+逻辑主体：
+
+```text
+source_id
+enabled
 config / config_ref
 ```
 
-具体最终 SQL 结构与 Provider Config 落点属于实现阶段，但不得把 Provider 私有字段无限堆入 Source 主表。
+Upload 为内置 Source Identity，provider_type 为空且无 Provider Configuration。其他远端 Source 关联对应 Provider Configuration。
+
+上述逻辑分层不强制物理拆表；不得因配置移除而删除 Source Identity。
 
 ---
 
@@ -4853,6 +4897,8 @@ config / config_ref
 ```text
 用户上传
 ↓
+来源 = 固定 Upload Source ID
+↓
 Filename Normalize / Conflict Check
 ↓
 内容真实性校验
@@ -4861,7 +4907,7 @@ Hash
 ↓
 Icon ID
 ↓
-Local Icon Publish(create)
+Local Icon Publish(create, source_id)
 ↓
 SQLite + Formal Asset
 ↓
@@ -4873,7 +4919,9 @@ Stable Icon URL
 ## 2 URL Import
 
 ```text
-用户明确 URL
+用户明确提供准确 URL
+↓
+来源 = 固定 Upload Source ID
 ↓
 PIR Remote Fetch
 ↓
@@ -4885,7 +4933,7 @@ PIR Remote Fetch
 ↓
 Authoritative Conflict Check
 ↓
-Local Icon Publish
+Local Icon Publish(source_id)
 ↓
 Local Icon Object
 ```
@@ -4895,7 +4943,7 @@ Local Icon Object
 ```text
 Canonical Context
 ↓
-Local + Git + API + applicable Resolver 并行
+Local + enabled Git / API / Resolver Source 并行
 ↓
 Raw Results
 ↓
@@ -4907,12 +4955,16 @@ Unified Candidate Metadata List
 ↓
 按 UI 需求 Materialize
 ↓
-Thumbnail / Metadata
+Thumbnail / Metadata + 实际来源显示名称
 ↓
-用户选择
+用户选择 candidate_id
 ↓
-Temporary Original 直接升级保存
+PIR 后端 Resolve 实际 Source Identity
+↓
+Temporary Original 直接升级保存，并写入对应 source_id
 ```
+
+Browser Extension 提供网页上下文与图标线索，但不预先决定正式来源。用户最终选择网页直接发现的图标时归入 Upload；选择 Git / API / Resolver 候选时归入实际来源；选择 Local Candidate 时保留原 source_id。未选候选不正式入库。
 
 ## 4 Overwrite
 
@@ -4978,12 +5030,12 @@ file_status = missing
 Pending + Notification
 ↓
 用户选择：
-├─ 原来源恢复
-├─ 上传替换
-├─ Search Candidate 修复
+├─ 原来源恢复 → 保留原 source_id
+├─ 上传替换 → source_id = Upload
+├─ Search Candidate 修复 → source_id = 所选候选实际来源
 └─ Trash
 ↓
-恢复类动作修复原 Icon Object
+修复原 Icon Object
 ↓
 Icon ID 保持
 ```
