@@ -538,7 +538,7 @@ dialog::backdrop { background:rgb(0 0 0 / .28); }
 .operation-dialog{width:min(510px,calc(100% - 32px));}
 .operation-dialog .sheet-head{justify-content:space-between;}
 .operation-dialog .prototype-form{gap:12px;}
-.detail-preview{display:grid;place-items:center;min-height:130px;background:var(--hover);border-radius:var(--radius-control);}
+.detail-preview{display:grid;place-items:center;min-height:130px;background:var(--hover);border-radius:var(--radius-card);}
 .detail-preview svg{width:96px;height:96px;}
 .detail-name{font-size:16px;font-weight:600;margin:8px 0 0;overflow-wrap:anywhere;}
 .detail-source{color:var(--muted);font-size:12px;margin:0 0 12px;}
@@ -562,7 +562,7 @@ dialog::backdrop { background:rgb(0 0 0 / .28); }
 .upload-tabs{display:flex;gap:4px;background:var(--hover);padding:3px;border-radius:var(--radius-control);margin-top:12px;}
 .upload-tabs button{flex:1;border:0;border-radius:5px;background:transparent;padding:7px;}
 .upload-tabs button[aria-pressed="true"]{background:var(--surface);font-weight:600;}
-.drop-area{border:1px dashed var(--muted);border-radius:var(--radius-control);padding:18px;text-align:center;display:grid;gap:8px;justify-items:center;}
+.drop-area{border:1px dashed var(--muted);border-radius:var(--radius-card);padding:18px;text-align:center;display:grid;gap:8px;justify-items:center;}
 .drop-area.dragging{border-color:var(--accent);background:var(--hover);}
 .file-list{list-style:none;margin:0;padding:0;max-height:200px;overflow:auto;}
 .file-list li{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--border);}
@@ -648,7 +648,7 @@ dialog::backdrop { background:rgb(0 0 0 / .28); }
 .pending-empty strong{display:block;color:var(--text);font-size:14px;margin:10px 0 4px;}
 #pending-dialog{width:min(520px,calc(100% - 32px));}
 #pending-dialog .pending-dialog-body{display:grid;gap:12px;padding:14px 0;max-height:min(66dvh,560px);overflow:auto;}
-.pending-dialog-summary{display:grid;gap:4px;padding:10px 12px;background:var(--hover);border-radius:var(--radius-control);}
+.pending-dialog-summary{display:grid;gap:4px;padding:10px 12px;background:var(--hover);border-radius:var(--radius-card);}
 .pending-dialog-summary strong{font-size:14px;overflow-wrap:anywhere;}
 .pending-dialog-summary small,.pending-muted{font-size:12px;color:var(--muted);}
 .pending-detail-grid{display:grid;gap:9px;padding:4px 0;}
@@ -659,7 +659,7 @@ dialog::backdrop { background:rgb(0 0 0 / .28); }
 .pending-action-list button{display:flex;align-items:center;gap:10px;width:100%;min-height:42px;padding:9px 10px;border:1px solid var(--border);border-radius:var(--radius-control);background:var(--surface);text-align:left;font-size:13px;}
 .pending-action-list button:hover{background:var(--hover);}
 .pending-action-list button.danger{color:var(--color-danger);}
-.pending-inline-error{padding:10px 12px;border:1px solid var(--color-warning-border);border-radius:var(--radius-control);background:var(--hover);font-size:12px;color:var(--color-warning);}
+.pending-inline-error{padding:10px 12px;border:1px solid var(--color-warning-border);border-radius:var(--radius-card);background:var(--hover);font-size:12px;color:var(--color-warning);}
 .pending-search-row{display:flex;gap:8px;}
 .pending-search-row input,.pending-file-field input[type=text]{min-width:0;flex:1;border:1px solid var(--border);border-radius:6px;background:var(--surface);padding:8px 10px;}
 #pending-dialog .pending-candidate-list{grid-template-columns:repeat(auto-fill,minmax(96px,1fr));}
@@ -795,7 +795,7 @@ dialog::backdrop { background:rgb(0 0 0 / .28); }
 #search-form .toolbar{margin-bottom:0;}
 #advanced{flex:none;display:flex;align-items:center;gap:4px;white-space:nowrap;padding:0 9px;width:auto;}
 #advanced[aria-expanded=true]{background:var(--hover);font-weight:600;}
-#advanced-panel{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:12px;border:1px solid var(--border);border-radius:var(--radius-control);background:var(--surface);}
+#advanced-panel{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:12px;border:1px solid var(--border);border-radius:var(--radius-card);background:var(--surface);}
 #advanced-panel label{display:grid;gap:4px;font-size:12px;}
 #advanced-panel input{height:36px;padding:0 9px;min-width:0;width:100%;border:1px solid var(--border);border-radius:6px;background:var(--surface);color:var(--text);}
 #advanced-panel .advanced-footer{grid-column:1/-1;display:flex;justify-content:flex-end;}
@@ -2532,11 +2532,11 @@ SQLite / 文件资产
 2. **Pending 数量角标：** 顶栏待处理入口与管理菜单均显示当前 Pending 总数，0 隐藏，超过 99 显示 99+；不是未读数。处理成功、移除或失败后刷新。
 3. **Pending 动作来源：** 原型改为读取模拟 API 投影的 `item.actions`，不再在前端按 `kind` 推导动作；`dismiss` 也按返回动作决定是否显示。缩略图失败的唯一主要动作改为列表内直接执行，失败时才打开反馈详情。
 4. **窄屏本地筛选：** 手机端来源与首字母下拉并排，图标数量移至下一行，避免 320px 窄屏将三个控件挤在同一行；平板和手机预览补齐首字母下拉示意。
-5. **触屏目标：** 原型保留既有 44px 触屏样式；本轮复核不调整触控尺寸，也不修改 pointerdown/keydown 输入类型记录及 any-hover/any-pointer 判定。混合输入设备的输入层方案与触控目标覆盖范围另列开放事项。
+5. **触屏目标：** 补齐搜索提交、表单控件、筛选、上传方式、弹层按钮、主题/通知筛选等 44×44px 触控目标；来源开关保留紧凑轨道，但扩大实际点击区域。
 6. **移动端弹层：** 底部弹层统一保留上圆角、下边缘贴合视口，避免通用 dialog 规则覆盖底部弹层形态。
 7. **颜色对比度：** 浅色主题的次级文字、强调色和成功色适当加深；语义文本颜色按普通文本 4.5:1 最低对比度复核，并同步全部页面 SVG 参考色板。
 8. **认证原型：** 移除前端累计 10 次失败即锁定的演示逻辑，改为独立按钮模拟服务端 `login_rate_limited` 错误，避免暗示前端负责限速。
-9. **来源删除占位：** 非内置来源的删除入口明确标记为待定并禁用；明确删除不得级联删除图标或改变 Icon ID/稳定链接，但不模拟删除后 source_id 的处理或历史名称展示。
+9. **来源删除占位：** 非内置来源的删除入口明确标记为待定并禁用；不模拟删除、不暗示引用处理规则已经确定。
 
 ### 12.2 仍须保留为开放事项
 
@@ -2583,7 +2583,7 @@ Chrome 已检查 1440、1024、768、600、390、320px 下的浅色与深色布�
 
 ## 15. 定案前收口复审修正（第十五轮）
 
-- **视觉参数统一：** 将第 5.4 节原先的宽泛试验范围替换为独立 HTML 原型当前实际值，并与第 2.1、2.3 节统一：电脑/平板/手机网格列宽下限分别为 120/108/96px；普通卡片高度分别为 122/122/116px；预览区高度为 76/76/70px；网格间距为 12/10/8px。明确列宽为自动填充网格的最小值，不是固定宽度；回收站与重复检测卡片保留独立内容布局。
+- **视觉参数统一：** 将第 5.4 节原先的宽泛试验范围替换为独立 HTML 原型当前实际值，并与第 2.1、2.3 节统一：电脑/平板/手机网格列宽下限分别为 120/108/96px；普通卡片高度分别为 122/122/116px；预览区高度为 76/76/70px；网格间距为 12/10/8px。明确列宽为自动填充网格的最小值，不是固定宽度；回收站与重复检测卡片保留独立内容布局。该组尺寸为第十五轮当时的参数，已由第十六轮固定行布局修正覆盖；当前尺寸以第 5.4 节及第 16 节为准。
 - **无 Source 引用示例：** 将主页面原型中原先标注“本地上传”的卡片来源行隐藏；重复检测示例中同类对象也不再显示该标签。该修改只防止把输入方式误当来源名称，不决定无 Source 对象的正式分类、文案或筛选规则。
 - **Candidate 展示契约：** 明确 UI 所需的身份、origin、完整建议文件名、实际来源显示名称及可取得规格；Local Candidate 的 icon_id 仅供后端 Resolve 使用，前端只使用 candidate_id。该约束只定义展示所需信息，不规定新增 Schema 字段或提前冻结 API 字段名。
 - **原图缺失状态：** 区分已确定的待处理中心、回收站、重复检测详情状态，与尚未决定的主页面 active 卡片标识及操作可用性；不在原型主网格擅自增加新状态表现。
@@ -2591,3 +2591,31 @@ Chrome 已检查 1440、1024、768、600、390、320px 下的浅色与深色布�
 - **状态与验收记录：** 区分设计审阅完成、功能实施完成及正式冻结；保留来源删除、无来源分类、主页面缺失图标状态等开放事项。既有 Chrome 检查与定向流程检查只记为阶段性验证，不宣称完整矩阵已通过。
 
 本轮仅修改设计草案、独立 HTML 原型及重复检测专项报告；未修改正式 PRD、任务清单、AGENTS.md、正式模板/CSS/JS、API、Schema、数据库或业务代码。用户最终审阅及完整浏览器验收仍未完成，因此本轮不宣布 UI 冻结。
+
+## 16. 第十六轮修正与复核记录
+
+本轮根据最新 UI 草案、独立 HTML 原型、PRD v0.5 与 V1.13 决策记录进行交叉修正。仅修改本 UI 草案与独立 HTML 原型，不修改正式 PRD、Schema、API、后端业务代码、任务清单、AGENTS.md 或正式页面代码。
+
+### 16.1 已完成修正
+
+1. **Candidate 身份边界：** Local Candidate 对应的 icon_id 仅由后端在 Resolve 阶段使用；前端只持有并提交 candidate_id，不接收、展示或提交 icon_id。
+2. **Source 删除边界：** 明确删除不得级联删除图标，不得改变 Icon ID、稳定链接及资产生命周期；Source 禁用也不影响已保存图标可用性。删除后既有 source_id 引用、历史来源名称展示及筛选方式仍待决定，不擅自增加名称快照、软删除、历史表或决定外键行为。
+3. **卡片布局：** 普通卡片改为固定网格行，依次容纳预览、文件名和来源；无来源时仅隐藏来源文字并保留来源行占位，避免预览区域随来源是否存在而收缩。当前预览区高度为电脑/平板 71px、手机 65px；重复检测卡片独立使用 63px。
+4. **设计 Token：** 将遗留 7px 圆角按组件语义统一到 radius-control 或 radius-card；紧凑通知筛选控件改用 height-compact；本地已有标识改用 color-success，不再硬编码成功色。
+5. **文档同步：** Markdown 内嵌 HTML 与独立原型保持一致；第 5.4 节当前尺寸覆盖第十五轮历史记录中的旧尺寸。
+
+### 16.2 本轮明确暂缓
+
+- **触控尺寸：** 不调整现有 any-pointer: coarse 下的 44px 触控样式，不扩大或缩小任何触控目标。
+- **输入模式判定：** 不修改现有 pointerdown / keydown 输入类型记录，也不修改 any-hover / any-pointer CSS 判定。
+- **混合输入层：** 输入能力识别、当前输入方式识别、悬停交互及触控目标策略留待专项讨论；本轮不引入任何第三方库。
+
+### 16.3 静态检查与验收边界
+
+- 独立 HTML 与 Markdown 内嵌 HTML 完全一致。
+- HTML ID 无重复；CSS 花括号数量配平。
+- 旧 7px 圆角值已清理；color-success 与 height-compact 均有实际引用。
+- 触控尺寸 CSS、pointerdown / keydown 监听及 any-hover / any-pointer 规则保持原样。
+- 本轮调整了来源行的 class 与 aria 状态更新逻辑；尚未执行新的 JavaScript 语法解析，也未执行真实浏览器或 Playwright 验收。不得沿用上一轮检查结果宣称本轮 JS 已通过。
+- 本轮不宣布 UI 冻结；完整视口、主题、鼠标、键盘、触屏及弹层验收仍须在后续完成。
+
