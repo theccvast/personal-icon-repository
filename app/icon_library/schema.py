@@ -30,6 +30,8 @@ FRESH_SCHEMA_STATEMENTS = (
             CHECK (length(filename) > 0 AND filename NOT IN ('.', '..') AND instr(filename, '/') = 0),
         content_hash TEXT NOT NULL
             CHECK (length(content_hash) = 64 AND content_hash GLOB '{_HEX64}'),
+        source_id TEXT NOT NULL
+            REFERENCES source (source_id) ON DELETE RESTRICT ON UPDATE RESTRICT,
         source_url TEXT,
         status TEXT NOT NULL CHECK (status IN ('active', 'trashed')),
         file_status TEXT NOT NULL CHECK (file_status IN ('available', 'missing')),
@@ -41,6 +43,7 @@ FRESH_SCHEMA_STATEMENTS = (
     )
     """,
     "CREATE INDEX idx_icon_content_hash ON icon (content_hash)",
+    "CREATE INDEX idx_icon_source_id ON icon (source_id)",
     "CREATE INDEX idx_icon_trashed_at ON icon (trashed_at) WHERE status = 'trashed'",
     f"""
     CREATE TABLE local_publish_journal (

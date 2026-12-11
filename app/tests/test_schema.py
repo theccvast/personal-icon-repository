@@ -1,4 +1,4 @@
-"""A-001 / A-002：验证 PIR 2.0 正式 Fresh Schema v4。"""
+"""A-001 / A-002 / A-003：验证 PIR 2.0 正式 Fresh Schema v4。"""
 
 import logging
 import sqlite3
@@ -44,6 +44,29 @@ def test_fresh_schema_creates_2_0_tables(app_paths):
             "identity_key",
             "identity_locator",
         }
+        icon_columns = [
+            row["name"]
+            for row in conn.execute("PRAGMA table_info(icon)")
+        ]
+        assert icon_columns == [
+            "icon_id",
+            "filename",
+            "content_hash",
+            "source_id",
+            "source_url",
+            "status",
+            "file_status",
+            "trashed_at",
+        ]
+        foreign_keys = conn.execute("PRAGMA foreign_key_list(icon)").fetchall()
+        assert len(foreign_keys) == 1
+        assert foreign_keys[0]["table"] == "source"
+        assert foreign_keys[0]["from"] == "source_id"
+        assert foreign_keys[0]["to"] == "source_id"
+        assert foreign_keys[0]["on_delete"] == "RESTRICT"
+        assert foreign_keys[0]["on_update"] == "RESTRICT"
+        assert conn.execute("PRAGMA foreign_keys").fetchone()[0] == 1
+        assert conn.execute("PRAGMA foreign_key_check").fetchall() == []
     finally:
         conn.close()
 
