@@ -2620,3 +2620,126 @@ Chrome 已检查 1440、1024、768、600、390、320px 下的浅色与深色布�
 - 本轮调整了来源行的 class 与 aria 状态更新逻辑；尚未执行新的 JavaScript 语法解析，也未执行真实浏览器或 Playwright 验收。不得沿用上一轮检查结果宣称本轮 JS 已通过。
 - 本轮不宣布 UI 冻结；完整视口、主题、鼠标、键盘、触屏及弹层验收仍须在后续完成。
 
+## 17. 输入层设计方案（What Input v6）
+
+**状态：** 本节为输入层设计草案，待用户审阅；尚未冻结，尚未接入正式代码。仅定义输入识别与 UI 的职责边界，不修改触控目标尺寸，不改变既有页面功能范围。
+
+### 17.1 设计目标与边界
+
+1. **电脑端优先：** 大屏电脑是完整功能的主要使用环境，以鼠标为主要指针输入，同时完整支持键盘操作。
+2. **移动端轻量：** 手机与平板以浏览、搜索及简单管理为主，沿用已确认的触屏操作面板；不因检测到鼠标或触控板而自动开放桌面端功能。
+3. **混合输入兼容：** Windows 触屏笔记本、平板外接鼠标/触控板等设备可以在鼠标、触屏和键盘之间切换，不要求用户切换设备模式或刷新页面。
+4. **保持轻量：** 输入层只识别当前输入方式并向 UI 暴露状态；不负责业务逻辑、页面布局、设备型号识别或功能权限判断。
+
+响应式断点继续负责页面布局与移动端操作收纳；输入层不根据屏幕宽度推断输入方式，也不根据输入方式决定是否提供完整业务功能。
+
+### 17.2 组件选型
+
+采用 **What Input v6.0.2** 作为当前首选输入识别组件。
+
+- MIT License。
+- 原生 JavaScript，不依赖 React、Vue 或 UI 组件框架。
+- 提供 UMD 浏览器构建，可作为普通静态脚本加载；同时提供 ES Module 与 TypeScript 类型。
+- 支持 Chrome / Edge 90+、Firefox 90+、Safari 15+ 等常青浏览器。
+- 通过全局事件监听识别输入，并在 `<html>` 根元素上更新状态属性。
+
+What Input v6 的识别范围：
+
+- `pointerdown`：直接指针输入；Mouse 识别为 `mouse`，Touch 识别为 `touch`。
+- `keydown / keyup`：识别键盘输入。
+- `pointermove / wheel`：作为间接信号，将交互意图更新为 Mouse。
+- Pen 当前归类为 Touch；第一版不区分手写笔与手指。
+- 表单输入期间会缓冲键盘导致的 intent 变化，避免鼠标用户在输入框打字时，鼠标交互意图被错误切换。
+
+官方资料：
+- What Input：<https://github.com/ten1seven/what-input>
+- What Input v6 README 与兼容性：<https://github.com/ten1seven/what-input#compatibility>
+- MIT License：<https://github.com/ten1seven/what-input/blob/main/LICENSE>
+
+### 17.3 最小职责划分
+
+输入层仅由以下两种识别能力组成，不再引入 Detect It、React Aria 或其他设备识别库：
+
+| 层次 | 采用方式 | 负责内容 |
+|---|---|---|
+| 指针能力 | 浏览器原生 CSS Media Queries | 判断是否存在可悬停指针、精确指针或粗指针 |
+| 当前输入方式 | What Input v6 | 识别最近一次直接输入及当前交互意图 |
+| UI 交互 | PIR 现有组件与页面脚本 | 决定显示悬停操作栏、触屏操作面板或键盘焦点状态 |
+
+CSS 能力查询使用 `any-hover` 与 `any-pointer`，不使用单一 `hover` / `pointer` 或设备型号判断混合设备。混合设备上，`any-pointer: fine` 与 `any-pointer: coarse` 可以同时匹配；它们只表示存在相应能力，不代表用户此刻正在使用哪一种输入。
+
+### 17.4 What Input 状态使用约定
+
+第一版只使用两个核心状态：
+
+| 状态 | 含义 | PIR 用途 |
+|---|---|---|
+| `data-whatinput` | 最近一次直接输入方式 | JavaScript 在点击/激活事件中判断当前操作来自 Mouse、Touch 还是 Keyboard |
+| `data-whatintent` | 当前交互意图，包含鼠标移动、滚轮等间接信号 | CSS 控制悬停类交互是否出现 |
+
+JavaScript 需要读取直接输入方式时使用 `whatInput.ask()`；只有确实需要读取交互意图时才使用 `whatInput.ask('intent')`。
+
+以下状态不作为第一版业务判断依据：
+
+- `data-whathint` / `whatInput.ask('hint')`：它只根据主指针给出初始提示，不能准确代表混合设备的全部能力。例如 iPad 外接触控板仍可能提示 Touch，触屏笔记本也可能提示 Mouse。
+- `data-whatelement`、`data-whatclasses`：当前 UI 没有必要使用，不增加依赖。
+- 不额外建立 PIR 自有的输入状态 Store、事件总线或重复的全局监听器。
+
+What Input 默认通过 sessionStorage 在同一浏览器会话的页面导航间保留输入/意图状态。当前 Flask + Jinja 多页面结构保留该默认行为；不额外引入 localStorage 或服务端持久化。
+
+### 17.5 交互规则
+
+| 使用方式 | 识别与表现 |
+|---|---|
+| 电脑鼠标 | 当设备存在可悬停的精确指针，且当前 intent 为 Mouse 时，卡片悬停显示快捷操作栏；离开卡片后隐藏 |
+| 键盘 | 使用 `:focus-visible` / `:focus-within` 显示相同操作入口；Tab、Enter、Space、Escape 等键盘行为独立可用，不依赖鼠标状态 |
+| 手机/平板触屏 | 点击卡片打开现有共用操作面板；不要求先出现悬停操作栏 |
+| 混合输入设备 | 鼠标移动后允许悬停操作；手指触碰后按触屏方式操作；键盘聚焦仍然有效。输入方式变化不要求刷新页面 |
+| 初始/未知状态 | 不预设设备类型；不显示依赖悬停的专属入口，卡片仍保留可点击/可聚焦的通用操作入口 |
+
+补充约束：
+
+1. 悬停操作必须同时满足指针能力与当前输入意图：`@media (any-hover: hover) and (any-pointer: fine)`，并由根元素的 `data-whatintent="mouse"` 限定当前鼠标意图。
+2. 键盘焦点规则独立于上述媒体查询，不能因为当前 intent 不是 Mouse 就隐藏键盘操作入口或焦点样式。
+3. 触屏操作面板始终是触屏操作入口；不能因为设备同时具有鼠标能力，就删除或禁用触屏入口。
+4. 移动端简化功能范围由既有页面/响应式设计决定，What Input 只负责识别输入，不负责将移动端切换成完整桌面功能。
+5. 当前触控尺寸、44px 样式及其覆盖范围仍按用户要求暂缓，本节不作调整。
+
+建议的悬停规则示意（仅为设计表达，尚未接入代码）：
+
+```css
+@media (any-hover: hover) and (any-pointer: fine) {
+  :root[data-whatintent="mouse"] .icon-card:hover .card-actions {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+  }
+}
+```
+
+### 17.6 与现有 PIR 代码的接入边界
+
+现有项目继续沿用 Flask + Jinja + 原生 HTML / CSS / JavaScript，不增加前端构建链或 UI 框架。
+
+拟采用以下接入方式，待本节确认后再实施：
+
+1. 将 What Input v6.0.2 的 UMD 浏览器构建作为本地静态依赖，建议放入 `static/vendor/what-input/`，同时保留 MIT License；不依赖运行时 CDN。
+2. 在 `templates/base.html` 中、现有公共 `app.js` 之前加载 What Input，使全站页面共用同一输入识别实例。
+3. `static/css/app.css` 只在悬停专属规则上增加 `data-whatintent="mouse"` 限定；保留现有 `any-hover`、`any-pointer` 与键盘 `:focus-visible` 规则。
+4. 页面 JavaScript 直接使用 `whatInput.ask()` 读取当前直接输入方式；不再自行注册重复的 `pointerdown` / `keydown` 全局监听器。
+5. 原型当前通过 `inputType` 区分触屏与非触屏卡片入口。正式接入时由 What Input 的直接输入状态替代；Touch 继续打开共用操作面板，Mouse / Keyboard 保留现有非触屏分支。初始或无法识别时回退到通用操作面板，不猜测设备类型。
+6. 不修改业务 API、Schema、后端服务、页面功能范围及数据规则。
+
+### 17.7 验收要求
+
+- **桌面鼠标：** 鼠标移动到卡片时显示快捷操作栏，离开后隐藏；鼠标点击仍执行既有操作。
+- **键盘：** Tab 可聚焦卡片及快捷操作；Enter / Space 可激活；焦点样式不依赖 Mouse intent。
+- **移动触屏：** 点击卡片打开共用操作面板；不存在必须悬停才能访问的操作。
+- **混合输入：** Windows 触屏笔记本可在鼠标悬停、手指触碰、键盘聚焦之间直接切换；触屏操作不会被残留的 hover 状态遮挡。
+- **表单：** 鼠标用户在搜索框等表单控件中输入文字时，不因键盘输入导致 Mouse intent 不必要地闪烁切换。
+- **页面导航：** Flask 页面跳转后输入状态按 What Input 默认会话策略正常延续。
+- **异常/初始状态：** 即使输入状态为 initial，仍可通过卡片主体、键盘焦点或触屏操作入口访问功能。
+- **回归边界：** 不改变触控目标尺寸，不改变移动端功能范围，不影响现有弹层、焦点恢复及业务操作。
+
+本节确认后，才进入依赖接入与交互验收；本节本身不代表组件已经安装或功能已经实现。
+
