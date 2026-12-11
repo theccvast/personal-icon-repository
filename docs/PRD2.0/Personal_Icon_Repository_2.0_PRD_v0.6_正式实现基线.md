@@ -2439,6 +2439,14 @@ Provider Configuration
 - Upload 的 provider_type 为空，不需要 Provider Configuration；
 - Git / API / Resolver 通过对应 Provider 执行 Search / Browse / Fetch。
 
+Provider 身份键遵循以下来源语义：
+
+- Git：规范化 repository_url + branch/ref；search_dirs 是可变搜索范围，不参与身份键；
+- API：Provider 声明的稳定服务 / Catalog 身份；固定单一 Catalog 的 Provider 可使用其稳定 Provider 身份；
+- Resolver：规范化 Resolver 端点作为来源定位身份；不得将既有 Source ID 静默改指向另一个解析服务。
+
+相同 identity_key 重新添加时，恢复原 Source ID 和原 Source.name，再建立新的运行配置；不同 identity_key 创建新的 Source ID。更改来源名称不改变身份。
+
 Provider 自己负责：
 
 - 运行配置字段；
