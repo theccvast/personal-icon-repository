@@ -93,11 +93,43 @@ FRESH_SCHEMA_STATEMENTS = (
     CREATE TABLE source (
         source_id TEXT PRIMARY KEY CHECK (source_id GLOB 'S_{_HEX8}'),
         name TEXT NOT NULL CHECK (length(name) > 0),
-        source_type TEXT NOT NULL CHECK (source_type IN ('git', 'api', 'resolver')),
-        provider_type TEXT NOT NULL CHECK (length(provider_type) > 0),
-        enabled INTEGER NOT NULL DEFAULT 1 CHECK (enabled IN (0, 1)),
+        source_type TEXT NOT NULL CHECK (source_type IN ('upload', 'git', 'api', 'resolver')),
+        provider_type TEXT CHECK (provider_type IS NULL OR length(provider_type) > 0),
+        enabled INTEGER DEFAULT 1 CHECK (enabled IS NULL OR enabled IN (0, 1)),
         builtin INTEGER NOT NULL DEFAULT 0 CHECK (builtin IN (0, 1)),
-        config TEXT NOT NULL DEFAULT '{{}}'
+        config TEXT DEFAULT '{{}}',
+        identity_key TEXT NOT NULL UNIQUE CHECK (length(trim(identity_key)) > 0),
+        identity_locator TEXT NOT NULL CHECK (
+            CASE
+                WHEN json_valid(identity_locator) THEN json_type(identity_locator) = 'object'
+                ELSE 0
+            END
+        ),
+        CHECK (
+            (
+                source_type = 'upload'
+                AND provider_type IS NULL
+                AND enabled IS NULL
+                AND config IS NULL
+                AND builtin = 1
+            )
+            OR
+            (
+                source_type IN ('git', 'api', 'resolver')
+                AND provider_type IS NOT NULL
+                AND length(provider_type) > 0
+                AND enabled IS NOT NULL
+                AND config IS NOT NULL
+            )
+            OR
+            (
+                source_type IN ('git', 'api', 'resolver')
+                AND provider_type IS NOT NULL
+                AND length(provider_type) > 0
+                AND enabled IS NULL
+                AND config IS NULL
+            )
+        )
     )
     """,
     """

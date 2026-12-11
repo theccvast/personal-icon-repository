@@ -1,4 +1,4 @@
-"""A-001：验证 PIR 2.0 正式 Fresh Schema v4 与旧开发期数据库拒绝。"""
+"""A-001 / A-002：验证 PIR 2.0 正式 Fresh Schema v4。"""
 
 import logging
 import sqlite3
@@ -29,6 +29,21 @@ def test_fresh_schema_creates_2_0_tables(app_paths):
         assert not tables & {"library", "icon_location", "sync_record", "sync_publish_journal"}
         assert schema.SCHEMA_VERSION == 4
         assert conn.execute("PRAGMA user_version").fetchone()[0] == 4
+        source_columns = {
+            row["name"]
+            for row in conn.execute("PRAGMA table_info(source)")
+        }
+        assert source_columns == {
+            "source_id",
+            "name",
+            "source_type",
+            "provider_type",
+            "enabled",
+            "builtin",
+            "config",
+            "identity_key",
+            "identity_locator",
+        }
     finally:
         conn.close()
 
