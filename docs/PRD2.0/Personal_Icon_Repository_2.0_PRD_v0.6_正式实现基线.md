@@ -2643,12 +2643,12 @@ variant / variants / light / dark
 
 禁止全局扫 `name / url` 后凭字段名猜语义。
 
-## 6 创建与编辑边界【冻结】
+## 6 创建、身份匹配与编辑边界【冻结】
 
-Add Source：
+Add Git Source：
 
 ```text
-识别仓库
+识别并规范化仓库
 ↓
 识别默认分支
 ↓
@@ -2656,25 +2656,29 @@ Add Source：
 ↓
 用户选择 search_dirs
 ↓
-完成配置后正式创建 Source
+形成 Git identity_key
+↓
+查询 Source Registry
+↓
+相同身份 → 恢复原 Source ID
+不同身份 → 创建新 Source ID
 ```
 
-创建后可编辑：
+Git 身份沿用现有不可变规则：
 
 ```text
-enabled
-search_dirs
+repository_url + branch / ref
 ```
 
 `search_dirs`：
 
-- 可以增加；
-- 可以移除；
+- 可以增加或移除；
 - 第一版仍限根目录一级子目录；
+- 属于可变搜索范围，不参与 identity_key；
 - 影响未来 Search；
 - 不影响已经保存的 Local Icon。
 
-核心身份不自由编辑：
+核心身份字段不可原地改为另一个来源：
 
 ```text
 repository_url
@@ -2683,38 +2687,52 @@ source_type
 provider identity
 ```
 
-需要换仓库：
+需要更换仓库或 branch/ref 时，建立新的 Source Identity；旧身份保留，已有图标继续引用旧 Source ID。移除旧配置不销毁旧身份。
 
-```text
-删除旧 Source
-→ 新建
-```
+## 7 builtin 与来源配置移除【冻结】
 
-## 7 builtin【冻结】
+Upload：
 
 ```text
 builtin = true
-→ 不允许删除
-→ 可以 enabled / disabled
+固定 source_id
+不可删除
+不可禁用
+无 Provider Configuration
+```
 
+现有内置 Git / API / Resolver：
+
+```text
+builtin = true
+Source Identity 保留
+沿用现有不可删除约束
+可按既有规则 enabled / disabled
+```
+
+普通用户配置的远端来源：
+
+```text
 builtin = false
-→ 用户可以删除
-→ 可以 enabled / disabled
+允许移除 Provider Configuration
+Source Identity 不删除
 ```
 
 禁用：
 
 ```text
-= 暂时不参加 Search
+= 保留运行配置，但暂时不参加 Search / Browse
 ```
 
-删除：
+移除配置：
 
 ```text
-= 移除 Source 配置
+= 删除该来源的运行配置
+= 保留 Source Identity、Source ID、名称和身份定位
+= 不再参加 Search / Browse
 ```
 
-两者不同。
+重新添加相同来源时，按 identity_key 恢复原 Source ID；不同身份创建新 Source ID。来源名称保留，改名通过独立操作完成。
 
 ---
 
