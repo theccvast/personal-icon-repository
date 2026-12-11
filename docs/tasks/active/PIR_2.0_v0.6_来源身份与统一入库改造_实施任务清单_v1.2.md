@@ -1,6 +1,6 @@
 # PIR 2.0 v0.6 来源身份与统一入库改造实施任务清单 v1.2
 
-> **版本状态：** 待实施；本清单是本轮正式执行版本。
+> **版本状态：** 执行中；A-001～A-004 已完成，下一项为 B-001。
 >
 > **替代关系：** v1.2 取代 v1.1 作为后续实施依据。v1.1 保留为历史审查稿，不覆盖、不删除。
 >
@@ -15,6 +15,8 @@
 > **代码基线：** dev 分支当前代码。文档中的历史提交 SHA 仅用于记录编写时的参考状态；每次实施前必须重新查询当前 HEAD 并复核工作树，不得将固定 SHA 当作长期代码基线。
 >
 > **基线测试：** 2026-12-11 GitHub Actions 全量 pytest：502 passed，19.77s。
+
+> **当前阶段测试状态：** A-001～A-004 的代码任务均已完成并提交；最近一次全量 CI 为 404 passed / 136 failed。失败集合与 A-003 相同，主要是 A-002 后尚未接入的新 Source 必填身份字段，以及 A-003 后尚未接入的 Icon.source_id 写入路径。该状态是已知的阶段性集成缺口，不代表全量回归通过；后续 B / D 阶段完成后必须恢复全量测试。
 >
 > **本清单性质：** 精确实施任务，不修改 PRD / V1.14 的产品规则；任务勾选必须以代码、测试和验收证据为准。
 
@@ -230,7 +232,13 @@ Candidate ID、source_url、域名、文件名、MIME 和前端提交参数均�
 
 ## 3. Phase A — Schema v4 与 Source Identity 数据模型
 
+**阶段状态：** 已完成（A-001～A-004 均已按各自范围实现并提交；全量回归仍有明确的下游集成缺口，不能标记为整体回归通过）。
+
 ### A-001 升级正式 Fresh Schema 到 v4
+
+**执行状态：** 已完成。  
+**提交：** [b6d0fb79](https://github.com/theccvast/personal-icon-repository/commit/b6d0fb79aba13ae7fb44276abce7c1b61736e406)。  
+**CI：** [Run 48822365414](https://github.com/theccvast/personal-icon-repository/actions/runs/48822365414) — 502 passed，成功。
 
 **涉及文件：**
 - app/icon_library/schema.py
@@ -261,6 +269,10 @@ Candidate ID、source_url、域名、文件名、MIME 和前端提交参数均�
 
 ### A-002 重建 source 表字段和约束
 
+**执行状态：** 已完成（Source Schema 字段与约束）。  
+**提交：** [d54de003](https://github.com/theccvast/personal-icon-repository/commit/d54de003078bcda3dfd30a27e09bc71070ae0d1f)。  
+**CI：** [Run 48823807202](https://github.com/theccvast/personal-icon-repository/actions/runs/48823807202) — 496 passed / 33 failed；失败均来自旧 Source Store INSERT 尚未写入 identity_key / identity_locator，属于后续 B-001 接线缺口。Schema 专项测试通过。
+
 **涉及文件：**
 - app/icon_library/schema.py
 - app/tests/test_source.py
@@ -287,6 +299,10 @@ Candidate ID、source_url、域名、文件名、MIME 和前端提交参数均�
 
 ### A-003 增加 icon.source_id 外键和索引
 
+**执行状态：** 已完成（Icon.source_id 外键、索引及八字段约束）。  
+**提交：** [f64d578a](https://github.com/theccvast/personal-icon-repository/commit/f64d578a9b880857b311780d8c9a1fa22ec62d22)。  
+**CI：** [Run 48825601267](https://github.com/theccvast/personal-icon-repository/actions/runs/48825601267) — 400 passed / 136 failed；失败来自旧 Source Store / Publish 写入路径尚未提供新必填字段。新增 Icon 外键专项测试通过。
+
 **涉及文件：**
 - app/icon_library/schema.py
 - app/icon_library/db.py
@@ -311,6 +327,10 @@ Candidate ID、source_url、域名、文件名、MIME 和前端提交参数均�
 - PRD 八字段没有额外扩张。
 
 ### A-004 固定 Upload Source ID
+
+**执行状态：** 已完成（固定 Upload Source ID 与随机生成排除规则）。  
+**提交：** [23eaa762](https://github.com/theccvast/personal-icon-repository/commit/23eaa762cf606e81458dd0633a688b8117a27ab2)。  
+**CI：** [Run 48826926678](https://github.com/theccvast/personal-icon-repository/actions/runs/48826926678) — 404 passed / 136 failed；与 A-003 的 136 项失败集合完全一致，没有新增失败；A-004 新增的 4 项测试通过。
 
 **涉及文件：**
 - app/icon_library/ids.py
