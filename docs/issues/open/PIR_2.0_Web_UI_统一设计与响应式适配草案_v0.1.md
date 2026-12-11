@@ -237,16 +237,16 @@
 
 - 三种状态复用相同网格、图标卡片、详情和现有操作面板；不是三套 Search Engine。来源筛选仅过滤已经保存的图标，不触发远端 Browse 或 Search。Source Browse 仍从来源管理进入，仅真实可枚举 Provider 有入口，沿用 6.1 节返回来源管理的导航；正式保存成功后返回本地仓库。Search 模式不展示本地筛选，来源直接浏览不提供普通/高级搜索或本地筛选。
 - 普通搜索接受 raw_input（名称、域名、URL 等），不在 UI 推断语义。高级按钮位于搜索提交按钮左侧；在同页展开/收起四字段表单，不再使用旧弹窗。name、domain、keywords、description 均可单独填写，空字段不参与；keywords 按用户输入分隔为数组（原型采用空格、英文及中文逗号，具体输入解析属于接线细节）。普通与高级输入分别保留；展开时普通输入不参与提交，收起恢复普通输入。切换、编辑或清空条件不自动请求，也不改变当前已提交结果；仅有效非空表单明确提交或 Enter 发起 Search。不新增格式、来源、颜色、精度或排序条件。
-- 本地列表按 Source ID 筛选，以 Source.name 为显示名称；首字母为完整文件名 A–Z、不区分大小写。两条件同时生效，变化时回到第一页，电脑展示 A–Z，平板/手机下拉收纳；本地总数来自真实列表 API。无匹配显示空状态和清除筛选；来源删除后的引用及无配置来源分类按用户要求继续待定，不以 URL 域名替代身份。非 A–Z 文件名仍可通过全部浏览，不在本轮增加新分类。
+- 本地列表按 Source ID 筛选，以 Source Registry 当前 Source.name 为显示名称；筛选数据来自 Source Identity Registry，而不是仅来自当前启用的 Provider Configuration。若某来源配置已移除但仍被正式图标引用，该来源身份和名称仍可用于筛选与卡片展示；来源暂时不可检索不影响已保存图标。首字母为完整文件名 A–Z、不区分大小写。两条件同时生效，变化时回到第一页，电脑展示 A–Z，平板/手机下拉收纳；本地总数来自真实列表 API。无匹配显示空状态和清除筛选；不通过 URL 域名推测来源。非 A–Z 文件名仍可通过全部浏览，不在本轮增加新分类。
 - 统一 Search 使用 POST /api/search；Simple 传 raw_input，Advanced 传 origin=advanced 与已填写四字段。返回 group_id、items、position、total；按 items 实际成功物化数量显示“已显示 N 个结果”，不将候选名单 total 误作最终可显示总数。加载更多使用 POST /api/search/next 的 group_id 和上次实际 position，position 达到 total 时结束；保持同一排序，不按 Local/Remote/Source 分区，不由 UI 二次排序。首批/后续 target 为 UI 性能参数，受现有 API 1–50 限制，管理端不受插件 10 个/页产品限制。
 - 首批加载反馈、无结果、整体错误、候选组失效分别展示；继续加载时保留既有结果并禁用重复加载，后续请求失败可重试该批，组失效则停止旧候选操作，以最后提交的条件重新搜索。来源局部失败及远程候选物化失败静默淘汰、自动补位，不显示来源报告、失败卡或“可能不完整”，不进入 Pending/Notification。不降低过滤规则凑数。
 - 新 Search 使用 supersede_group_id 替换旧组；返回仓库/放弃选择流程通过 /api/search/cancel 关闭组，恢复原本地来源、首字母、页码与浏览位置。成功保存遵循 5.7.3 关闭组并返回仓库，禁止继续操作失效候选。对迟到响应按当前请求身份丢弃，必要时释放被放弃的后端候选组，不新增持久化搜索会话。
-- 详情、保存及文件名冲突复用 5.7 节；仅搜索中本地已有卡片带标识，远程未保存无稳定链接。候选卡片展示真实完整文件名，远程 slug 应按物化真实格式形成建议文件名，不猜测来源名或规格。
-- 候选展示数据契约（设计层，不指定新增 Schema 字段或 API 字段名）：前端需要后端提供 Candidate 身份、Local/Remote origin、完整建议文件名（含扩展名）、真实来源显示名称（来源信息存在时）、真实格式，以及可取得的尺寸/文件大小；Local Candidate 对应的 Icon ID 仅由后端在 Resolve 阶段使用；前端只持有并提交 candidate_id，不展示、不接收或提交 icon_id。远程 slug 缺少扩展名时，由后端依据物化并验证后的真实格式形成建议文件名。前端不得从 URL/主机名猜 Source.name、从 MIME 猜测扩展名，或用显示名称代替 Candidate 身份。
+- 详情、保存及文件名冲突复用 5.7 节；仅搜索中本地已有卡片带小型已保存标识，远程临时候选无稳定链接。候选卡片的可见信息仅为图标预览、完整文件名、来源名称三项；candidate_id 由前端内部持有并在选择时提交，不展示给用户。source_id、icon_id、fetch_locator 不交给前端。远程 slug 应按物化真实格式形成建议文件名，来源名称由后端按实际候选来源提供，不从 URL 或文件名推断。
+- Candidate 展示契约：前端持有 candidate_id、thumbnail、display_name、source_name 及必要的 Local/Remote 行为属性；candidate_id 仅为内部选择凭证，不展示。卡片只可见图标预览、完整建议文件名和来源名称。source_id、icon_id、fetch_locator 不向前端暴露。规格信息仅在既有详情需要时按需提供，不增加到默认卡片。Local Candidate 的来源名称由 icon.source_id 查询 Source Registry；Remote Candidate 的来源名称由 PIR 根据实际来源上下文投影。前端不得从 URL/主机名猜 Source.name、从 MIME 猜测扩展名，或用显示名称代替 Candidate 身份。
 
-**实现缺口（仅记录，不施工）：** 当前 icons.js 仍以本地 q 模拟搜索；高级字段、真实候选分页、取消/替换组及迟到响应接入待完成；keywords 须提交数组而非字符串。/api/icons 的 source 仍按 source_url 匹配主机、upload 特殊值也属于待确认的无来源分类，须按 V1.13 改为实际 source_id；候选响应缺来源名称/引用投影，部分 API display_name 为无扩展名 slug；Local Candidate 对应的 existing icon_id 由后端在 Resolve 阶段使用，不属于前端 Candidate 展示投影。Source Browse 现有 API 仅返回 Raw Result，须复用候选物化及保存链路，不直接将 Raw Result 伪装成可保存卡片。
+**实现缺口（仅记录，不施工）：** 当前 icons.js 仍以本地 q 模拟搜索；高级字段、真实候选分页、取消/替换组及迟到响应接入待完成；keywords 须提交数组而非字符串。/api/icons 的 source 仍按 source_url 主机匹配，正式实现须改为直接读取 icon.source_id；Upload 需要作为固定 Source Identity 初始化，正式图标不得出现空 source_id。候选响应需投影 source_name，但不得向前端暴露 source_id；部分 API display_name 为无扩展名 slug，须按物化后的真实格式形成建议文件名。Local Candidate 对应的 existing icon_id 仍只由后端在 Resolve 阶段使用。Source Browse 现有 API 仅返回 Raw Result，须复用候选物化及保存链路，不直接将 Raw Result 伪装成可保存卡片。
 
-原型已将高级弹窗替换为同页展开；可体验独立输入、来源 ID 和 A–Z 筛选、本地分页、搜索分批加载、返回与恢复本地状态、来源浏览及标注为演示的错误/过期状态。候选名称、顺序、position、加载等待与结果均为内存示例，不执行真实 Search、Provider Fetch、Materialization 或 API；具体批次大小不是正式业务规则。来源删除/无来源分类、实际三端浏览器验收及最终视觉冻结仍待完成。
+原型已将高级弹窗替换为同页展开；可体验独立输入、来源 ID 和 A–Z 筛选、本地分页、搜索分批加载、返回与恢复本地状态、来源浏览及标注为演示的错误/过期状态。候选名称、顺序、position、加载等待与结果均为内存示例，不执行真实 Search、Provider Fetch、Materialization 或 API；具体批次大小不是正式业务规则。原型中的来源删除禁用按钮和未展示 Upload 内置来源仍是旧示意，需后续按 V1.14 同步；实际三端浏览器验收及最终视觉冻结仍待完成。
 
 
 ## 5. 图标卡片
