@@ -224,7 +224,7 @@
 
 ### 4.2 搜索与筛选专题【已认可方向】
 
-依据正式 [PRD v0.5](../../PRD2.0/Personal_Icon_Repository_2.0_PRD_v0.5_正式实现基线.md) 的 Search 输入模型、Local Search、Source Browse、Candidate Materialization 与分页、选择及保存，以及 [v0.33](../../PRD2.0/决策记录/Personal_Icon_Repository_2.0_决策记录_v0.33.md)、[v0.36](../../PRD2.0/决策记录/Personal_Icon_Repository_2.0_决策记录_v0.36.md)、[V1.06](../../PRD2.0/决策记录/决策记录_V1.06.md)、[V1.07](../../PRD2.0/决策记录/决策记录_V1.07.md)、[V1.11](../../PRD2.0/决策记录/决策记录_V1.11.md)、[V1.13](../../PRD2.0/决策记录/决策记录_V1.13.md)。
+依据正式 [PRD v0.6](../../PRD2.0/Personal_Icon_Repository_2.0_PRD_v0.6_正式实现基线.md) 的 Search 输入模型、Local Search、Source Browse、Candidate Materialization 与分页、选择及保存，以及 [v0.33](../../PRD2.0/决策记录/Personal_Icon_Repository_2.0_决策记录_v0.33.md)、[v0.36](../../PRD2.0/决策记录/Personal_Icon_Repository_2.0_决策记录_v0.36.md)、[V1.06](../../PRD2.0/决策记录/决策记录_V1.06.md)、[V1.07](../../PRD2.0/决策记录/决策记录_V1.07.md)、[V1.11](../../PRD2.0/决策记录/决策记录_V1.11.md)、[V1.14](../../PRD2.0/决策记录/决策记录_V1.14.md)。
 
 ![普通/高级搜索与候选加载视觉参考](PIR_Web_UI_原型/搜索与筛选预览.svg)
 
