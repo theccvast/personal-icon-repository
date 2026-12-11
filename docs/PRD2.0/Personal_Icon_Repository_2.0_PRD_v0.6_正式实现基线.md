@@ -3601,13 +3601,13 @@ Local Section
 Remote Section
 ```
 
-Candidate Card 可以显示：
+Candidate 内部保留：
 
 ```text
 origin = local | remote
 ```
 
-作为 Badge / 属性。
+用于后端 Resolve 与前端行为判断。卡片不额外展示 Local / Remote 文字标签；Local Candidate 沿用既有“已保存”小标识。
 
 ---
 
@@ -3662,33 +3662,40 @@ RAM + temp file
 
 ## 3 前端投影【冻结】
 
-Remote Candidate 物化后，UI 默认可获得：
+Candidate 交互数据必须包含：
 
 ```text
 candidate_id
-display_name
 thumbnail
-format
-width
-height
-file_size
+display_name
+source_name
 origin
 ```
 
-`width / height`：
+其中：
 
-```text
-只有真实能取得时返回
-```
+- `candidate_id` 是前端内部持有并提交的临时选择凭证，不向用户展示；
+- `thumbnail` 用于图标预览；
+- `display_name` 是完整建议文件名，包含扩展名；
+- `source_name` 是 PIR 后端提供的真实来源显示名称；
+- `origin` 供前端区分 Local / Remote 行为，不作为额外来源标签；
+- 不向前端提供 source_id、icon_id 或 fetch_locator。
 
-不伪造。
+Candidate 卡片默认只显示三项：图标预览、完整文件名、来源名称。格式、尺寸、文件大小不作为卡片常驻信息；既有详情按需展示规则保持。
 
-完整原文件不默认下发浏览器。
+来源名称由后端根据候选实际来源上下文投影，不由前端从 URL / 主机名 / 文件名推断。
 
 Local Candidate：
 
 ```text
 → 复用正式 Local Asset / Thumbnail
+→ source_name 通过正式 icon.source_id 查询
+```
+
+Remote Candidate：
+
+```text
+→ 读取候选实际 Source Identity 的当前 name
 ```
 
 ## 4 Initialization Response 与 Materialization【修订后最终规则】
