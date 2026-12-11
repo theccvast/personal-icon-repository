@@ -106,6 +106,7 @@ h1 { font-size:19px; margin:0 0 12px; font-weight:600; }
 .filename,.source { display:block; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .filename { font-size:13px; font-weight:500; line-height:18px; }
 .source { font-size:11px; color:var(--muted); line-height:15px; }
+.source[hidden] { display:none; }
 .card-actions { position:absolute; display:flex; justify-content:space-evenly; align-items:center; gap:2px; left:8px; right:8px; top:54px; height:30px; border-radius:6px; background:var(--hover); opacity:0; visibility:hidden; pointer-events:none; }
 .card-actions button { display:grid; place-items:center; min-width:30px; height:28px; padding:0; border:0; border-radius:4px; background:transparent; }
 .card-actions button:hover { background:var(--surface); }
@@ -637,7 +638,7 @@ dialog { border-radius:var(--radius-dialog); box-shadow:var(--shadow-dialog); ma
     <button class="card-body" type="button" aria-label="查看 homepage.svg" aria-haspopup="dialog">
       <span class="icon-preview"><svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#6687a8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 10h18M10 10v11"/></svg></span>
       <span class="filename" title="homepage.svg">homepage.svg</span>
-      <span class="source" title="本地上传">本地上传</span>
+      <span class="source" hidden></span>
     </button>
     <div class="card-actions" role="group" aria-label="homepage.svg 快捷操作">
       <button type="button" data-action="copy" title="复制链接" aria-label="复制链接"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a4 4 0 0 0 6 .5l3-3a4 4 0 0 0-6-6l-1.5 1.5M14 11a4 4 0 0 0-6-.5l-3 3a4 4 0 0 0 6 6l1.5-1.5"/></svg></button>
@@ -1618,7 +1619,7 @@ function renderIntegrityResult(){
  footer.replaceChildren(makeButton("关闭",()=>integrityDialog.close()),makeButton("前往待处理中心",()=>{integrityDialog.close();showPendingPage();},true));
 }
 function duplicateDemoSeed(){
- const groups=[{base:"0",hash:"a84c"+"0".repeat(56)+"9f20",copies:[["docker-blue.svg","HD-Icons",false],["docker-original.svg","本地上传",false]]},{base:"1",hash:"6db2"+"0".repeat(56)+"4e81",copies:[["github-duplicate.png","本地上传",true]]}];
+ const groups=[{base:"0",hash:"a84c"+"0".repeat(56)+"9f20",copies:[["docker-blue.svg","HD-Icons",false],["docker-original.svg",null,false]]},{base:"1",hash:"6db2"+"0".repeat(56)+"4e81",copies:[["github-duplicate.png",null,true]]}];
  groups.forEach((group,g)=>{
   const base=cards.find(c=>c.dataset.index===group.base);if(!base)return;
   base.dataset.demoHash=group.hash;demoAsset(base).hash=group.hash;
