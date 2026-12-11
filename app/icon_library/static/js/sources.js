@@ -15,9 +15,18 @@
   const resolverResponseType = document.getElementById("resolver-response-type");
   const createResolverBtn = document.getElementById("create-resolver-btn");
   let preflight = null;
+  let preflightInput = null;
   let sources = [];
 
   function escapeHtml(v) { return String(v == null ? "" : v).replace(/[&<>"']/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;" }[c])); }
+
+  url.addEventListener("input", () => {
+    if (preflight && url.value.trim() !== preflightInput) {
+      preflight = null;
+      preflightInput = null;
+      preflightResult.hidden = true;
+    }
+  });
 
   async function load() {
     const data = await api("/api/sources");
@@ -106,18 +115,31 @@
   });
 
   preflightBtn.addEventListener("click", async () => {
+    const repositoryUrl = url.value.trim();
+    preflight = null;
+    preflightInput = null;
+    preflightResult.hidden = true;
     try {
-      preflight = await api("/api/sources/preflight", { method: "POST", body: JSON.stringify({ repository_url: url.value.trim() }) });
-      branchSpan.textContent = preflight.default_branch || "";
+      preflight = await api("/api/sources/preflight", { method: "POST", body: JSON.stringify({ repository_url: repositoryUrl }) });
+      if (!preflight.default_branch) throw new Error("GitHub 未返回默认分支，请稍后重试");
+      preflightInput = repositoryUrl;
+      branchSpan.textContent = preflight.default_branch;
       dirsBox.innerHTML = (preflight.top_level_dirs || []).map((d) => `<label><input type="checkbox" value="${escapeHtml(d)}"> ${escapeHtml(d)}</label>`).join("");
       preflightResult.hidden = false;
-    } catch (error) { toast(error.message || "预检失败", "error"); }
+    } catch (error) {
+      preflight = null;
+      preflightInput = null;
+      toast(error.message || "预检失败", "error");
+    }
   });
 
   createBtn.addEventListener("click", async () => {
-    if (!preflight) return;
+    if (!preflight || !preflight.default_branch || url.value.trim() !== preflightInput) {
+      toast("请重新执行预检，确认仓库及默认分支", "error");
+      return;
+    }
     const dirs = Array.from(dirsBox.querySelectorAll("input:checked")).map((i) => i.value);
-    const name = (url.value.trim().split("/").pop() || "source").replace(/\.git$/, "");
+    const name = (preflight.repository_url.split("/").pop() || "source").replace(/\.git$/, "");
     await api("/api/sources", {
       method: "POST",
       body: JSON.stringify({
@@ -127,7 +149,9 @@
         config: { repository_url: preflight.repository_url, branch: preflight.default_branch, search_dirs: dirs },
       }),
     });
-    toast("来源已创建");
+    toast("来源已保存");
+    preflight = null;
+    preflightInput = null;
     preflightResult.hidden = true;
     url.value = "";
     load();

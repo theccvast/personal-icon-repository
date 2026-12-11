@@ -97,9 +97,6 @@ class GitHubProvider:
     # L-003：repository_url / branch 属于 Source 核心身份，更新 config 时不可原地修改。
     immutable_config_keys = frozenset({"repository_url", "branch"})
 
-    def __init__(self):
-        self._default_branch_cache: dict[tuple[str, str], str] = {}
-
     def validate_config(self, config):
         config = config or {}
         repository_url = config.get("repository_url") or ""
@@ -107,24 +104,38 @@ class GitHubProvider:
             normalized = normalize_git_url(repository_url)
         except GitUrlError as error:
             raise ValueError(f"repository_url 无效：{error}")
-        branch = config.get("branch") or ""
-        if branch and branch.startswith("-"):
+        branch = config.get("branch")
+        if not isinstance(branch, str) or not branch.strip():
+            raise errors.ApiError(
+                400,
+                "missing_branch",
+                "GitHub 来源必须明确指定 branch；请先执行预检获取默认分支",
+            )
+        branch = branch.strip()
+        if branch.startswith("-"):
             raise ValueError("branch 无效")
         return {
             "repository_url": normalized,
-            "branch": branch.strip() or None,
+            "branch": branch,
             "search_dirs": _validate_search_dirs(config.get("search_dirs")),
+        }
+
+    def identity_locator(self, config: dict) -> dict:
+        """GitHub Source Identity 只由规范化仓库地址与明确分支组成。"""
+        return {
+            "repository_url": config["repository_url"],
+            "branch": config["branch"],
         }
 
     def _resolve_ref(self, owner: str, repo: str, config: dict) -> str:
         branch = config.get("branch")
-        if branch:
-            return branch
-        key = (owner, repo)
-        if key not in self._default_branch_cache:
-            meta = get_repository(owner, repo)
-            self._default_branch_cache[key] = meta.get("default_branch") or "main"
-        return self._default_branch_cache[key]
+        if not isinstance(branch, str) or not branch.strip():
+            raise errors.ApiError(
+                400,
+                "missing_branch",
+                "GitHub Source 缺少明确 branch；请重新预检并创建来源",
+            )
+        return branch.strip()
 
     def search(self, context, source: dict) -> list[RawResult]:
         config = source["config"]
@@ -237,12 +248,19 @@ def preflight(repository_url: str) -> dict:
     owner, repo = parse_owner_repo(normalized)
     try:
         meta = get_repository(owner, repo)
+        default_branch = meta.get("default_branch")
+        if not isinstance(default_branch, str) or not default_branch.strip():
+            raise errors.ApiError(
+                502,
+                "github_default_branch_missing",
+                "GitHub 未返回有效的默认分支，无法建立明确的来源身份",
+            )
         directories = list_root_directories(owner, repo)
     except GitHubApiError as error:
         raise _map_github_error(error)
     return {
         "repository_url": normalized,
-        "default_branch": meta.get("default_branch") or "main",
+        "default_branch": default_branch.strip(),
         "top_level_dirs": directories,
     }
 

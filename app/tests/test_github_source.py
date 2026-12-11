@@ -25,15 +25,30 @@ def test_github_provider_registered():
     assert get_provider("github") is not None
 
 
-def test_validate_config_normalizes_url():
+def test_validate_config_normalizes_url_and_explicit_branch():
     provider = get_provider("github")
     config = provider.validate_config({
         "repository_url": "https://GITHUB.com/owner/repo.git/",
+        "branch": " main ",
         "search_dirs": ["icons"],
     })
     assert config["repository_url"] == "https://github.com/owner/repo"
+    assert config["branch"] == "main"
     assert config["search_dirs"] == ["icons"]
-    assert config["branch"] is None
+    assert provider.identity_locator(config) == {
+        "repository_url": "https://github.com/owner/repo",
+        "branch": "main",
+    }
+
+
+def test_validate_config_requires_explicit_branch():
+    provider = get_provider("github")
+    with pytest.raises(errors.ApiError) as exc:
+        provider.validate_config({
+            "repository_url": "https://github.com/owner/repo",
+            "search_dirs": ["icons"],
+        })
+    assert exc.value.code == "missing_branch"
 
 
 def test_validate_config_rejects_ssh_url():
@@ -46,7 +61,11 @@ def test_validate_config_rejects_bad_dirs():
     provider = get_provider("github")
     for bad in ["icons/sub", "..", "icons*", ""]:
         with pytest.raises(ValueError):
-            provider.validate_config({"repository_url": "https://github.com/a/b", "search_dirs": [bad]})
+            provider.validate_config({
+                "repository_url": "https://github.com/a/b",
+                "branch": "main",
+                "search_dirs": [bad],
+            })
 
 
 def test_parse_owner_repo():
@@ -93,6 +112,14 @@ def test_preflight(monkeypatch):
     assert result["top_level_dirs"] == ["icons", "logos"]
 
 
+def test_preflight_rejects_missing_default_branch(monkeypatch):
+    monkeypatch.setattr(github_provider, "get_repository", lambda o, r: {})
+    monkeypatch.setattr(github_provider, "list_root_directories", lambda o, r: ["icons"])
+    with pytest.raises(errors.ApiError) as exc:
+        github_provider.preflight("https://github.com/owner/repo")
+    assert exc.value.code == "github_default_branch_missing"
+
+
 def test_preflight_rejects_bad_url():
     with pytest.raises(errors.ApiError) as exc:
         github_provider.preflight("git@github.com:owner/repo.git")
@@ -125,6 +152,110 @@ def test_update_branch_rejected(initialized):
     assert exc.value.code == "immutable_source_identity"
 
 
+def test_create_source_reuses_same_repository_and_branch_identity(initialized):
+    first = source.create_source(
+        initialized,
+        name="GitHub original",
+        source_type="git",
+        provider_type="github",
+        config={
+            "repository_url": "https://github.com/owner/repo",
+            "branch": "main",
+            "search_dirs": ["icons"],
+        },
+    )
+    repeated = source.create_source(
+        initialized,
+        name="Different display name",
+        source_type="git",
+        provider_type="github",
+        config={
+            "repository_url": "https://GITHUB.com/owner/repo.git/",
+            "branch": "main",
+            "search_dirs": ["logos"],
+        },
+    )
+    assert repeated["source_id"] == first["source_id"]
+    assert repeated["identity_key"] == first["identity_key"]
+    assert repeated["identity_locator"] == {
+        "repository_url": "https://github.com/owner/repo",
+        "branch": "main",
+    }
+    # 重复创建只复用既有 Source，不隐式覆盖名称或运行配置。
+    assert repeated["name"] == "GitHub original"
+    assert repeated["config"]["search_dirs"] == ["icons"]
+    assert len([x for x in source.list_sources(initialized) if x["provider_type"] == "github"]) == 1
+
+
+def test_same_repository_different_branches_have_different_source_ids(initialized):
+    main = source.create_source(
+        initialized, name="main", source_type="git", provider_type="github",
+        config={"repository_url": "https://github.com/owner/repo", "branch": "main"},
+    )
+    dev = source.create_source(
+        initialized, name="dev", source_type="git", provider_type="github",
+        config={"repository_url": "https://github.com/owner/repo", "branch": "dev"},
+    )
+    assert main["source_id"] != dev["source_id"]
+    assert main["identity_key"] != dev["identity_key"]
+
+
+def test_different_repositories_have_different_source_ids(initialized):
+    first = source.create_source(
+        initialized, name="first", source_type="git", provider_type="github",
+        config={"repository_url": "https://github.com/owner/repo", "branch": "main"},
+    )
+    second = source.create_source(
+        initialized, name="second", source_type="git", provider_type="github",
+        config={"repository_url": "https://github.com/owner/other", "branch": "main"},
+    )
+    assert first["source_id"] != second["source_id"]
+
+
+def test_github_identity_locator_excludes_search_dirs(initialized):
+    provider = get_provider("github")
+    icons = provider.validate_config({
+        "repository_url": "https://github.com/owner/repo",
+        "branch": "main",
+        "search_dirs": ["icons"],
+    })
+    logos = provider.validate_config({
+        "repository_url": "https://github.com/owner/repo",
+        "branch": "main",
+        "search_dirs": ["logos"],
+    })
+    assert provider.identity_locator(icons) == provider.identity_locator(logos)
+
+
+def test_github_source_creation_requires_branch_api(initialized, client):
+    response = client.post("/api/sources", json={
+        "name": "GitHub",
+        "source_type": "git",
+        "provider_type": "github",
+        "config": {"repository_url": "https://github.com/owner/repo"},
+    })
+    assert response.status_code == 400
+    assert response.get_json()["error"]["code"] == "missing_branch"
+
+
+def test_github_api_creation_reuses_existing_identity(initialized, client):
+    payload = {
+        "name": "GitHub",
+        "source_type": "git",
+        "provider_type": "github",
+        "config": {
+            "repository_url": "https://github.com/owner/repo",
+            "branch": "main",
+            "search_dirs": ["icons"],
+        },
+    }
+    first = client.post("/api/sources", json=payload)
+    repeated = client.post("/api/sources", json={**payload, "name": "Another name"})
+    assert first.status_code == 201
+    assert repeated.status_code == 200
+    assert repeated.get_json()["source_id"] == first.get_json()["source_id"]
+
+
 def test_update_search_dirs_only_keeps_identity(initialized):
     item = source.create_source(
         initialized, name="GitHub", source_type="git", provider_type="github",
@@ -133,6 +264,9 @@ def test_update_search_dirs_only_keeps_identity(initialized):
     updated = source.update_source(
         initialized, item["source_id"], config={"search_dirs": ["icons", "logos"]}
     )
+    assert updated["source_id"] == item["source_id"]
+    assert updated["identity_key"] == item["identity_key"]
+    assert updated["identity_locator"] == item["identity_locator"]
     assert updated["config"]["repository_url"] == "https://github.com/owner/repo"
     assert updated["config"]["branch"] == "main"
     assert updated["config"]["search_dirs"] == ["icons", "logos"]

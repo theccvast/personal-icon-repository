@@ -30,15 +30,16 @@ def list_sources():
 @api_bp.post("/sources")
 def create_source():
     body = request.get_json(silent=True) or {}
-    item = source.create_source(
+    item, created = source.create_source(
         current_paths(),
         name=body.get("name"),
         source_type=body.get("source_type"),
         provider_type=body.get("provider_type"),
         config=body.get("config"),
         builtin=False,
+        return_created=True,
     )
-    return jsonify(item), 201
+    return jsonify(item), 201 if created else 200
 
 
 @api_bp.post("/sources/preflight")

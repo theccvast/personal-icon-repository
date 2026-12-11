@@ -73,7 +73,7 @@ def _create_source(initialized):
         name="github",
         source_type="git",
         provider_type="github",
-        config={"repository_url": "https://github.com/a/b"},
+        config={"repository_url": "https://github.com/a/b", "branch": "main"},
     )
 
 

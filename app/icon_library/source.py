@@ -129,7 +129,8 @@ def create_source(
     provider_type: str,
     config: dict | None = None,
     builtin: bool = False,
-) -> dict:
+    return_created: bool = False,
+) -> dict | tuple[dict, bool]:
     name = (name or "").strip()
     if not name:
         raise errors.ApiError(400, "invalid_name", "来源名称不能为空")
@@ -160,11 +161,12 @@ def create_source(
     with transaction(paths) as conn:
         existing = [row[0] for row in conn.execute("SELECT source_id FROM source")]
         source_id = generate_source_id(existing)
-        conn.execute(
+        cursor = conn.execute(
             "INSERT INTO source"
             " (source_id, name, source_type, provider_type, enabled, builtin, config,"
             " identity_key, identity_locator)"
-            " VALUES (?, ?, ?, ?, 1, ?, ?, ?, ?)",
+            " VALUES (?, ?, ?, ?, 1, ?, ?, ?, ?)"
+            " ON CONFLICT(identity_key) DO NOTHING",
             (
                 source_id,
                 name,
@@ -176,7 +178,19 @@ def create_source(
                 identity_locator_json,
             ),
         )
-    return get_source(paths, source_id)
+        created = cursor.rowcount == 1
+        if not created:
+            existing_row = conn.execute(
+                "SELECT source_id FROM source WHERE identity_key = ?",
+                (identity_key,),
+            ).fetchone()
+            if existing_row is None:
+                raise errors.ApiError(
+                    409, "source_identity_conflict", "来源身份冲突，请重试"
+                )
+            source_id = existing_row["source_id"]
+    item = get_source(paths, source_id)
+    return (item, created) if return_created else item
 
 
 def update_source(

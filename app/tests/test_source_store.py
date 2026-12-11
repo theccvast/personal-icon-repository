@@ -45,6 +45,32 @@ def fake_provider():
     yield provider
 
 
+def test_create_source_reuses_existing_identity_and_reports_created(initialized):
+    provider = _FakeProvider("dedupe", results=[])
+    register_provider(provider)
+    first, first_created = source.create_source(
+        initialized,
+        name="Original",
+        source_type="git",
+        provider_type="dedupe",
+        config={"repository_url": "https://github.com/owner/repo", "search_dirs": ["icons"]},
+        return_created=True,
+    )
+    repeated, repeated_created = source.create_source(
+        initialized,
+        name="Replacement",
+        source_type="git",
+        provider_type="dedupe",
+        config={"repository_url": "https://github.com/owner/repo", "search_dirs": ["logos"]},
+        return_created=True,
+    )
+    assert first_created is True
+    assert repeated_created is False
+    assert repeated["source_id"] == first["source_id"]
+    assert repeated["name"] == "Original"
+    assert repeated["config"]["search_dirs"] == ["icons"]
+
+
 def test_create_source_with_registered_provider(initialized, fake_provider, tmp_path):
     item = source.create_source(
         initialized, name="GitHub", source_type="git", provider_type="fake", config={"repository_url": "https://github.com/a/b"}
