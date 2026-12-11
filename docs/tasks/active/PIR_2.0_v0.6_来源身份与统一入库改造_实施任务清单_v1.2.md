@@ -1,6 +1,6 @@
 # PIR 2.0 v0.6 来源身份与统一入库改造实施任务清单 v1.2
 
-> **版本状态：** 执行中；A-001～A-004 已完成，下一项为 B-001。
+> **版本状态：** 执行中；A-001～A-004、B-001 已完成，下一项为 B-002。
 >
 > **替代关系：** v1.2 取代 v1.1 作为后续实施依据。v1.1 保留为历史审查稿，不覆盖、不删除。
 >
@@ -16,7 +16,7 @@
 >
 > **基线测试：** 2026-12-11 GitHub Actions 全量 pytest：502 passed，19.77s。
 
-> **当前阶段测试状态：** A-001～A-004 的代码任务均已完成并提交；最近一次全量 CI 为 404 passed / 136 failed。失败集合与 A-003 相同，主要是 A-002 后尚未接入的新 Source 必填身份字段，以及 A-003 后尚未接入的 Icon.source_id 写入路径。该状态是已知的阶段性集成缺口，不代表全量回归通过；后续 B / D 阶段完成后必须恢复全量测试。
+> **当前阶段测试状态：** 最新全量 CI 为 447 passed / 103 failed（[Run 48831314685](https://github.com/theccvast/personal-icon-repository/actions/runs/48831314685)）。B-001 的 Source Store 专项测试全部通过；剩余 103 项失败为尚未完成的下游入库接线：102 项涉及 icon.source_id 写入，另 1 项涉及未知文件导入的 Repair 路径。该状态是已知阶段性集成缺口，不代表全量回归通过；须在 D 阶段完成后恢复全量测试。
 >
 > **本清单性质：** 精确实施任务，不修改 PRD / V1.14 的产品规则；任务勾选必须以代码、测试和验收证据为准。
 
@@ -351,9 +351,14 @@ Candidate ID、source_url、域名、文件名、MIME 和前端提交参数均�
 
 ## 4. Phase B — Provider 身份规范化与 Source Store
 
+**阶段状态：** 进行中（B-001 已完成；下一项 B-002）。
+
 ### B-001 增加最小 Provider Identity 契约
 
-**执行状态：** 代码实现已提交；CI 专项验收待完成。
+**执行状态：** 已完成。
+**提交：** [B-001 实施提交](https://github.com/theccvast/personal-icon-repository/commit/5cdddaa03e4d19cdceeeeeeebdf90ad1b19d1298)。
+**专项测试：** `app/tests/test_source_store.py` 共 29 项测试全部通过，其中包含 10 项新增身份契约测试。
+**全量 CI：** [Run 48831314685](https://github.com/theccvast/personal-icon-repository/actions/runs/48831314685) — 447 passed / 103 failed；剩余失败均属于尚未完成的 Publish / Repair 入库接线，不是 B-001 专项测试失败。
 **实现说明：** Provider Identity 契约与 Source Store 哈希计算已接入。尚未迁移到显式 identity_locator 的既有 Provider 暂按 immutable_config_keys 或规范化 config 兼容取值；其最终身份字段由 B-002、B-003、B-004 分别收敛。
 
 **涉及文件：**
