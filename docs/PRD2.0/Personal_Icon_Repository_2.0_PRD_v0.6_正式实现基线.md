@@ -2320,6 +2320,13 @@ Local Search 只查询：
 
 从 SQLite 获取。
 
+本地来源筛选：
+
+- 使用 icon.source_id 过滤正式图标；
+- Source.name 从 Source Identity Registry 读取，不从 source_url 推断；
+- 来源身份即使没有当前 Provider Configuration，只要仍被正式图标引用，仍保留名称与筛选能力；
+- 移除配置不会使已保存图标变成未分类，也不会将其改归 Upload。
+
 ## 2 匹配方向【冻结方向】
 
 Local Search 使用：
