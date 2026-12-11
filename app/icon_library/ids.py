@@ -9,6 +9,8 @@ _LIBRARY_ID_RE = re.compile(r"^L_[0-9a-f]{8}$")
 _ICON_ID_RE = re.compile(r"^I_[0-9a-f]{8}$")
 _SOURCE_ID_RE = re.compile(r"^S_[0-9a-f]{8}$")
 
+UPLOAD_SOURCE_ID = "S_00000000"
+
 
 def _generate(prefix: str, existing: Collection[str]) -> str:
     known = set(existing or ())
@@ -27,7 +29,10 @@ def generate_icon_id(existing: Collection[str] = ()) -> str:
 
 
 def generate_source_id(existing: Collection[str] = ()) -> str:
-    return _generate("S_", existing)
+    """生成普通 Source ID，始终保留固定 Upload Source ID。"""
+    known = set(existing or ())
+    known.add(UPLOAD_SOURCE_ID)
+    return _generate("S_", known)
 
 
 def is_valid_library_id(value) -> bool:
