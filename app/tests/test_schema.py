@@ -1,4 +1,4 @@
-"""B-002：验证 2.0 Fresh Schema 初始化与旧库拒绝。"""
+"""A-001：验证 PIR 2.0 正式 Fresh Schema v4 与旧开发期数据库拒绝。"""
 
 import logging
 import sqlite3
@@ -17,9 +17,18 @@ def test_fresh_schema_creates_2_0_tables(app_paths):
             row["name"]
             for row in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")
         }
-        assert {"icon", "local_publish_journal", "pending_issue", "notification", "source", "settings"} <= tables
+        assert {
+            "icon",
+            "icon_fts",
+            "local_publish_journal",
+            "pending_issue",
+            "notification",
+            "source",
+            "settings",
+        } <= tables
         assert not tables & {"library", "icon_location", "sync_record", "sync_publish_journal"}
-        assert conn.execute("PRAGMA user_version").fetchone()[0] == schema.SCHEMA_VERSION
+        assert schema.SCHEMA_VERSION == 4
+        assert conn.execute("PRAGMA user_version").fetchone()[0] == 4
     finally:
         conn.close()
 
@@ -29,65 +38,85 @@ def test_initialize_idempotent(app_paths):
     assert schema.initialize(app_paths) is False
 
 
-def test_initialize_rejects_old_architecture_db(tmp_path, caplog):
+@pytest.mark.parametrize("version", [1, 2, 3])
+def test_initialize_rejects_development_schema_without_modifying_data(tmp_path, version, caplog):
     paths = build_paths(config_dir=tmp_path / "config", icons_dir=tmp_path / "icons")
     paths.config_dir.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(paths.database)
-    conn.execute("PRAGMA user_version = 10")
+    conn.executescript(
+        f"""
+        CREATE TABLE preserved_data (id INTEGER PRIMARY KEY, value TEXT NOT NULL);
+        INSERT INTO preserved_data (id, value) VALUES (1, 'keep-me');
+        PRAGMA user_version = {version};
+        """
+    )
     conn.close()
+
     with caplog.at_level(logging.WARNING, logger="icon_library.schema"):
-        with pytest.raises(schema.SchemaError):
+        with pytest.raises(schema.SchemaError, match="开发期 Schema"):
             schema.initialize(paths)
-    assert "删除开发期数据库" in caplog.text
+
+    conn = sqlite3.connect(paths.database)
+    try:
+        assert conn.execute("PRAGMA user_version").fetchone()[0] == version
+        assert conn.execute("SELECT value FROM preserved_data WHERE id = 1").fetchone()[0] == "keep-me"
+        assert conn.execute(
+            "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'preserved_data'"
+        ).fetchone() is not None
+    finally:
+        conn.close()
+    assert "重新初始化" in caplog.text
 
 
-def test_v2_to_v3_migration_preserves_source_and_allows_resolver(tmp_path):
-    """V2 -> V3：重建 source 表保留数据，并放开 source_type 支持 resolver。"""
+@pytest.mark.parametrize("version", [5, 10])
+def test_initialize_rejects_schema_version_above_current_without_modifying_data(
+    tmp_path, version, caplog
+):
+    paths = build_paths(config_dir=tmp_path / "config", icons_dir=tmp_path / "icons")
+    paths.config_dir.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(paths.database)
+    conn.executescript(
+        f"""
+        CREATE TABLE preserved_data (id INTEGER PRIMARY KEY, value TEXT NOT NULL);
+        INSERT INTO preserved_data (id, value) VALUES (1, 'keep-me');
+        PRAGMA user_version = {version};
+        """
+    )
+    conn.close()
+
+    with caplog.at_level(logging.WARNING, logger="icon_library.schema"):
+        with pytest.raises(schema.SchemaError, match="不兼容的数据库 Schema 版本"):
+            schema.initialize(paths)
+
+    conn = sqlite3.connect(paths.database)
+    try:
+        assert conn.execute("PRAGMA user_version").fetchone()[0] == version
+        assert conn.execute("SELECT value FROM preserved_data WHERE id = 1").fetchone()[0] == "keep-me"
+    finally:
+        conn.close()
+    assert "重新初始化" not in caplog.text
+
+
+def test_initialize_rejects_nonempty_unversioned_db_without_modifying_data(tmp_path, caplog):
     paths = build_paths(config_dir=tmp_path / "config", icons_dir=tmp_path / "icons")
     paths.config_dir.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(paths.database)
     conn.executescript(
         """
-        CREATE TABLE source (
-            source_id TEXT PRIMARY KEY,
-            name TEXT NOT NULL,
-            source_type TEXT NOT NULL CHECK (source_type IN ('git', 'api')),
-            provider_type TEXT NOT NULL,
-            enabled INTEGER NOT NULL DEFAULT 1,
-            builtin INTEGER NOT NULL DEFAULT 0,
-            config TEXT NOT NULL DEFAULT '{}'
-        );
-        INSERT INTO source (source_id, name, source_type, provider_type)
-            VALUES ('S_00000000', 'old-git', 'git', 'github');
-        PRAGMA user_version = 2;
+        CREATE TABLE preserved_data (id INTEGER PRIMARY KEY, value TEXT NOT NULL);
+        INSERT INTO preserved_data (id, value) VALUES (1, 'keep-me');
         """
     )
     conn.close()
-    assert schema.initialize(paths) is False
-    conn = db.connect(paths)
+
+    with caplog.at_level(logging.WARNING, logger="icon_library.schema"):
+        with pytest.raises(schema.SchemaError, match="非空但未记录 Schema 版本"):
+            schema.initialize(paths)
+
+    conn = sqlite3.connect(paths.database)
     try:
-        assert conn.execute("PRAGMA user_version").fetchone()[0] == 3
-        row = conn.execute("SELECT * FROM source WHERE source_id = 'S_00000000'").fetchone()
-        assert row["source_type"] == "git"
-        conn.execute(
-            "INSERT INTO source (source_id, name, source_type, provider_type)"
-            " VALUES ('S_11111111', 'resolver', 'resolver', 'url_icon_resolver')"
-        )
-        conn.commit()
-        assert conn.execute(
-            "SELECT source_type FROM source WHERE source_id = 'S_11111111'"
-        ).fetchone()[0] == "resolver"
+        assert conn.execute("PRAGMA user_version").fetchone()[0] == 0
+        assert conn.execute("SELECT value FROM preserved_data WHERE id = 1").fetchone()[0] == "keep-me"
     finally:
         conn.close()
-
-
-def test_initialize_rejects_nonempty_unversioned_db(tmp_path, caplog):
-    paths = build_paths(config_dir=tmp_path / "config", icons_dir=tmp_path / "icons")
-    paths.config_dir.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(paths.database)
-    conn.execute("CREATE TABLE whatever (id INTEGER)")
-    conn.close()
-    with caplog.at_level(logging.WARNING, logger="icon_library.schema"):
-        with pytest.raises(schema.SchemaError):
-            schema.initialize(paths)
     assert "删除开发期数据库" in caplog.text

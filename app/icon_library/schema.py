@@ -10,7 +10,7 @@ import sqlite3
 from . import db
 from .config import AppPaths
 
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4
 
 logger = logging.getLogger(__name__)
 
@@ -22,7 +22,7 @@ class SchemaError(RuntimeError):
     """Schema 版本异常，停止管理功能（PRD 11.1）。"""
 
 
-V1_STATEMENTS = (
+FRESH_SCHEMA_STATEMENTS = (
     f"""
     CREATE TABLE icon (
         icon_id TEXT PRIMARY KEY CHECK (icon_id GLOB 'I_{_HEX8}'),
@@ -116,9 +116,6 @@ V1_STATEMENTS = (
     )
     """,
     "INSERT INTO settings (id) VALUES (1)",
-)
-
-V2_STATEMENTS = (
     """
     CREATE VIRTUAL TABLE IF NOT EXISTS icon_fts USING fts5(
         icon_id UNINDEXED,
@@ -126,24 +123,6 @@ V2_STATEMENTS = (
         domain
     )
     """,
-)
-
-V3_STATEMENTS = (
-    "ALTER TABLE source RENAME TO source_old",
-    f"""
-    CREATE TABLE source (
-        source_id TEXT PRIMARY KEY CHECK (source_id GLOB 'S_{_HEX8}'),
-        name TEXT NOT NULL CHECK (length(name) > 0),
-        source_type TEXT NOT NULL CHECK (source_type IN ('git', 'api', 'resolver')),
-        provider_type TEXT NOT NULL CHECK (length(provider_type) > 0),
-        enabled INTEGER NOT NULL DEFAULT 1 CHECK (enabled IN (0, 1)),
-        builtin INTEGER NOT NULL DEFAULT 0 CHECK (builtin IN (0, 1)),
-        config TEXT NOT NULL DEFAULT '{{}}'
-    )
-    """,
-    "INSERT INTO source (source_id, name, source_type, provider_type, enabled, builtin, config)"
-    " SELECT source_id, name, source_type, provider_type, enabled, builtin, config FROM source_old",
-    "DROP TABLE source_old",
 )
 
 
@@ -175,12 +154,27 @@ def _run_in_transaction(conn: sqlite3.Connection, statements: tuple[str, ...]) -
         conn.commit()
 
 
-def initialize(paths: AppPaths) -> bool:
-    """启动时初始化 2.0 全新 Schema（PRD 8.8.5、11.1、B-002）。
+def _reject_incompatible_version(version: int) -> None:
+    if version in (1, 2, 3):
+        guidance = (
+            "该版本属于开发期 Schema，不提供自动迁移；"
+            "请备份需要的数据，并使用全新的数据目录重新初始化"
+        )
+    elif version > SCHEMA_VERSION:
+        guidance = "数据库由更新版本创建，请使用匹配版本的程序"
+    else:
+        guidance = "数据库版本不受支持，请使用全新的数据目录重新初始化"
 
-    新数据目录直接初始化为 2.0；检测到旧架构数据库（版本高于当前）时
-    明确失败并提示使用新的 2.0 数据目录，不自动迁移或丢弃旧表。
-    """
+    message = (
+        f"检测到不兼容的数据库 Schema 版本 {version}；"
+        f"当前 PIR 2.0 正式 Schema 为 v{SCHEMA_VERSION}。{guidance}"
+    )
+    logger.warning("%s", message)
+    raise SchemaError(message)
+
+
+def initialize(paths: AppPaths) -> bool:
+    """仅初始化当前正式 Fresh Schema v4；不执行开发期 Schema 自动迁移。"""
     conn = db.connect(paths)
     try:
         version = _current_version(conn)
@@ -189,24 +183,11 @@ def initialize(paths: AppPaths) -> bool:
             _ensure_empty(conn)
             _run_in_transaction(
                 conn,
-                V1_STATEMENTS + V2_STATEMENTS + ("PRAGMA user_version = 3",),
+                FRESH_SCHEMA_STATEMENTS + (f"PRAGMA user_version = {SCHEMA_VERSION}",),
             )
-            version = 3
-        elif version == 1:
-            _run_in_transaction(conn, V2_STATEMENTS + V3_STATEMENTS + ("PRAGMA user_version = 3",))
-            version = 3
-        elif version == 2:
-            _run_in_transaction(conn, V3_STATEMENTS + ("PRAGMA user_version = 3",))
-            version = 3
-        if version > SCHEMA_VERSION:
-            logger.warning(
-                "检测到旧版 Library Schema（数据库版本 %s，2.0 基线为 %s）；"
-                "2.0 需要全新数据目录，请删除开发期数据库后重新初始化",
-                version, SCHEMA_VERSION,
-            )
-            raise SchemaError(
-                f"检测到不兼容的数据库 Schema 版本 {version}；2.0 需要全新数据目录"
-            )
+        elif version != SCHEMA_VERSION:
+            _reject_incompatible_version(version)
+
         # 启用 WAL（库文件持久属性）：大发布提交不再阻塞前端读取；切换需在事务外执行
         conn.execute("PRAGMA journal_mode = WAL").fetchone()
         # 启动兜底：回收上次运行残留的 WAL，保证每次启动从干净状态开始（容忍 busy）
