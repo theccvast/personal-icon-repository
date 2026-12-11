@@ -487,6 +487,33 @@ TTL / timeout
 
 Candidate / Candidate Group 后端重启后失效属于正常行为。
 
+## 7 Temporary Resource 与正式资产的区别【冻结】
+
+临时资源与正式资产是生命周期区别，不是来源分类。
+
+**Temporary Resource / Remote Candidate：**
+
+- 尚未成为正式 Local Icon Object；
+- 不分配正式 Icon ID；
+- 不写正式 icon 表和 Objects Bucket；
+- 可以已经确定 Source Identity，并显示对应来源名称；
+- Temporary Original / Thumbnail 与 Candidate Group 生命周期绑定，按既有规则释放。
+
+**Local Candidate：**
+
+- 引用已经正式保存的 Local Icon Object；
+- 不创建第二份资产；
+- Resolve 后使用原 Icon ID 与原 source_id。
+
+**Remote Candidate：**
+
+- 是尚未正式入库的远端资源临时引用；
+- Materialization 成功后可拥有 Temporary Original；
+- 用户确认保存时复用 Temporary Original，通过 Local Publish 正式入库；
+- 正式入库时写入该候选实际来源对应的 source_id。
+
+因此，“未分类”不是 Source Type，也不是正式 Icon Object 的状态。临时资源可以已经明确分类；正式资产必须具有非空 source_id。UI 如需描述临时状态，使用“尚未入库”，不建立 Unclassified Source 或未分类正式资产列表。
+
 ---
 
 ---
@@ -653,8 +680,11 @@ trashed
 PRIMARY KEY(icon_id)
 UNIQUE(filename)
 INDEX(content_hash)
+INDEX(source_id)
 PARTIAL INDEX(trashed_at) WHERE status='trashed'
 ```
+
+source_id 用于本地来源筛选与来源统计，需有对应索引。
 
 暂不重复增加：
 
@@ -2319,12 +2349,24 @@ Hash 用于内容事实，不承担普通文本/语义检索主职责。
 
 # Remote Source 与 Provider 总模型
 
-## 1 当前分类【冻结】
+## 1 Source Type 与 Search 分类【冻结】
+
+Source Registry 的正式来源类型：
+
+```text
+Upload
+Git
+API
+Resolver
+```
+
+远端 Search 只调用具有有效 Provider Configuration 且 enabled 的：
 
 ```text
 Remote Search Source
 ├─ Git Source
-└─ API-backed Icon Library Source
+├─ API-backed Icon Library Source
+└─ URL Resolver Source
 ```
 
 另外存在：
@@ -2336,12 +2378,7 @@ Browser Extension Discovery
    → icon_hints
 ```
 
-以及：
-
-```text
-PIR URL Resolution
-└─ URL Icon Resolver
-```
+Browser Discovery 是网页上下文与资源发现入口，不是独立 Source Type。最终正式来源由用户采用的具体候选决定。
 
 Source 可利用的辅助结构：
 
@@ -2353,34 +2390,45 @@ Manifest
 
 它们默认不是独立 Source Type。
 
-## 2 Source / Provider【冻结】
+## 2 Source Identity / Provider Configuration【冻结】
 
-Source 主体概念：
+Source Identity Registry 的逻辑主体：
 
 ```text
-Source
+Source Identity
 ├─ source_id
 ├─ name
 ├─ source_type
-├─ provider_type
+├─ provider_type?
+├─ identity_key
+├─ identity_locator
+└─ builtin
+```
+
+Provider Configuration 的逻辑主体：
+
+```text
+Provider Configuration
+├─ source_id
 ├─ enabled
-├─ builtin
 └─ config / config_ref
 ```
 
-具体 SQL 列名属于实现阶段。
+上述为逻辑职责模型，不强制拆成两张物理表。实际 SQL 列名与表结构属于实现阶段，但不得把来源身份与可删除运行配置继续混为一个生命周期。
 
-`config / config_ref`：
+统一规则：
 
-> **Provider 专属配置的抽象入口 / 引用。**
-
-不是无约束 JSON 垃圾桶。
+- Source.name 是可编辑显示名称，不参与身份匹配；
+- source_id 一经创建即稳定，不随改名、禁用、配置移除或重新添加而变化；
+- identity_key 由 Provider 声明的规范化不可变身份字段构成，并在 Registry 中唯一；
+- identity_locator 保留指向具体来源的身份定位信息；
+- Upload 的 provider_type 为空，不需要 Provider Configuration；
+- Git / API / Resolver 通过对应 Provider 执行 Search / Browse / Fetch。
 
 Provider 自己负责：
 
-- 配置字段；
-- 校验；
-- 读取；
+- 运行配置字段；
+- 配置校验与读取；
 - Retrieval；
 - 外部响应解析；
 - 转换 PIR Raw Result。
@@ -2392,7 +2440,7 @@ config_ref
 → 独立 Provider Config Table
 ```
 
-Source 主表不继续膨胀。
+Source Identity 主体不堆叠 Provider 私有运行字段。
 
 ## 3 不建设万能 Provider 配置平台【冻结】
 
