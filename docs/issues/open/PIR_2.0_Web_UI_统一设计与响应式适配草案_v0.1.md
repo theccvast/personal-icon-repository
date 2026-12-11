@@ -2263,7 +2263,7 @@ sheet.addEventListener("close",()=>{if(trigger&&trigger.isConnected)trigger.focu
 
 ### 6.1 来源管理与来源浏览【已认可方向】
 
-依据 [v0.29 Git Source](../../PRD2.0/决策记录/Personal_Icon_Repository_2.0_决策记录_v0.29.md)、[V1.11 Browse](../../PRD2.0/决策记录/决策记录_V1.11.md)、[V1.12 Resolver](../../PRD2.0/决策记录/决策记录_V1.12.md)、[V1.13 名称](../../PRD2.0/决策记录/决策记录_V1.13.md) 及现有 Source API/Provider。
+依据 [v0.29 Git Source](../../PRD2.0/决策记录/Personal_Icon_Repository_2.0_决策记录_v0.29.md)、[V1.11 Browse](../../PRD2.0/决策记录/决策记录_V1.11.md)、[V1.12 Resolver](../../PRD2.0/决策记录/决策记录_V1.12.md)、[V1.14 来源身份](../../PRD2.0/决策记录/决策记录_V1.14.md) 及现有 Source API/Provider。
 
 ![来源管理及配置视觉参考](PIR_Web_UI_原型/来源管理预览.svg)
 
@@ -2467,7 +2467,7 @@ SQLite / 文件资产
 - [x] 主页面布局、导航入口、三端收纳方向。
 - [x] 图标卡片主体、桌面悬停/键盘操作及平板/手机共用操作面板方向。
 - [x] 搜索中的本地已有标识、远程候选保存/详情操作、统一网格与候选组关闭流程。
-- [x] 已配置 Source 的名称语义、可编辑显示名称及身份引用方向（V1.13；尚未实施）。
+- [x] Source.name 可编辑且不承担身份；Source ID 永久稳定；Source Identity 与 Provider Configuration 分离；Upload 为固定内置来源；移除配置保留身份并可按 identity_key 恢复（V1.14；尚未实施）。
 - [x] 详情、保存/冲突、重命名、上传及链接导入的展示与交互方向。
 - [x] 全局颜色、字体、间距、圆角、控件高度、主题及通用组件建议基线。
 - [x] 三端断点、网格列宽下限、卡片/预览尺寸及网格间距；卡片内部固定行布局已与独立 HTML 原型对齐。混合输入判定与触控目标覆盖范围保留为开放事项。
@@ -2478,16 +2478,16 @@ SQLite / 文件资产
 
 ### 10.2 保留为用户决策的开放事项（不擅自补全）
 
-- [ ] Source 删除后的既有 source_id 引用处理、历史来源名称展示与筛选方式（删除不得级联删除图标，不得改变 Icon ID、稳定链接或资产生命周期；这些约束已确认）。
 - [ ] 混合输入设备的输入模式判定与触控目标策略；当前保留原型的 pointerdown/keydown 输入类型记录、any-hover/any-pointer CSS 判断及现有 44px 触屏样式，本轮不作修改，待专项讨论。
-- [ ] 无 Source 引用图标的正式文案、分类及筛选语义；原型暂时隐藏来源行，不以“本地上传”作为来源名称。
+- [x] 正式图标必须有 source_id；临时资源可已有来源分类；不建立 Unclassified Source 或未分类正式资产状态。临时状态如需文案使用“尚未入库”（V1.14）。
 - [ ] 主页面 active 图标原文件缺失时的专属卡片标识及操作可用性。
-- [ ] 上述状态的最终文案和视觉表现，待对应业务决策完成后再补入原型；不阻塞其他已确认页面的定案。
+- [ ] 主页面 active 图标原文件缺失时的专属卡片标识及操作可用性。
 
 ### 10.3 已明确的展示契约与待实施接线（不再作为设计方向反复讨论）
 
-- [x] Candidate 卡片必须消费后端提供的完整建议文件名、真实来源显示信息、origin、可用规格；Local Candidate 的 Icon ID 仅由后端在 Resolve 阶段使用，前端只持有并提交 candidate_id，不直接接收、展示或提交 icon_id。前端不得自行推断身份、来源或扩展名。
-- [ ] 真实 Search 接线、Source ID 筛选、Candidate 数据投影及 Source Browse 物化/保存接入。
+- [x] Candidate 卡片可见信息仅为图标预览、完整文件名、来源名称；candidate_id 仅由前端内部持有并提交，不展示；source_id、icon_id、fetch_locator 不暴露给前端。来源名称由后端按实际来源上下文投影。Local Candidate 继续使用已保存标识。
+- [ ] 真实 Search 接线、Source Registry 来源筛选、Candidate 数据投影及 Source Browse 物化/保存接入。
+- [ ] 来源管理原型同步 Upload 内置来源行及“移除运行配置、保留来源身份”的确认流程；当前删除禁用按钮仍为旧原型状态。
 - [ ] 来源管理改名 API 与 Browse 候选物化/保存接入。
 - [ ] 回收站恢复资格后端校验及部分删除失败反馈接入。
 - [ ] Pending API 展示字段、失败 context 保留、毫秒时间格式及 Local Candidate 修复能力核对。
@@ -2499,11 +2499,11 @@ SQLite / 文件资产
 ### 10.4 最终验收与正式冻结
 
 - [ ] 按第 11 节完成六种视口、浅色/深色、鼠标/键盘/触屏及页面/弹层覆盖验收。
-- [ ] 对未决的无 Source 与主页面缺失图标状态明确标注排除范围，不用占位内容冒充已确认设计。
+- [ ] 对主页面缺失图标状态明确标注排除范围，不用占位内容冒充已确认设计。
 - [ ] 用户审阅最终修订稿及原型，并明确确认正式 UI 基线。
 - [ ] 正式确认后建立独立 UI 实施任务清单、记录冻结提交，再启用 AGENTS.md 中的 UI 修改约束。
 
-本文件仍为开放设计草案。来源删除、无来源图标展示及主页面缺失图标卡片状态等明确未决事项，不因本轮视觉收口而自动决定；这些事项仅阻止其自身状态进入冻结，不要求推翻或暂停其他已完成设计。AGENTS.md 中的 UI 修改约束继续保持“待生效”。本轮不修改正式 PRD、Schema、API、后端业务代码、任务完成状态或部署方式。
+本文件仍为开放设计草案。来源身份、来源配置移除、Upload 分类、Candidate 临时/正式边界已由 V1.14 确认；当前仍待收口的是主页面原图缺失状态、原型同步及完整浏览器验收。AGENTS.md 中的 UI 修改约束继续保持“待生效”。本轮不修改正式 Schema、API、后端业务代码、任务完成状态或部署方式。
 
 ## 11. 第十三轮验收基准与冻结门槛
 
@@ -2759,3 +2759,42 @@ What Input 默认通过 sessionStorage 在同一浏览器会话的页面导航�
 
 本节确认后，才进入依赖接入与交互验收；本节本身不代表组件已经安装或功能已经实现。
 
+
+## 17. V1.14 来源身份与临时资产生命周期同步
+
+本节为当前有效的来源与 Candidate 规则，依据 [V1.14 决策记录](../../PRD2.0/决策记录/决策记录_V1.14.md) 和 [PRD v0.6](../../PRD2.0/Personal_Icon_Repository_2.0_PRD_v0.6_正式实现基线.md) 更新。第 12～16 节保留当时的审阅过程记录；其中较早的来源删除、无 Source 引用及 Candidate 展示未决表述，已由本节与 V1.14 替代。
+
+### 17.1 Source Identity 与 UI 来源展示
+
+- 每个正式 Local Icon 都有非空 source_id，来源名称始终通过 Source Registry 获取；Source.name 是可编辑显示名称，不是身份。
+- Upload 是固定 Source ID 的系统内置来源，无 Provider 配置，不可删除或禁用；本地文件上传和用户直接 URL 导入归入 Upload。
+- Git、API、Resolver 各自关联具体 Source Identity。Source ID 不展示给用户，也不由前端从 URL 推断。
+- 移除远端来源配置只停止 Search / Browse，不删除 Source Identity。已有图标继续保留 source_id、来源名称、Icon ID 和稳定链接。
+- 本地 Source ID 筛选读取 Source Registry；若某来源配置已移除但仍有正式图标引用，仍保留该来源的筛选项与显示名称。
+- 重新添加相同来源时，按规范化 identity_key 恢复原 Source ID 和原 Source.name；不同身份创建新的 Source ID。
+
+### 17.2 Candidate 与临时/正式生命周期
+
+- 临时资源可以已经明确来源；“未分类”不是来源类型，也不是正式 Icon Object 状态。
+- 不建立 Unclassified Source，不允许正式 Icon Object 的 source_id 为空。
+- 临时资源不分配正式 Icon ID、不写正式 icon 表和 Objects Bucket；正式保存时由 PIR 根据最终选中的候选解析来源并执行 Local Publish。
+- Candidate ID 是临时选择凭证，不是 Source ID 或 Icon ID。前端内部持有并提交 candidate_id，但不向用户展示；source_id、icon_id、fetch_locator 不暴露给前端。
+- Candidate 卡片只显示图标预览、完整文件名、来源名称三项。Local Candidate 保留既有已保存小标识；不额外展示 Local / Remote 文本标签。
+- UI 不提供常规“未分类图标”筛选。若需描述临时状态，使用“尚未入库”，它不是持久化分类。
+
+### 17.3 浏览器插件最终来源判定
+
+- 浏览器发现的网页图标只是候选线索，不提前决定正式来源。
+- 用户最终选择网页直接发现的图标并按其资源 URL 直接导入，归入 Upload。
+- 用户最终选择 Git / API / Resolver 候选，归入实际产生该候选的 Source ID。
+- 用户最终选择 Local Candidate，保留原图标的 source_id。
+- 未被用户选择的候选不产生正式资产，临时资源随 Candidate 生命周期清理。
+
+### 17.4 后续 UI 同步与保留事项
+
+- 当前独立 HTML 原型中的来源删除按钮仍为旧版禁用占位，且尚未展示 Upload 内置来源行；后续原型修订应体现“移除运行配置、保留 Source Identity”和同源重新添加恢复原 ID 的行为。
+- 真实 Search、Source Registry 筛选、Candidate 数据投影、Source Browse 物化/保存仍属于后端/API 接线工作，不代表已实现。
+- 混合输入判定和触控尺寸继续保持原有状态，本次不作调整。
+- 主页面 active 图标原文件缺失时的专属卡片标识及操作可用性仍待单独确认。
+
+本节更新只同步设计规则，不表示 UI 已正式冻结，也不表示相关 Schema、API、前端正式代码或后端业务代码已经实施。
