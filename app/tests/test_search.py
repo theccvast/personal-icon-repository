@@ -6,7 +6,7 @@ import io
 import pytest
 from PIL import Image
 
-from icon_library import db, schema
+from icon_library import candidates, db, schema
 from icon_library.ids import UPLOAD_SOURCE_ID
 from icon_library.publish import publish_create, publish_permanent_delete, publish_rename
 from icon_library.search import (
@@ -170,3 +170,5 @@ def test_search_api(initialized, tmp_path, client):
     items = body["items"]
     assert items and items[0]["display_name"] == "github.png"
     assert items[0]["origin"] == "local"
+    group_obj = candidates.get_store().get_group(body["group_id"])
+    assert group_obj.candidates[0].source_id == UPLOAD_SOURCE_ID

@@ -89,6 +89,7 @@ def test_search_url_mode_builds_locator():
         },
     )
     assert len(results) == 1
+    assert results[0].source_id == "S_aaaaaaaa"
     assert results[0].fetch_locator["url"] == "https://www.favicon.vip/get.php?url=https://github.com"
     assert results[0].display_name == "github.com.ico"
     assert results[0].metadata["domain"] == "github.com"
@@ -142,6 +143,11 @@ def test_resolver_source_enters_candidate_chain(initialized):
     ctx = from_browser(url="https://github.com", domain="github.com", title="GitHub")
     dr = dispatcher.dispatch_search(initialized, ctx)
     group = candidates.build_candidate_group(ctx, dr)
+    resolver_candidate = next(
+        item for item in candidates.get_store().get_group(group["group_id"]).candidates
+        if item.display_name == "github.com.ico"
+    )
+    assert resolver_candidate.source_id is not None
     assert any(item["origin"] == "remote" and item["display_name"] == "github.com.ico" for item in group["items"])
 
 

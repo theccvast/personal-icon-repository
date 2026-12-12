@@ -8,9 +8,12 @@ from pathlib import Path
 import pytest
 from PIL import Image
 
-from icon_library import candidates, db, materialize, schema, source
+from icon_library import candidates, db, github_provider, materialize, remote_json, schema, source
+from icon_library.ids import generate_icon_id
+from icon_library.publish import publish_create
 from icon_library.remote_fetch import FetchContext, TemporaryRemoteAsset
-from icon_library.providers import register_provider
+from icon_library.providers import get_provider, register_provider
+from icon_library.search import from_advanced, from_browser, search_local
 
 
 def _png() -> bytes:
@@ -38,6 +41,14 @@ def initialized(app_paths):
     return app_paths
 
 
+@pytest.fixture
+def api_source(initialized):
+    return source.create_source(
+        initialized, name="Materialize API Source",
+        source_type="api", provider_type="iconify",
+    )
+
+
 def _candidate(cid, name, locator, origin="remote", *, source_id=None, provider_type=None):
     return candidates.Candidate(
         candidate_id=cid,
@@ -62,10 +73,10 @@ class _MaterializeGuardProvider:
 
 
 
-def test_materialize_remote(initialized, monkeypatch):
+def test_materialize_remote(initialized, api_source, monkeypatch):
     store = candidates.CandidateGroupStore()
     group_id = store.create_group()
-    cand = _candidate("cand_1", "github.png", {"url": "https://api.iconify.design/mdi/github.png"})
+    cand = _candidate("cand_1", "github.png", {"url": "https://api.iconify.design/mdi/github.png"}, source_id=api_source["source_id"], provider_type="iconify")
     store.add_candidate(group_id, cand)
     monkeypatch.setattr(materialize, "fetch_remote_asset", lambda url, **kw: _asset(url))
     projection = materialize.materialize_candidate(initialized, cand, group_id, store)
@@ -144,11 +155,11 @@ def test_materialize_local(initialized, monkeypatch):
     assert projection["file_size"] is None
 
 
-def test_materialize_range_backfill(initialized, monkeypatch):
+def test_materialize_range_backfill(initialized, api_source, monkeypatch):
     store = candidates.CandidateGroupStore()
     group_id = store.create_group()
-    c1 = _candidate("cand_1", "fail.png", {"url": "https://x/fail.png"})
-    c2 = _candidate("cand_2", "ok.png", {"url": "https://x/ok.png"})
+    c1 = _candidate("cand_1", "fail.png", {"url": "https://x/fail.png"}, source_id=api_source["source_id"], provider_type="iconify")
+    c2 = _candidate("cand_2", "ok.png", {"url": "https://x/ok.png"}, source_id=api_source["source_id"], provider_type="iconify")
     store.add_candidate(group_id, c1)
     store.add_candidate(group_id, c2)
 
@@ -162,10 +173,10 @@ def test_materialize_range_backfill(initialized, monkeypatch):
     assert [r["display_name"] for r in results] == ["ok.png"]
 
 
-def test_save_uses_temp_original_no_second_get(initialized, monkeypatch):
+def test_save_uses_temp_original_no_second_get(initialized, api_source, monkeypatch):
     store = candidates.CandidateGroupStore()
     group_id = store.create_group()
-    cand = _candidate("cand_1", "github.png", {"url": "https://x/github.png"})
+    cand = _candidate("cand_1", "github.png", {"url": "https://x/github.png"}, source_id=api_source["source_id"], provider_type="iconify")
     store.add_candidate(group_id, cand)
     calls = []
 
@@ -201,10 +212,10 @@ def test_save_not_materialized_raises(initialized):
     assert exc.value.code == "candidate_not_materialized"
 
 
-def test_materialize_failure_no_notification(initialized, monkeypatch):
+def test_materialize_failure_no_notification(initialized, api_source, monkeypatch):
     store = candidates.CandidateGroupStore()
     group_id = store.create_group()
-    cand = _candidate("cand_1", "fail.png", {"url": "https://x/fail.png"})
+    cand = _candidate("cand_1", "fail.png", {"url": "https://x/fail.png"}, source_id=api_source["source_id"], provider_type="iconify")
     store.add_candidate(group_id, cand)
     monkeypatch.setattr(materialize, "fetch_remote_asset", lambda url, **kw: (_ for _ in ()).throw(RuntimeError("boom")))
     materialize.materialize_range(initialized, group_id, [cand], store, target=1)
@@ -218,7 +229,7 @@ def test_materialize_failure_no_notification(initialized, monkeypatch):
     assert pending_count == 0
 
 
-def test_save_records_final_url_after_redirect(initialized, fake_remote, monkeypatch):
+def test_save_records_final_url_after_redirect(initialized, api_source, fake_remote, monkeypatch):
     import icon_library.remote_fetch as remote_fetch
 
     monkeypatch.setattr(
@@ -231,7 +242,7 @@ def test_save_records_final_url_after_redirect(initialized, fake_remote, monkeyp
     final = fake_remote.url("/final.png")
     fake_remote.route("/start.png", status=302, headers={"Location": final}, body=b"")
     fake_remote.route("/final.png", status=200, body=_png())
-    cand = _candidate("cand_1", "github.png", {"url": fake_remote.url("/start.png")})
+    cand = _candidate("cand_1", "github.png", {"url": fake_remote.url("/start.png")}, source_id=api_source["source_id"], provider_type="iconify")
     store.add_candidate(group_id, cand)
     materialize.materialize_range(initialized, group_id, [cand], store, target=1)
     saved = materialize.save_candidate(initialized, group_id, cand.candidate_id, store=store)
@@ -245,12 +256,12 @@ def test_save_records_final_url_after_redirect(initialized, fake_remote, monkeyp
     assert row["source_url"] == final
 
 
-def test_save_candidate_expired_group(initialized, monkeypatch):
+def test_save_candidate_expired_group(initialized, api_source, monkeypatch):
     import time as _time
 
     store = candidates.CandidateGroupStore()
     group_id = store.create_group()
-    cand = _candidate("cand_1", "github.png", {"url": "https://x/github.png"})
+    cand = _candidate("cand_1", "github.png", {"url": "https://x/github.png"}, source_id=api_source["source_id"], provider_type="iconify")
     store.add_candidate(group_id, cand)
     monkeypatch.setattr(materialize, "fetch_remote_asset", lambda url, **kw: _asset(url))
     materialize.materialize_range(initialized, group_id, [cand], store, target=1)
@@ -267,10 +278,10 @@ def test_save_candidate_expired_group(initialized, monkeypatch):
     assert count == 0
 
 
-def test_save_source_url_none_without_final_url(initialized, tmp_path):
+def test_save_source_url_none_without_final_url(initialized, api_source, tmp_path):
     store = candidates.CandidateGroupStore()
     group_id = store.create_group()
-    cand = _candidate("cand_1", "github.png", {"url": "https://x/github.png"})
+    cand = _candidate("cand_1", "github.png", {"url": "https://x/github.png"}, source_id=api_source["source_id"], provider_type="iconify")
     store.add_candidate(group_id, cand)
     temp = tmp_path / "cand.png"
     temp.write_bytes(_png())
@@ -293,10 +304,10 @@ def test_save_source_url_none_without_final_url(initialized, tmp_path):
     assert row["source_url"] is None
 
 
-def test_projection_thumbnail_urls(initialized, monkeypatch):
+def test_projection_thumbnail_urls(initialized, api_source, monkeypatch):
     store = candidates.CandidateGroupStore()
     group_id = store.create_group()
-    remote = _candidate("cand_1", "github.png", {"url": "https://x/github.png"})
+    remote = _candidate("cand_1", "github.png", {"url": "https://x/github.png"}, source_id=api_source["source_id"], provider_type="iconify")
     store.add_candidate(group_id, remote)
     monkeypatch.setattr(materialize, "fetch_remote_asset", lambda url, **kw: _asset(url))
     proj = materialize.materialize_candidate(initialized, remote, group_id, store)
@@ -310,12 +321,13 @@ def test_projection_thumbnail_urls(initialized, monkeypatch):
     assert proj_local["thumbnail"] == "/api/icons/I_aaaaaaaa/thumbnail"
 
 
-def test_materialize_remote_no_extension_display_name(initialized, monkeypatch):
+def test_materialize_remote_no_extension_display_name(initialized, api_source, monkeypatch):
     """Iconify/Grida/Open Icon 形态：display_name 无扩展名也可物化（P-001）。"""
     store = candidates.CandidateGroupStore()
     group_id = store.create_group()
     cand = candidates.Candidate(
         candidate_id="cand_1", origin="remote", display_name="github",
+        source_id=api_source["source_id"], provider_type="iconify",
         fetch_locator={"url": "https://api.iconify.design/mdi/github.svg"},
     )
     store.add_candidate(group_id, cand)
@@ -327,12 +339,13 @@ def test_materialize_remote_no_extension_display_name(initialized, monkeypatch):
     assert store.get_materialized(group_id, "cand_1") is not None
 
 
-def test_save_candidate_derives_filename_from_actual_format(initialized, monkeypatch):
+def test_save_candidate_derives_filename_from_actual_format(initialized, api_source, monkeypatch):
     """保存时 display_name 无扩展名，从实际格式派生合法最终文件名（P-005）。"""
     store = candidates.CandidateGroupStore()
     group_id = store.create_group()
     cand = candidates.Candidate(
         candidate_id="cand_1", origin="remote", display_name="github",
+        source_id=api_source["source_id"], provider_type="iconify",
         fetch_locator={"url": "https://api.iconify.design/mdi/github.svg"},
     )
     store.add_candidate(group_id, cand)
@@ -349,12 +362,13 @@ def test_save_candidate_derives_filename_from_actual_format(initialized, monkeyp
     assert row["filename"] == "github.png"
 
 
-def test_materialize_rejects_unsafe_svg_without_extension(initialized, monkeypatch, tmp_path):
+def test_materialize_rejects_unsafe_svg_without_extension(initialized, api_source, monkeypatch, tmp_path):
     """无扩展名候选的 SVG 安全检查仍然生效（P-001 + C-007）。"""
     store = candidates.CandidateGroupStore()
     group_id = store.create_group()
     cand = candidates.Candidate(
         candidate_id="cand_1", origin="remote", display_name="github",
+        source_id=api_source["source_id"], provider_type="iconify",
         fetch_locator={"url": "https://x/github.svg"},
     )
     store.add_candidate(group_id, cand)
@@ -370,6 +384,219 @@ def test_materialize_rejects_unsafe_svg_without_extension(initialized, monkeypat
     assert results == []
 
 
+@pytest.mark.parametrize(
+    "provider_type",
+    ["github", "iconify", "grida", "open_icon", "url_icon_resolver"],
+)
+def test_remote_candidate_save_uses_source_identity_from_provider(
+    initialized, monkeypatch, provider_type
+):
+    """D-005：五类 Provider 的 RawResult → Candidate → Save 全链路保留 Source ID。"""
+    if provider_type == "github":
+        source_type = "git"
+        config = {
+            "repository_url": "https://github.com/owner/repository",
+            "branch": "main",
+            "search_dirs": ["icons"],
+        }
+        context = from_advanced(name="github")
+        monkeypatch.setattr(
+            github_provider, "get_tree",
+            lambda *_: [{"type": "blob", "path": "icons/github.png", "sha": "abc", "size": 10}],
+        )
+    elif provider_type == "url_icon_resolver":
+        source_type = "resolver"
+        config = {
+            "endpoint_template": "https://resolver.example/favicon?url={url}",
+            "input_mode": "url",
+        }
+        context = from_browser(url="https://github.com", domain="github.com", title="GitHub")
+    else:
+        source_type = "api"
+        config = {}
+        context = from_advanced(name="github")
+        responses = {
+            "iconify": {"icons": ["mdi:github"]},
+            "grida": [{"vendor": "simple", "file": "github.svg", "name": "github"}],
+            "open_icon": {"items": [{"name": "github"}]},
+        }
+        monkeypatch.setattr(remote_json, "get_json", lambda _url: responses[provider_type])
+
+    source_item = source.create_source(
+        initialized, name=f"D-005 {provider_type}", source_type=source_type,
+        provider_type=provider_type, config=config,
+    )
+    raw_results = get_provider(provider_type).search(context, source_item)
+    assert raw_results
+    assert all(item.source_id == source_item["source_id"] for item in raw_results)
+
+    store = candidates.CandidateGroupStore()
+    group = candidates.build_candidate_group(
+        context, {"raw_results": raw_results, "items": []}, store=store
+    )
+    candidate = store.get_group(group["group_id"]).candidates[0]
+    assert candidate.source_id == source_item["source_id"]
+
+    def fake_fetch(_url, **_kwargs):
+        path = Path(_tmp_png())
+        return TemporaryRemoteAsset(
+            path, "https://cdn.example.com/final-icon.png", {}, path.stat().st_size
+        )
+
+    monkeypatch.setattr(materialize, "fetch_remote_asset", fake_fetch)
+    materialize.materialize_candidate(initialized, candidate, group["group_id"], store)
+    saved = materialize.save_candidate(
+        initialized, group["group_id"], candidate.candidate_id,
+        filename="provider-icon.png", store=store,
+    )
+    conn = db.connect(initialized)
+    try:
+        row = conn.execute(
+            "SELECT source_id, source_url FROM icon WHERE icon_id = ?", (saved["icon_id"],)
+        ).fetchone()
+    finally:
+        conn.close()
+    assert row["source_id"] == source_item["source_id"]
+    assert row["source_url"] == "https://cdn.example.com/final-icon.png"
+
+
+def test_remote_overwrite_uses_new_candidate_source_identity(
+    initialized, monkeypatch, tmp_path
+):
+    """D-005：覆盖保留 Icon ID，但来源必须切换为本次 Candidate 的来源。"""
+    old_source = source.create_source(
+        initialized, name="Old API Source", source_type="api", provider_type="iconify"
+    )
+    new_source = source.create_source(
+        initialized, name="New API Source", source_type="api", provider_type="grida"
+    )
+    icon_id = generate_icon_id()
+    original = tmp_path / "original.png"
+    original.write_bytes(_png())
+    publish_create(
+        initialized, icon_id=icon_id, source_id=old_source["source_id"],
+        filename="shared.png", content_hash="a" * 64,
+        source_url="https://old.example/shared.png", staged_source=original,
+    )
+    monkeypatch.setattr(
+        remote_json, "get_json",
+        lambda _url: [{"vendor": "simple", "file": "replacement.svg", "name": "replacement"}],
+    )
+    context = from_advanced(name="replacement")
+    raw_results = get_provider("grida").search(context, new_source)
+    assert raw_results and raw_results[0].source_id == new_source["source_id"]
+    store = candidates.CandidateGroupStore()
+    group = candidates.build_candidate_group(
+        context, {"raw_results": raw_results, "items": []}, store=store
+    )
+    candidate = store.get_group(group["group_id"]).candidates[0]
+
+    def fake_fetch(_url, **_kwargs):
+        path = Path(_tmp_png())
+        return TemporaryRemoteAsset(
+            path, "https://cdn.example.com/replacement-final.png", {}, path.stat().st_size
+        )
+
+    monkeypatch.setattr(materialize, "fetch_remote_asset", fake_fetch)
+    materialize.materialize_candidate(initialized, candidate, group["group_id"], store)
+    saved = materialize.save_candidate(
+        initialized, group["group_id"], candidate.candidate_id,
+        filename="shared.png", force_overwrite=True, store=store,
+    )
+    conn = db.connect(initialized)
+    try:
+        rows = conn.execute("SELECT icon_id, source_id, source_url FROM icon").fetchall()
+    finally:
+        conn.close()
+    assert saved["icon_id"] == icon_id
+    assert len(rows) == 1
+    assert rows[0]["icon_id"] == icon_id
+    assert rows[0]["source_id"] == new_source["source_id"]
+    assert rows[0]["source_url"] == "https://cdn.example.com/replacement-final.png"
+
+
+def test_local_candidate_save_keeps_original_source_identity(
+    initialized, monkeypatch, tmp_path
+):
+    """D-005：Local Candidate 返回原 Icon，不触发第二次 Publish 或来源改写。"""
+    original_source = source.create_source(
+        initialized, name="Existing API Source", source_type="api", provider_type="iconify"
+    )
+    icon_id = generate_icon_id()
+    staged = tmp_path / "existing.png"
+    staged.write_bytes(_png())
+    publish_create(
+        initialized, icon_id=icon_id, source_id=original_source["source_id"],
+        filename="github.png", content_hash="b" * 64,
+        source_url="https://cdn.example.com/original.png", staged_source=staged,
+    )
+    context = from_advanced(name="github")
+    local_items = search_local(initialized, context)
+    assert local_items and local_items[0]["source_id"] == original_source["source_id"]
+    store = candidates.CandidateGroupStore()
+    group = candidates.build_candidate_group(
+        context, {"raw_results": [], "items": local_items}, store=store
+    )
+    candidate = store.get_group(group["group_id"]).candidates[0]
+    assert candidate.origin == "local"
+    assert candidate.source_id == original_source["source_id"]
+    monkeypatch.setattr(
+        materialize, "publish_create",
+        lambda *args, **kwargs: pytest.fail("Local Candidate 不得再次 Publish"),
+    )
+    monkeypatch.setattr(
+        materialize, "publish_overwrite",
+        lambda *args, **kwargs: pytest.fail("Local Candidate 不得再次 Publish"),
+    )
+    saved = materialize.save_candidate(
+        initialized, group["group_id"], candidate.candidate_id, store=store
+    )
+    conn = db.connect(initialized)
+    try:
+        rows = conn.execute(
+            "SELECT icon_id, source_id FROM icon WHERE icon_id = ?", (icon_id,)
+        ).fetchall()
+    finally:
+        conn.close()
+    assert saved["icon_id"] == icon_id
+    assert len(rows) == 1
+    assert rows[0]["source_id"] == original_source["source_id"]
+
+
+def test_save_remote_candidate_without_source_identity_rejects_without_inference(
+    initialized, tmp_path
+):
+    """D-005：不得从 fetch_locator / final_url 推断缺失的 Source ID。"""
+    store = candidates.CandidateGroupStore()
+    group_id = store.create_group()
+    cand = _candidate(
+        "cand_missing_source", "github.png",
+        {"url": "https://api.iconify.design/mdi/github.png"},
+        provider_type="iconify",
+    )
+    store.add_candidate(group_id, cand)
+    temp = tmp_path / "candidate.png"
+    temp.write_bytes(_png())
+    store.set_materialized(
+        group_id, cand.candidate_id,
+        candidates.MaterializedAsset(
+            temp_original=str(temp), content_hash="c" * 64,
+            format="png", final_url="https://cdn.example.com/github.png",
+        ),
+    )
+    store.add_temp_path(group_id, str(temp))
+    with pytest.raises(materialize.SaveError) as exc:
+        materialize.save_candidate(initialized, group_id, cand.candidate_id, store=store)
+    assert exc.value.code == "source_identity_missing"
+    conn = db.connect(initialized)
+    try:
+        count = conn.execute("SELECT count(*) FROM icon").fetchone()[0]
+    finally:
+        conn.close()
+    assert count == 0
+
+
+
 def test_fetch_context_by_provider_type(initialized, monkeypatch):
     """物化按候选来源选择 FetchContext（D-002）。"""
     captured = {}
@@ -381,15 +608,22 @@ def test_fetch_context_by_provider_type(initialized, monkeypatch):
     monkeypatch.setattr(materialize, "fetch_remote_asset", fake)
     store = candidates.CandidateGroupStore()
     cases = (
-        ("github", FetchContext.CONFIGURED_SOURCE),
-        ("url_icon_resolver", FetchContext.URL_RESOLVER_RESULT),
-        ("iconify", FetchContext.API_PROVIDER_ASSET),
+        ("github", FetchContext.CONFIGURED_SOURCE, "git",
+         {"repository_url": "https://github.com/materialize/test", "branch": "main", "search_dirs": ["icons"]}),
+        ("url_icon_resolver", FetchContext.URL_RESOLVER_RESULT, "resolver",
+         {"endpoint_template": "https://resolver.example/favicon?url={url}", "input_mode": "url"}),
+        ("iconify", FetchContext.API_PROVIDER_ASSET, "api", {}),
     )
-    for provider_type, expected in cases:
+    for provider_type, expected, source_type, config in cases:
+        source_item = source.create_source(
+            initialized, name=f"Fetch Context {provider_type}",
+            source_type=source_type, provider_type=provider_type, config=config,
+        )
         group_id = store.create_group()
         cand = candidates.Candidate(
             candidate_id=f"cand_{provider_type}", origin="remote", display_name="a.png",
-            provider_type=provider_type, fetch_locator={"url": "https://x/a.png"},
+            provider_type=provider_type, source_id=source_item["source_id"],
+            fetch_locator={"url": "https://x/a.png"},
         )
         store.add_candidate(group_id, cand)
         materialize.materialize_candidate(initialized, cand, group_id, store)

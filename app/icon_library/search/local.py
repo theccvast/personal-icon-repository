@@ -21,7 +21,7 @@ def search_local(paths: AppPaths, context: CanonicalSearchContext, limit: int = 
     conn = db.connect(paths)
     try:
         icons = conn.execute(
-            "SELECT icon_id, filename, content_hash, source_url, file_status"
+            "SELECT icon_id, source_id, filename, content_hash, source_url, file_status"
             " FROM icon WHERE status = 'active'"
         ).fetchall()
         fts_scores = _fts_scores(conn, terms)
@@ -38,6 +38,7 @@ def search_local(paths: AppPaths, context: CanonicalSearchContext, limit: int = 
             results.append(
                 {
                     "icon_id": icon["icon_id"],
+                    "source_id": icon["source_id"],
                     "filename": icon["filename"],
                     "file_status": icon["file_status"],
                     "source_url": icon["source_url"],

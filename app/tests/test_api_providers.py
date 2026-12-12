@@ -3,7 +3,7 @@
 import pytest
 
 from icon_library import api_providers  # noqa: F401  注册三个 API Provider
-from icon_library import remote_json, schema, source
+from icon_library import db, remote_json, schema, source
 from icon_library.providers import get_provider
 from icon_library.search import from_advanced
 
@@ -27,6 +27,7 @@ def test_iconify_search_parses_icons(monkeypatch):
     results = provider.search(from_advanced(name="github"), {"source_id": "S_aaaaaaaa"})
     assert len(results) == 2
     assert results[0].display_name == "github"
+    assert results[0].source_id == "S_aaaaaaaa"
     assert results[0].fetch_locator["url"] == "https://api.iconify.design/mdi/github.svg"
     assert results[0].metadata["icon"] == "mdi:github"
 
@@ -55,6 +56,7 @@ def test_grida_search_parses_list(monkeypatch):
     results = provider.search(from_advanced(name="github"), {"source_id": "S_aaaaaaaa"})
     assert len(results) == 1
     assert results[0].display_name == "GitHub"
+    assert results[0].source_id == "S_aaaaaaaa"
     assert results[0].fetch_locator["url"] == "https://icons.grida.co/dist/simple/github.svg"
 
 
@@ -78,6 +80,7 @@ def test_open_icon_search_parses_items(monkeypatch):
     provider = get_provider("open_icon")
     results = provider.search(from_advanced(name="github"), {"source_id": "S_aaaaaaaa"})
     assert len(results) == 2
+    assert results[0].source_id == "S_aaaaaaaa"
     assert results[0].fetch_locator["url"] == "https://api.open-icon.org/v1/icons/github.svg"
 
 
@@ -219,4 +222,13 @@ def test_iconify_candidate_materializes_and_saves(initialized, monkeypatch):
         initialized, group["group_id"], items[0]["candidate_id"], store=store
     )
     assert saved["icon_id"].startswith("I_")
+    conn = db.connect(initialized)
+    try:
+        row = conn.execute(
+            "SELECT source_id FROM icon WHERE icon_id = ?", (saved["icon_id"],)
+        ).fetchone()
+    finally:
+        conn.close()
+    assert row["source_id"] == source_item["source_id"]
+    assert cand_list[0].source_id == source_item["source_id"]
     store.close_group(group["group_id"])

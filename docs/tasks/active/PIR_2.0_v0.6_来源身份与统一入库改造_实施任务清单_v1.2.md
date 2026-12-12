@@ -1,6 +1,6 @@
 # PIR 2.0 v0.6 来源身份与统一入库改造实施任务清单 v1.2
 
-> **版本状态：** 执行中；A-001～A-004、B-001～B-007、C-001、D-001～D-004 已完成，下一项为 D-005。
+> **版本状态：** 执行中；A-001～A-004、B-001～B-007、C-001、D-001～D-005 已完成，下一项为 D-006。
 >
 > **替代关系：** v1.2 取代 v1.1 作为后续实施依据。v1.1 保留为历史审查稿，不覆盖、不删除。
 >
@@ -16,7 +16,7 @@
 >
 > **基线测试：** 2026-12-11 GitHub Actions 全量 pytest：502 passed，19.77s。
 
-> **当前阶段测试状态：** D-004 最新全量 CI 为 597 passed / 18 failed（[Run 48962206533](https://github.com/theccvast/personal-icon-repository/actions/runs/48962206533)）。与 D-003 的 592 passed / 20 failed 比较，Direct URL Import 的 2 项既有失败全部解决，D-004 新增测试全部通过，新增失败为 0。剩余 18 项与 D-003 失败集合完全一致，属于 API Candidate、Thumbnail、Materialize、Notification、Repair 与 Search 等其他入口，按各自后续任务处理。
+> **当前阶段测试状态：** D-005 最新全量 CI 为 611 passed / 13 failed（[Run 48964324447](https://github.com/theccvast/personal-icon-repository/actions/runs/48964324447)）。与 D-004 的 597 passed / 18 failed 比较，Candidate Source Identity 的 5 项既有失败全部解决，D-005 新增测试全部通过，新增失败为 0。剩余 13 项与 D-004 失败集合完全一致，属于 Thumbnail、Notification、Repair 与 Search 等其他入口，按各自后续任务处理。
 >
 > **本清单性质：** 精确实施任务，不修改 PRD / V1.14 的产品规则；任务勾选必须以代码、测试和验收证据为准。
 
@@ -83,9 +83,9 @@
 | app/icon_library/publish/engine.py | publish_create / publish_overwrite 不接收 source_id；SQL 不写来源身份 | D-001 / D-002 已完成：create 与 overwrite 均必填 source_id，并分别在正式事务写入；Repair 调用方接线留待 D-006，其他生产调用方按 D-003～D-005 处理 |
 | app/icon_library/uploads/upload.py | 本地上传走 Publish，但未提供来源身份 | D-003 已完成：create / overwrite 均由服务端固定传入 UPLOAD_SOURCE_ID；source_url=NULL；Objects Bucket 不变；Git / API / Resolver 覆盖测试通过 |
 | app/icon_library/uploads/remote.py | 用户直接 URL 导入走 Publish，记录实际最终 URL，但没有来源身份 | D-004 已完成：create / overwrite 固定传入 UPLOAD_SOURCE_ID；source_url 保留 asset.final_url；FetchContext 保持 EXPLICIT_USER_URL；重定向、覆盖及 API 归属测试通过 |
-| app/icon_library/materialize.py | Remote Candidate 保存不传来源；投影没有 source_name；无扩展名 slug 的完整文件名主要在 Save 阶段推导 | 保存时按 Candidate 实际来源入库；预览和 Save 使用同一文件名推导；投影 source_name |
-| app/icon_library/search/local.py | Local Search 未查询 source_id | Local Candidate 必须从 icon.source_id 取得来源 |
-| app/icon_library/candidates.py | Remote Candidate 有 source_id；Local Candidate 未附来源；内部 Candidate 序列化含内部字段 | 后端上下文统一保留来源；外部 API 只能返回安全投影 |
+| app/icon_library/materialize.py | Remote Candidate 保存不传来源；投影没有 source_name；无扩展名 slug 的完整文件名主要在 Save 阶段推导 | D-005 已实施：Save 校验并使用 Candidate.source_id 传入 Publish；覆盖更新为新 Candidate 来源；source_name 投影仍待后续任务 |
+| app/icon_library/search/local.py | Local Search 未查询 source_id | D-005 已实施：Local Search 从 icon.source_id 读取来源并传入 Candidate Group |
+| app/icon_library/candidates.py | Remote Candidate 有 source_id；Local Candidate 未附来源；内部 Candidate 序列化含内部字段 | D-005 已实施：Remote Candidate 无 source_id 时跳过；Local Candidate 保留 icon.source_id；外部 API 仍只返回物化安全投影 |
 | app/icon_library/api/search.py | candidate resolve 响应包含 fetch_locator；没有管理页 Candidate Save API | Resolve 不泄露内部定位；增加管理页 Save API 并复用现有保存函数 |
 | app/icon_library/api/sources.py | Browse 直接返回 RawResult；没有检查来源配置是否存在、是否启用 | Browse 转入 Candidate Group / Materialization / Save 主链 |
 | app/icon_library/api/browser.py | Browser Submit 已调用 materialize.save_candidate，再写 Homepage | 保持既有 Bookmark / Homepage 边界；补齐来源与 Browser Hint 归属 |
@@ -698,11 +698,14 @@ Candidate ID、source_url、域名、文件名、MIME 和前端提交参数均�
 **涉及文件：**
 - app/icon_library/materialize.py
 - app/icon_library/candidates.py
-- app/icon_library/publish/engine.py
+- app/icon_library/search/local.py
+- app/icon_library/publish/engine.py（复核现有强制 source_id 与 overwrite 更新逻辑；无需重复改写）
 - app/tests/test_materialize.py
+- app/tests/test_candidates.py
 - app/tests/test_api_providers.py
 - app/tests/test_github_source.py
 - app/tests/test_resolvers.py
+- app/tests/test_search.py
 
 **实施：**
 1. Remote Candidate 在后端保留真实 source_id。
@@ -715,10 +718,27 @@ Candidate ID、source_url、域名、文件名、MIME 和前端提交参数均�
 
 **验收：**
 - Git / Iconify / Grida / Open Icon / Resolver 各自保存到正确 source_id。
+- Remote Candidate 缺少、失效或与 Provider 不匹配的 source_id 时不得物化 / 保存；不得从 URL / Locator 推断。
+- Local Search 从 icon.source_id 读取来源，Candidate Group 保留该值；Local Save 不执行 Publish。
 - Local Candidate 不复制对象、不改来源。
 - Remote Overwrite 保留 Icon ID 但更新来源。
 - Save 不触发第二次 Remote GET。
 - Materialization 失败仍按现有规则静默淘汰，不进入 Pending / Notification。
+
+
+**实施结果（2026-12-12）：已完成（D-005 范围验收通过）**
+
+- Remote Candidate 从 RawResult.source_id 保留来源身份；缺少 source_id 的 RawResult 不进入 Candidate Group。
+- 物化阶段拒绝缺少 Source Identity 的 Remote Candidate，并校验 Candidate.provider_type 与已配置 Source 的 Provider 一致。
+- Save 阶段只使用 Candidate.source_id；检查 Source Identity 存在、不是 Upload Source，且 Provider 类型一致；不从 fetch_locator、final_url、域名或 Provider URL 推断来源。
+- publish_create / publish_overwrite 均接收 Candidate.source_id；覆盖保留原 icon_id，但将 source_id 更新为本次 Candidate 的来源。
+- Local Search 直接查询 icon.source_id；Local Candidate Group 保留该字段；Local Save 只返回原 icon_id，不执行第二次 Publish，不改写原来源。
+- Temporary Original、asset.final_url、现有内容校验、文件名推导、缩略图刷新及 Candidate Group 清理行为保持。
+- publish/engine.py 已具备必填 source_id 与 overwrite 更新 source_id 的实现，本批复核后无需重复修改。
+- 新增五类 Provider 端到端保存测试（GitHub、Iconify、Grida、Open Icon、URL Resolver）、Remote Overwrite 来源切换测试、Local Candidate 不 Publish 测试、缺少来源身份禁止推断测试。
+- 本批修改文件：app/icon_library/materialize.py、app/icon_library/candidates.py、app/icon_library/search/local.py、app/tests/test_materialize.py、app/tests/test_candidates.py、app/tests/test_api_providers.py、app/tests/test_github_source.py、app/tests/test_resolvers.py、app/tests/test_search.py、本任务清单。
+- CI 验收：611 passed / 13 failed（[Run 48964324447](https://github.com/theccvast/personal-icon-repository/actions/runs/48964324447)）。相较 D-004 的 597 passed / 18 failed，Candidate Source Identity 相关的 5 项既有失败全部解决；五类 Provider、Remote Overwrite、Local Candidate 和缺失来源身份测试全部通过；新增失败为 0，剩余 13 项与 D-004 失败集合完全一致，不属于 D-005 范围。
+
 
 ### D-006 Repair 四条来源归属路径
 

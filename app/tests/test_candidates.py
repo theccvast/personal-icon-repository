@@ -88,6 +88,16 @@ def test_candidate_sweeper_daemon_and_stop():
     assert sweeper._thread.daemon is True
     sweeper.stop()
 
+def test_build_group_skips_remote_without_source_identity():
+    context = from_advanced(name="github")
+    group = candidates.build_candidate_group(
+        context,
+        {"raw_results": [_rr(source_id=None)], "items": []},
+        store=candidates.CandidateGroupStore(),
+    )
+    assert group["items"] == []
+
+
 def test_candidate_to_dict():
     candidate = candidates.Candidate(candidate_id="cand_aa", origin="remote", display_name="github")
     item = candidates.candidate_to_dict(candidate)

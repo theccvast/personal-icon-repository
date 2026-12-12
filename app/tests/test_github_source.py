@@ -86,6 +86,7 @@ def test_search_filters_by_search_dirs_and_term(initialized, monkeypatch):
     results = get_provider("github").search(from_advanced(name="github"), item)
     assert len(results) == 1
     assert results[0].display_name == "github.svg"
+    assert results[0].source_id == item["source_id"]
     assert results[0].fetch_locator["path"] == "icons/github.svg"
 
 

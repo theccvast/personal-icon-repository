@@ -114,13 +114,30 @@ def _materialize_local(paths, candidate, group_id, store):
 
 
 def _ensure_remote_source_configured(paths, candidate) -> None:
-    """阻止旧 Candidate 在 Source Configuration 移除后继续发起远端 Fetch。"""
+    """远端 Candidate 必须携带真实 Source Identity，且来源配置仍可用于 Fetch。"""
     if not candidate.source_id:
-        return
+        raise MaterializationError("远端候选缺少来源身份", code="source_identity_missing")
     try:
-        source.get_configured_source(paths, candidate.source_id)
+        configured = source.get_configured_source(paths, candidate.source_id)
     except errors.ApiError as error:
         raise MaterializationError(str(error), code=error.code) from error
+    if candidate.provider_type and configured["provider_type"] != candidate.provider_type:
+        raise MaterializationError("候选来源身份与 Provider 不匹配", code="source_identity_mismatch")
+
+
+def _candidate_source_id(paths, candidate) -> str:
+    """保存时只使用 Candidate 自身的 Source Identity，不从 URL / Locator 推断。"""
+    if not candidate.source_id:
+        raise SaveError("远端候选缺少来源身份", code="source_identity_missing")
+    try:
+        item = source.get_source(paths, candidate.source_id)
+    except errors.ApiError as error:
+        raise SaveError("候选来源身份不存在", code="source_not_found") from error
+    if item["source_type"] == "upload":
+        raise SaveError("远端候选不能归入 Upload 来源", code="invalid_source_identity")
+    if candidate.provider_type and item["provider_type"] != candidate.provider_type:
+        raise SaveError("候选来源身份与 Provider 不匹配", code="source_identity_mismatch")
+    return candidate.source_id
 
 
 def _materialize_remote(paths, candidate, group_id, store):
@@ -255,11 +272,14 @@ def save_candidate(
     if candidate is None:
         raise SaveError("candidate_not_found", code="candidate_not_found")
     if candidate.origin == "local":
+        if not candidate.source_id:
+            raise SaveError("本地候选缺少来源身份", code="source_identity_missing")
         store.close_group(group_id)
         return {"icon_id": candidate.icon_id, "overwritten": False, "origin": "local"}
     asset = store.get_materialized(group_id, candidate_id)
     if asset is None or not asset.temp_original:
         raise SaveError("candidate_not_materialized", code="candidate_not_materialized")
+    source_id = _candidate_source_id(paths, candidate)
     override = normalize_filename(filename or "")
     name = override or candidate.display_name
     if not override and name and not is_allowed_format(name) and asset.format:
@@ -279,6 +299,7 @@ def save_candidate(
         icon_id = publish_overwrite(
             paths,
             icon_id=existing,
+            source_id=source_id,
             content_hash=validation.content_hash,
             source_url=asset.final_url,
             staged_source=Path(asset.temp_original),
@@ -289,6 +310,7 @@ def save_candidate(
         icon_id = publish_create(
             paths,
             icon_id=icon_id,
+            source_id=source_id,
             filename=name,
             content_hash=validation.content_hash,
             source_url=asset.final_url,

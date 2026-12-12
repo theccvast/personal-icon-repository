@@ -279,6 +279,9 @@ def build_candidate_group(
     local_items = evaluation.hard_filter_local(dispatch_result.get("items", []))
     candidates: list[Candidate] = []
     for raw_result in remote:
+        # Remote Candidate without a Source Identity cannot enter the save pipeline.
+        if not raw_result.source_id:
+            continue
         candidates.append(
             Candidate(
                 candidate_id=_candidate_id(),
@@ -297,6 +300,7 @@ def build_candidate_group(
                 origin="local",
                 display_name=item["filename"],
                 icon_id=item["icon_id"],
+                source_id=item.get("source_id"),
                 metadata={
                     "matched_by": item.get("matched_by"),
                     "source_url": item.get("source_url"),
