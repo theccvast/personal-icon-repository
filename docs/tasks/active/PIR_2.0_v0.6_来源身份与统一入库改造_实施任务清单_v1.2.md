@@ -1,6 +1,6 @@
 # PIR 2.0 v0.6 来源身份与统一入库改造实施任务清单 v1.2
 
-> **版本状态：** 执行中；A-001～A-004、B-001～B-007 已完成，下一项为 C-001。
+> **版本状态：** 执行中；A-001～A-004、B-001～B-007、C-001 已完成，下一项为 D-001。
 >
 > **替代关系：** v1.2 取代 v1.1 作为后续实施依据。v1.1 保留为历史审查稿，不覆盖、不删除。
 >
@@ -16,7 +16,7 @@
 >
 > **基线测试：** 2026-12-11 GitHub Actions 全量 pytest：502 passed，19.77s。
 
-> **当前阶段测试状态：** 最新全量 CI 为 491 passed / 103 failed（[Run 48949820175](https://github.com/theccvast/personal-icon-repository/actions/runs/48949820175)）。B-001～B-007 新增专项测试均通过；与 B-006 验收 Run 48949076303 相比，103 项失败集合完全相同，没有新增或扩大的失败，本轮净增加 1 项通过测试。剩余 103 项为既有下游集成缺口：102 项涉及 icon.source_id 写入（包含既有 Candidate Materialization 测试），另 1 项涉及未知文件导入的 Repair 路径。该状态不代表全量回归通过；须在 D 阶段完成后恢复全量测试。
+> **当前阶段测试状态：** 最新全量 CI 为 497 passed / 103 failed（[Run 48953626506](https://github.com/theccvast/personal-icon-repository/actions/runs/48953626506)）。C-001 新增的 6 项初始化专项测试全部通过；与 B-006 验收 Run 48949076303 相比，103 项失败集合完全相同，没有新增或消失的失败，本轮净增加 6 项通过测试。剩余 103 项仍为既有下游集成缺口：102 项涉及 icon.source_id 写入（包含既有 Candidate Materialization 测试），另 1 项涉及未知文件导入的 Repair 路径。该状态不代表全量回归通过；须在 D 阶段完成后恢复全量测试。
 >
 > **本清单性质：** 精确实施任务，不修改 PRD / V1.14 的产品规则；任务勾选必须以代码、测试和验收证据为准。
 
@@ -72,14 +72,14 @@
 
 | 模块 | 当前实现 | 本次必须改变的部分 |
 |---|---|---|
-| app/icon_library/schema.py | SCHEMA_VERSION=3；icon 无 source_id；source 仅支持 git/api/resolver，provider_type 必填；Source 无 identity_key / identity_locator | Schema v4；Upload Source；Source Identity 字段；可空 Provider Configuration；icon.source_id 外键与索引 |
-| app/icon_library/source.py | create_source 每次随机生成新 ID；delete_source 物理删除；配置与身份同一生命周期；Resolver 初始化只要发现任意 Resolver 就跳过全部 | identity_key 匹配恢复；配置移除保留身份；名称独立修改；按 identity_key 幂等初始化 |
-| app/icon_library/ids.py | Source ID 使用 S_ + 8 位十六进制随机生成 | 固定 Upload ID 保留；随机生成器排除保留 ID |
-| app/icon_library/providers.py | Provider 有 validate_config/search，可选 browse；无统一身份定位声明 | 为 Provider 增加最小身份定位契约，不建设通用配置框架 |
-| app/icon_library/github_provider.py | GitHub Provider 已声明 repository_url / branch 不可变；search_dirs 可变；branch 允许为空 | identity 必须使用规范化仓库地址和明确 branch/ref |
-| app/icon_library/api_providers.py | Iconify / Grida / Open Icon 已注册，但没有对应 Source 初始化记录 | 三个固定 API Provider 必须各有一个可调度的内置 Source Identity |
-| app/icon_library/resolvers.py | Resolver immutable_config_keys 为空 | endpoint_template 纳入身份定位并禁止原地改指向 |
-| app/icon_library/bootstrap.py | 只初始化内置 Resolver；启动时没有固定 Upload Identity | 初始化 Upload、固定 API Source 和内置 Resolver；按 identity_key 逐项幂等 |
+| app/icon_library/schema.py | SCHEMA_VERSION=4；icon.source_id 为 NOT NULL 外键并建立索引；source 支持 upload / git / api / resolver，含 identity_key / identity_locator 与 Provider Configuration 状态约束 | 当前 Schema 已具备固定 Upload 身份、永久 Source Identity、可移除 Provider Configuration 与 Icon 来源外键；本批不修改 Schema |
+| app/icon_library/source.py | Source Store 支持 identity_key 去重、身份恢复、名称独立修改、Provider Configuration 移除，并提供 ensure_builtin_sources 统一初始化入口 | C-001 已完成：逐条确保固定 Upload、三个 API 与三个 Resolver；保留既有 name / enabled / config，并将固定来源标记为 builtin |
+| app/icon_library/ids.py | 普通 Source ID 使用 S_ + 8 位十六进制随机生成；UPLOAD_SOURCE_ID 固定为 S_00000000，随机生成器显式排除保留值 | 本批使用既有固定 Upload ID，不修改 ID 格式或生成策略 |
+| app/icon_library/providers.py | Provider 已有 validate_config / identity_locator / search 契约，Browse 与 Materialize Locator 按能力可选；Source Store 统一计算身份键 | 本批直接复用既有 Provider 身份契约，不新增通用配置框架 |
+| app/icon_library/github_provider.py | GitHub Provider 已使用规范化 repository_url + 明确 branch/ref 作为身份；search_dirs 为可变运行配置 | 本批不改 GitHub Provider 身份规则 |
+| app/icon_library/api_providers.py | Iconify / Grida / Open Icon 已注册并声明各自固定 Catalog identity_locator；C-001 为三者分别创建内置 Source Identity | 本批只接入固定 Catalog，不开放任意 API Endpoint |
+| app/icon_library/resolvers.py | Resolver 已将规范化 endpoint_template 作为身份定位字段，并禁止原地改变端点身份 | 本批复用现有 Resolver 身份规则，逐条初始化三个内置端点 |
+| app/icon_library/bootstrap.py | C-001 后在 Schema 与 Provider 注册完成后调用 ensure_builtin_sources；在 Recovery / Writer / Worker 启动前完成 | 初始化失败直接阻止应用启动；不再吞掉 Upload Source 初始化错误 |
 | app/icon_library/publish/engine.py | publish_create / publish_overwrite 不接收 source_id；SQL 不写来源身份 | 两个正式内容写入入口都必须强制接收 source_id |
 | app/icon_library/uploads/upload.py | 本地上传走 Publish，但未提供来源身份 | 固定归入 Upload |
 | app/icon_library/uploads/remote.py | 用户直接 URL 导入走 Publish，记录实际最终 URL，但没有来源身份 | 固定归入 Upload |
@@ -527,6 +527,16 @@ Candidate ID、source_url、域名、文件名、MIME 和前端提交参数均�
 - 用户改过 Source.name / enabled / config 后重启不被覆盖。
 - 不生成默认 Git Source。
 - Upload 固定 ID 始终为 S_00000000。
+
+**实施结果（2026-12-12）：已完成**
+
+- 新增 Upload Source 固定身份：source_id = `S_00000000`，identity_locator = `{"kind":"upload"}`；身份冲突或初始化失败时直接阻止 create_app 完成启动。
+- 新增三个固定 API Source：Iconify、Grida Icons、Open Icon；新增三个内置 Resolver：DuckDuckGo Icons、favicon.vip、bqb.cool。
+- 统一入口 ensure_builtin_sources 按 identity_key 逐条检查；缺失才插入。命中已有远端固定身份时，仅将 builtin 提升为 1，不重置 name、enabled、config。
+- Source 初始化提前至 Recovery、FTS、Cleaner、Scanner、Candidate Sweeper、Notification Writer 之前。
+- 更新旧 Resolver 初始化测试；Browser / Search API 测试禁用内置远端来源，避免单元测试访问真实外部服务。
+- 修改文件：source.py、bootstrap.py、test_source_bootstrap.py（新增）、test_resolvers.py、test_browser_api.py、test_browser_context_fields.py、test_search_api.py。
+- 验收：6 项新增初始化测试通过；全量 pytest 为 497 passed / 103 failed。与 B-006 基线失败集合完全一致，没有新增失败；剩余失败按既定计划由 Phase D 处理。
 
 ---
 
