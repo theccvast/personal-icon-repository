@@ -1,6 +1,6 @@
 # PIR 2.0 v0.6 来源身份与统一入库改造实施任务清单 v1.2
 
-> **版本状态：** 执行中；A-001～A-004、B-001～B-003 已完成，下一项为 B-004。
+> **版本状态：** 执行中；A-001～A-004、B-001～B-004 已完成，下一项为 B-005。
 >
 > **替代关系：** v1.2 取代 v1.1 作为后续实施依据。v1.1 保留为历史审查稿，不覆盖、不删除。
 >
@@ -16,7 +16,7 @@
 >
 > **基线测试：** 2026-12-11 GitHub Actions 全量 pytest：502 passed，19.77s。
 
-> **当前阶段测试状态：** 最新全量 CI 为 476 passed / 103 failed（[Run 48945891061](https://github.com/theccvast/personal-icon-repository/actions/runs/48945891061)）。B-001～B-003 新增专项测试均通过；与 B-002 验收时相比，103 项失败集合完全相同，没有新增或扩大的失败。剩余 103 项为已知下游集成缺口：102 项涉及 icon.source_id 写入（包含既有 Candidate Materialization 测试），另 1 项涉及未知文件导入的 Repair 路径。该状态不代表全量回归通过；须在 D 阶段完成后恢复全量测试。
+> **当前阶段测试状态：** 最新全量 CI 为 482 passed / 103 failed（[Run 48946915924](https://github.com/theccvast/personal-icon-repository/actions/runs/48946915924)）。B-001～B-004 新增专项测试均通过；与 B-003 验收时相比，103 项失败集合完全相同，没有新增或扩大的失败。剩余 103 项为已知下游集成缺口：102 项涉及 icon.source_id 写入（包含既有 Candidate Materialization 测试），另 1 项涉及未知文件导入的 Repair 路径。该状态不代表全量回归通过；须在 D 阶段完成后恢复全量测试。
 >
 > **本清单性质：** 精确实施任务，不修改 PRD / V1.14 的产品规则；任务勾选必须以代码、测试和验收证据为准。
 
@@ -351,7 +351,7 @@ Candidate ID、source_url、域名、文件名、MIME 和前端提交参数均�
 
 ## 4. Phase B — Provider 身份规范化与 Source Store
 
-**阶段状态：** 进行中（B-001～B-003 已完成；下一项 B-004）。
+**阶段状态：** 进行中（B-001～B-004 已完成；下一项 B-005）。
 
 ### B-001 增加最小 Provider Identity 契约
 
@@ -410,25 +410,19 @@ Candidate ID、source_url、域名、文件名、MIME 和前端提交参数均�
 
 ### B-004 URL Resolver Source Identity
 
-**涉及文件：**
-- app/icon_library/resolvers.py
-- app/icon_library/source.py
-- app/tests/test_resolvers.py
-- app/tests/test_source_store.py
-
-**实施：**
-1. Resolver identity_locator 至少包含规范化 endpoint_template。
-2. endpoint_template 纳入 immutable_config_keys，禁止已有 Source ID 原地改指向另一解析服务。
-3. input_mode / response_type 继续按 Provider 当前规则校验。
-4. name 不参与身份键。
-5. 不把 Resolver 变成额外 Source Type；继续使用 source_type=resolver、provider_type=url_icon_resolver。
-
-**验收：**
-- 相同规范化 endpoint_template 恢复同一 Source ID。
-- 不同 endpoint_template 生成不同 Source ID。
-- 改名不改变身份。
-- 原地修改 endpoint_template 返回 immutable_source_identity。
-- Resolver 的 LAN / URL 输入和响应类型现有测试不回退。
+**执行状态：** 已完成。
+**代码提交：** [B-004 实施提交](https://github.com/theccvast/personal-icon-repository/ed036c0e6f255c6eb93127aa86b40537431481fc)。
+**CI 验收：** [Run 48946915924](https://github.com/theccvast/personal-icon-repository/actions/runs/48946915924) — 482 passed / 103 failed；新增 6 项 Resolver 身份测试全部通过。与 B-003 验收时相比，103 项失败集合完全相同，没有新增或扩大的失败。
+**失败归属：** 既有 103 项下游集成缺口未变化：102 项涉及 icon.source_id 写入（包含既有 Candidate Materialization 测试），另 1 项涉及 Repair 未知文件导入路径；不归属 B-004。
+**实现记录：**
+- Resolver 的 identity_locator 仅包含规范化 endpoint_template；source_type=resolver、provider_type=url_icon_resolver 保持不变。
+- endpoint_template 规范化：去除首尾空白；scheme / hostname 转小写；国际化域名转为 IDNA；移除 HTTP/HTTPS 默认端口；空路径规范为 /；移除不参与 HTTP 请求的 fragment。
+- 路径与 query 的大小写、参数顺序和编码保持原样，避免把语义可能不同的端点错误合并。
+- endpoint_template 纳入 immutable_config_keys；通过现有 Source Store 通用更新逻辑阻止 Source ID 原地改指向，返回 immutable_source_identity。source.py 无需增加 Resolver 专用分支。
+- input_mode / response_type 继续执行原有校验，作为运行配置而非身份字段；在端点不变时允许更新，不改变 identity_key。
+- Source.name 不参与身份键；相同规范化端点即使以不同名称重复提交，也复用原 Source ID 且不覆盖已有名称。独立名称 PATCH 按 B-006 实施，本项不提前扩展。
+- 保留现有管理页“添加 URL 解析器”及 POST /api/sources 通用入口，用户仍可自主添加多个不同端点的自定义 Resolver。
+- 新增 6 项测试，覆盖端点规范化、运行参数排除、同端点复用 ID、不同端点独立 ID、端点不可变及运行参数可变；原有 LAN / URL 输入和响应类型测试继续通过。
 
 ### B-005 Source Store 创建与同源恢复
 
