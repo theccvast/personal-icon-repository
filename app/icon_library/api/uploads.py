@@ -29,6 +29,7 @@ def upload_suggest_name():
 
 @api_bp.post("/upload/from-url")
 def upload_from_url():
+    # Source Identity is server-owned; any client-supplied source_id is ignored.
     payload = request.get_json(silent=True) or {}
     result = uploads.import_remote_icon(
         current_paths(),

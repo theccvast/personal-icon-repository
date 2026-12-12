@@ -1,6 +1,6 @@
 # PIR 2.0 v0.6 来源身份与统一入库改造实施任务清单 v1.2
 
-> **版本状态：** 执行中；A-001～A-004、B-001～B-007、C-001、D-001～D-003 已完成，下一项为 D-004。
+> **版本状态：** 执行中；A-001～A-004、B-001～B-007、C-001、D-001～D-004 已完成，下一项为 D-005。
 >
 > **替代关系：** v1.2 取代 v1.1 作为后续实施依据。v1.1 保留为历史审查稿，不覆盖、不删除。
 >
@@ -16,7 +16,7 @@
 >
 > **基线测试：** 2026-12-11 GitHub Actions 全量 pytest：502 passed，19.77s。
 
-> **当前阶段测试状态：** D-003 最新全量 CI 为 592 passed / 20 failed（[Run 48961130699](https://github.com/theccvast/personal-icon-repository/actions/runs/48961130699)）。与 D-002 的 582 passed / 25 failed 比较，原有 5 项 Local Upload 失败已全部恢复，D-003 新增测试全部通过，新增失败为 0。剩余 20 项与 D-002 失败集合完全一致：其中 2 项是 Direct URL Import 尚未传入 Upload Source ID，归 D-004；其余 18 项属于 API Candidate、Thumbnail、Materialize、Notification、Repair 与 Search 等其他入口，按各自后续任务处理。
+> **当前阶段测试状态：** D-004 最新全量 CI 为 597 passed / 18 failed（[Run 48962206533](https://github.com/theccvast/personal-icon-repository/actions/runs/48962206533)）。与 D-003 的 592 passed / 20 failed 比较，Direct URL Import 的 2 项既有失败全部解决，D-004 新增测试全部通过，新增失败为 0。剩余 18 项与 D-003 失败集合完全一致，属于 API Candidate、Thumbnail、Materialize、Notification、Repair 与 Search 等其他入口，按各自后续任务处理。
 >
 > **本清单性质：** 精确实施任务，不修改 PRD / V1.14 的产品规则；任务勾选必须以代码、测试和验收证据为准。
 
@@ -82,7 +82,7 @@
 | app/icon_library/bootstrap.py | C-001 后在 Schema 与 Provider 注册完成后调用 ensure_builtin_sources；在 Recovery / Writer / Worker 启动前完成 | 初始化失败直接阻止应用启动；不再吞掉 Upload Source 初始化错误 |
 | app/icon_library/publish/engine.py | publish_create / publish_overwrite 不接收 source_id；SQL 不写来源身份 | D-001 / D-002 已完成：create 与 overwrite 均必填 source_id，并分别在正式事务写入；Repair 调用方接线留待 D-006，其他生产调用方按 D-003～D-005 处理 |
 | app/icon_library/uploads/upload.py | 本地上传走 Publish，但未提供来源身份 | D-003 已完成：create / overwrite 均由服务端固定传入 UPLOAD_SOURCE_ID；source_url=NULL；Objects Bucket 不变；Git / API / Resolver 覆盖测试通过 |
-| app/icon_library/uploads/remote.py | 用户直接 URL 导入走 Publish，记录实际最终 URL，但没有来源身份 | 固定归入 Upload |
+| app/icon_library/uploads/remote.py | 用户直接 URL 导入走 Publish，记录实际最终 URL，但没有来源身份 | D-004 已完成：create / overwrite 固定传入 UPLOAD_SOURCE_ID；source_url 保留 asset.final_url；FetchContext 保持 EXPLICIT_USER_URL；重定向、覆盖及 API 归属测试通过 |
 | app/icon_library/materialize.py | Remote Candidate 保存不传来源；投影没有 source_name；无扩展名 slug 的完整文件名主要在 Save 阶段推导 | 保存时按 Candidate 实际来源入库；预览和 Save 使用同一文件名推导；投影 source_name |
 | app/icon_library/search/local.py | Local Search 未查询 source_id | Local Candidate 必须从 icon.source_id 取得来源 |
 | app/icon_library/candidates.py | Remote Candidate 有 source_id；Local Candidate 未附来源；内部 Candidate 序列化含内部字段 | 后端上下文统一保留来源；外部 API 只能返回安全投影 |
@@ -677,6 +677,21 @@ Candidate ID、source_url、域名、文件名、MIME 和前端提交参数均�
 - URL 导入覆盖旧 Icon 后来源更新为 Upload。
 - source_url 记录实际最终 URL。
 - Redirect / SSRF / 内容校验现有测试通过。
+
+
+**实施结果（2026-12-12）：已完成（D-004 范围验收通过）**
+
+- import_remote_icon 的 publish_create / publish_overwrite 均由服务端显式传入固定 UPLOAD_SOURCE_ID（S_00000000）。
+- source_url 仍写入 asset.final_url；不改成用户最初输入的 URL，也不因重定向推断或切换 Source Identity。
+- Remote Fetch 仍使用 FetchContext.EXPLICIT_USER_URL；普通 LAN 的显式用户导入语义保持，危险地址、每跳重定向校验与下载限制不变。
+- URL 导入覆盖既有 API Source Icon 时，保留原 icon_id，来源改为 Upload，source_url 更新为本次实际最终 URL。
+- /api/upload/from-url 不读取客户端 source_id；增加 API 回归测试，伪造真实存在的 API Source ID 仍不能改变最终来源。
+- 新增真实 HTTP Redirect 集成测试，验证最终 URL 入库且每一跳均使用 EXPLICIT_USER_URL；新增无效内容测试，验证拒绝入库并清理临时文件。
+- uploads/common.py 经检查只提供共享查询、路径解析与临时文件清理辅助，不持有 Source Identity 写入逻辑；本任务不为凑文件清单而改动该模块。api/uploads.py 仅补充服务端来源归属注释。
+- 不把 Direct URL Import 归入 Resolver；不修改 Resolver Candidate 的来源规则。
+- 本批修改文件：app/icon_library/uploads/remote.py、app/icon_library/api/uploads.py、app/tests/test_upload_lifecycle.py、本任务清单。
+- CI 验收：597 passed / 18 failed（[Run 48962206533](https://github.com/theccvast/personal-icon-repository/actions/runs/48962206533)）。相较 D-003 的 592 passed / 20 failed，Direct URL Import 的 2 项既有失败全部解决，新增测试全部通过，新增失败为 0；剩余 18 项与 D-003 失败集合完全一致，不属于 D-004 范围。
+
 
 ### D-005 Remote Candidate 保存使用 Candidate 实际来源
 
