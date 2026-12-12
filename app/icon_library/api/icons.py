@@ -20,27 +20,15 @@ from ..transactions import transaction
 from . import api_bp, current_paths
 
 
-def _source_label(source_url):
-    """从 source_url 派生 1.0 风格的库标识/名称（2.0 本地图标不归属某个 Source）。"""
-    if not source_url:
-        return "upload", "本地"
-    from urllib.parse import urlparse
-    host = urlparse(source_url).hostname or ""
-    return host or "upload", host or "本地"
-
-
 def _icon_item(row, retention_days: int | None = None) -> dict:
     trashed_at = row["trashed_at"]
-    library_id, library_name = _source_label(row["source_url"])
     return {
         "icon_id": row["icon_id"],
+        "source_id": row["source_id"],
         "source_name": row["source_name"],
-        # 1.0 前端字段兼容
+        # 当前图标网格仍使用 display_name / original_name；来源身份只使用 source_id。
         "display_name": row["filename"],
         "original_name": row["filename"],
-        "library_id": library_id,
-        "library_name": library_name,
-        "source_path": row["source_url"] or "",
         "thumbnail_url": "/api/icons/" + row["icon_id"] + "/thumbnail",
         "filename": row["filename"],
         "format": derived_format(row["filename"]),
@@ -88,24 +76,22 @@ def list_icons():
     where = []
     params = []
     if status != "all":
-        where.append("status = ?")
+        where.append("icon.status = ?")
         params.append(status)
     if q:
-        where.append("filename LIKE ? ESCAPE '\\' COLLATE NOCASE")
+        where.append("icon.filename LIKE ? ESCAPE '\\' COLLATE NOCASE")
         params.append(f"%{q}%")
     if initial:
-        where.append("filename LIKE ? ESCAPE '\\' COLLATE NOCASE")
+        where.append("icon.filename LIKE ? ESCAPE '\\' COLLATE NOCASE")
         params.append(initial[0].upper() + "%")
     if src and src != "all":
-        if src == "upload":
-            where.append("source_url IS NULL")
-        else:
-            hosts = _source_hosts(paths).get(src)
-            if hosts:
-                where.append("(" + " OR ".join("source_url LIKE ?" for _ in hosts) + ")")
-                params.extend([f"%{h}%" for h in hosts])
-            else:
-                where.append("1 = 0")
+        source_id = normalize_external_id(src)
+        if source_id is None or not source_id.startswith("S_"):
+            raise errors.ApiError(
+                400, "invalid_source_id", "source 必须为完整 Source ID"
+            )
+        where.append("icon.source_id = ?")
+        params.append(source_id)
     where_sql = f" WHERE {' AND '.join(where)}" if where else ""
 
     conn = db.connect(paths)
@@ -115,7 +101,7 @@ def list_icons():
         ).fetchone()[0]
         rows = conn.execute(
             f"SELECT icon.*, s.name AS source_name FROM icon "
-            f"LEFT JOIN source AS s ON s.source_id = icon.source_id{where_sql}"
+            f"JOIN source AS s ON s.source_id = icon.source_id{where_sql}"
             " ORDER BY filename COLLATE NOCASE, icon_id"
             " LIMIT ? OFFSET ?",
             params + [page_size, offset],
@@ -229,23 +215,6 @@ def permanent_delete_endpoint(raw_id):
 def clear_trash_endpoint():
     """清空回收站（G-007 合法触发来源）：逐对象永久删除。"""
     return jsonify(clear_trash(current_paths()))
-
-
-def _source_hosts(paths) -> dict[str, list[str]]:
-    """把每个 Source 的可访问 host 收集起来，用于 /api/icons 的 source 过滤（尽力匹配）。"""
-    from urllib.parse import urlparse
-    result: dict[str, list[str]] = {}
-    for item in source.list_sources(paths):
-        hosts = set()
-        config = item.get("config") or {}
-        for key in ("repository_url", "endpoint_template", "url", "src", "download_url"):
-            value = config.get(key)
-            if isinstance(value, str) and "://" in value:
-                host = urlparse(value).hostname
-                if host:
-                    hosts.add(host)
-        result[item["source_id"]] = sorted(hosts)
-    return result
 
 
 @api_bp.get("/libraries")

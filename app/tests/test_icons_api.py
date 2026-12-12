@@ -24,19 +24,46 @@ def initialized(upload_source_paths):
     return upload_source_paths
 
 
-def _create(initialized, tmp_path, filename):
+def _create(initialized, tmp_path, filename, *, source_id=UPLOAD_SOURCE_ID, source_url=None):
     src = tmp_path / "staged.png"
     src.write_bytes(_png())
     icon_id = "I_" + hashlib.sha1(filename.encode()).hexdigest()[:8]
     publish_create(
         initialized,
         icon_id=icon_id,
-        source_id=UPLOAD_SOURCE_ID,
+        source_id=source_id,
         filename=filename,
         content_hash="a" * 64,
+        source_url=source_url,
         staged_source=src,
     )
     return icon_id
+
+
+class _RegistryProvider:
+    provider_type = "registrytest"
+    source_type = "git"
+    immutable_config_keys = frozenset({"identity"})
+
+    def validate_config(self, config):
+        return {"identity": config["identity"]}
+
+    def identity_locator(self, config):
+        return {"identity": config["identity"]}
+
+    def search(self, context, source):
+        return []
+
+
+def _create_registry_source(initialized, *, name, identity):
+    register_provider(_RegistryProvider())
+    return source.create_source(
+        initialized,
+        name=name,
+        source_type="git",
+        provider_type="registrytest",
+        config={"identity": identity},
+    )
 
 
 def test_list_icons_active_and_trashed(initialized, tmp_path, client):
@@ -71,6 +98,109 @@ def test_icon_source(initialized, tmp_path, client):
     resp = client.get(f"/api/icons/{icon_id}/source")
     assert resp.status_code == 200
     assert resp.data == _png()
+
+
+def test_list_icons_projects_source_registry_identity_without_legacy_fields(
+    initialized, tmp_path, client
+):
+    _create(initialized, tmp_path, "upload.png")
+
+    response = client.get("/api/icons?status=all")
+    assert response.status_code == 200
+    item = response.get_json()["items"][0]
+
+    assert item["source_id"] == UPLOAD_SOURCE_ID
+    assert item["source_name"] == "Upload"
+    assert item["source_url"] is None
+    assert not {"library_id", "library_name", "source_path"}.intersection(item)
+
+
+def test_list_icons_filters_exact_source_id_not_source_url_host(
+    initialized, tmp_path, client
+):
+    first = _create_registry_source(
+        initialized, name="Repository A", identity="repository-a"
+    )
+    second = _create_registry_source(
+        initialized, name="Repository B", identity="repository-b"
+    )
+
+    _create(
+        initialized, tmp_path, "first-a.png",
+        source_id=first["source_id"],
+        source_url="https://shared.example/icons/first-a.png",
+    )
+    _create(
+        initialized, tmp_path, "second-b.png",
+        source_id=second["source_id"],
+        source_url="https://shared.example/icons/second-b.png",
+    )
+    _create(
+        initialized, tmp_path, "second-host-a.png",
+        source_id=first["source_id"],
+        source_url="https://another.example/icons/second-host-a.png",
+    )
+
+    first_response = client.get(
+        f"/api/icons?status=all&source={first['source_id']}"
+    )
+    second_response = client.get(
+        f"/api/icons?status=all&source={second['source_id']}"
+    )
+
+    first_items = first_response.get_json()["items"]
+    second_items = second_response.get_json()["items"]
+    assert {item["filename"] for item in first_items} == {
+        "first-a.png", "second-host-a.png"
+    }
+    assert {item["filename"] for item in second_items} == {"second-b.png"}
+    assert {item["source_id"] for item in first_items} == {first["source_id"]}
+    assert {item["source_name"] for item in first_items} == {"Repository A"}
+    assert {item["source_id"] for item in second_items} == {second["source_id"]}
+    assert {item["source_name"] for item in second_items} == {"Repository B"}
+
+
+def test_list_icons_source_filter_uses_fixed_upload_source_id(
+    initialized, tmp_path, client
+):
+    _create(initialized, tmp_path, "upload-filter.png")
+
+    response = client.get(f"/api/icons?status=all&source={UPLOAD_SOURCE_ID}")
+    assert response.status_code == 200
+    assert response.get_json()["total"] == 1
+
+    # "upload" 是旧字符串特判，不再是合法来源筛选值。
+    legacy = client.get("/api/icons?status=all&source=upload")
+    assert legacy.status_code == 400
+    assert legacy.get_json()["error"]["code"] == "invalid_source_id"
+
+
+def test_list_icons_keeps_registry_identity_after_provider_configuration_removed(
+    initialized, tmp_path, client
+):
+    item = _create_registry_source(
+        initialized, name="Retained Source", identity="retained-repository"
+    )
+    _create(
+        initialized, tmp_path, "retained.png",
+        source_id=item["source_id"],
+        source_url="https://old-host.example/icons/retained.png",
+    )
+
+    source.remove_provider_configuration(initialized, item["source_id"])
+
+    response = client.get(
+        f"/api/icons?status=all&source={item['source_id']}"
+    )
+    assert response.status_code == 200
+    body = response.get_json()
+    assert body["total"] == 1
+    assert body["items"][0]["source_id"] == item["source_id"]
+    assert body["items"][0]["source_name"] == "Retained Source"
+    assert body["items"][0]["source_url"] == (
+        "https://old-host.example/icons/retained.png"
+    )
+    assert source.get_source_name(initialized, item["source_id"]) == "Retained Source"
 
 
 class _BrowseProvider:

@@ -1,6 +1,6 @@
 # PIR 2.0 v0.6 来源身份与统一入库改造实施任务清单 v1.2
 
-> **版本状态：** 执行中；A-001～A-004、B-001～B-007、C-001、D-001～D-007、E-001～E-005、F-001～F-003 已完成，下一项为 G-001。
+> **版本状态：** 执行中；A-001～A-004、B-001～B-007、C-001、D-001～D-007、E-001～E-005、F-001～F-003、G-001 已完成，下一项为 G-002。
 >
 > **替代关系：** v1.2 取代 v1.1 作为后续实施依据。v1.1 保留为历史审查稿，不覆盖、不删除。
 >
@@ -16,7 +16,7 @@
 >
 > **基线测试：** 2026-12-11 GitHub Actions 全量 pytest：502 passed，19.77s。
 
-> **当前阶段测试状态：** F-003 最新全量 CI 为 681 passed / 6 failed（[Run 48990459072](https://github.com/theccvast/personal-icon-repository/actions/runs/48990459072)）。与 F-002 的 676 passed / 6 failed 比较，F-003 新增的 5 项 UI 契约 / JavaScript 语法测试全部通过，失败数量未增加。剩余 6 项仍为既有 Thumbnail 4 项、Notification 1 项与 Search 1 项，未由 F-003 引入；最终清理仍由 H-005 负责。
+> **当前阶段测试状态：** G-001 最新全量 CI 为 685 passed / 6 failed（[Run 48992476677](https://github.com/theccvast/personal-icon-repository/actions/runs/48992476677)）。与 F-003 的 681 passed / 6 failed 比较，G-001 新增的 4 项 Icon API 来源身份测试全部通过，失败数量未增加。剩余 6 项仍为既有 Thumbnail 4 项、Notification 1 项与 Search 1 项，未由 G-001 引入；最终清理仍由 H-005 负责。
 >
 > **本清单性质：** 精确实施任务，不修改 PRD / V1.14 的产品规则；任务勾选必须以代码、测试和验收证据为准。
 
@@ -1404,6 +1404,44 @@ Candidate ID、source_url、域名、文件名、MIME 和前端提交参数均�
 - 同 host 不会错误合并。
 - 配置移除后历史 Icon 仍可显示和筛选。
 - source_url 仍可用于资源详情与 Local Search 相关性，但不参与来源归属。
+
+**实施结果（2026-12-12）：已完成**
+
+1. **来源归属与响应投影**
+   - 删除 `_source_label(source_url)`，不再从 URL host 或 NULL 值派生来源名称 / 来源类别。
+   - 删除 `_source_hosts(paths)`，彻底移除按 Provider 配置 host 汇总来源的筛选路径。
+   - `GET /api/icons` 通过 `icon.source_id = source.source_id` JOIN Source Registry，直接读取当前 `source.name`。
+   - 每个 Icon 返回 `source_id`、`source_name`；移除 `library_id`、`library_name`、`source_path`。保留 `source_url` 作为实际资源 URL 字段。
+   - 使用 INNER JOIN：正式 Icon 受 Source 外键约束，Source Identity 永久保留；Provider Configuration 移除不会移除 Registry 行。
+2. **精确来源筛选**
+   - 保留既有查询参数名 `source`；空值 / `all` 表示不过滤。
+   - 其他非空值必须是完整 Source ID，经 `normalize_external_id` 规范化后使用 `icon.source_id = ?` 等值过滤；不再按 URL host 匹配。
+   - `source=upload` 旧字符串特判被移除；Upload 使用固定 ID `S_00000000` 作为筛选值。
+   - 合法格式但不存在的 Source ID 返回空结果；格式无效或非 Source 类型 ID 返回 400 `invalid_source_id`。
+3. **查询语义保持**
+   - `status`、`q`、`initial`、`page`、`page_size` 继续使用原有条件与分页逻辑；仅为 JOIN 查询消除字段歧义，对 Icon 列字段增加 `icon.` 限定。
+   - `source_url` 不参与来源归属 / 筛选，仍作为响应资源事实字段保留，现有 FTS / Local Search 使用不变。
+4. **Source Store 检查**
+   - 检查 `source.py`：已有 `get_source_name()` 直接读取永久 Source Registry 的 `name`，不要求 Provider Configuration 存在；`remove_provider_configuration()` 只将配置字段置空，不删除 Source Identity。
+   - 因此本任务不重复添加 Registry 查询接口；图标列表使用单条 SQL JOIN，避免逐 Icon 调用 `get_source_name()` 产生 N+1 查询。Source Store 无需修改。
+5. **新增测试**
+   - Upload 图标返回固定 `S_00000000` 与 Registry 名称 `Upload`，且响应不再包含三个旧来源字段。
+   - 同 host 的两个 Source 按各自 Source ID 严格分离。
+   - 同一个 Source 的多个不同 host 图标仍归属同一个 Source。
+   - Upload 只接受固定 Source ID；旧 `source=upload` 返回 `invalid_source_id`。
+   - 移除 Provider Configuration 后，历史 Icon 仍能按 Source ID 筛选、显示原 Source.name，并保留原 `source_url`。
+6. **修改文件**
+   - `app/icon_library/api/icons.py`
+   - `app/tests/test_icons_api.py`
+   - `app/icon_library/source.py` 已审查，无需修改；原因见上方 Source Store 检查。
+7. **全量 CI 验收**
+   - GitHub Actions 全量 pytest：**685 passed / 6 failed**，25.08s（[Run 48992476677](https://github.com/theccvast/personal-icon-repository/actions/runs/48992476677)）。
+   - 相比 F-003 的 681 passed / 6 failed，本项新增的 4 项来源身份测试全部通过，失败数量未增加。
+   - 6 项失败仍为既有 Thumbnail 4 项、Notification 1 项、Search 1 项；未由 G-001 引入。
+8. **后续依赖**
+   - 当前 `/api/libraries` 兼容路由及其前端调用尚未删除；由 G-002 迁移到 `/api/sources` 后删除。
+   - 图标管理页 Source Filter 的静态 Upload 选项和旧字段依赖由 G-003 统一迁移；本任务不提前展开 UI 改造。
+
 
 ### G-002 迁移 /api/libraries 兼容调用并删除兼容端点
 
