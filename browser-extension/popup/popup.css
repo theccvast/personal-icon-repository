@@ -9,3 +9,9 @@ input { width: 100%; box-sizing: border-box; padding: 6px; }
 .candidate { display: flex; align-items: center; gap: 8px; padding: 6px; border-bottom: 1px solid #eee; }
 .candidate img { width: 24px; height: 24px; }
 header { display: flex; justify-content: space-between; align-items: center; }
+.candidate { align-items: flex-start; }
+.candidate img { flex: 0 0 24px; object-fit: contain; }
+.candidate-info { display: flex; flex: 1; min-width: 0; flex-direction: column; gap: 2px; }
+.candidate-name { overflow-wrap: anywhere; }
+.candidate-source { color: #6b7280; font-size: 11px; }
+.candidate-list { max-height: 280px; overflow-y: auto; }

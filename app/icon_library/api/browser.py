@@ -3,7 +3,7 @@
 `POST /api/browser/init`：提交 Page Context 与已校验的 Browser Hint，返回 candidate_data（第一页已物化）
 + homepage_data（Phase T 前为占位）+ filename_preflight（scoped occupied filenames）。
 `POST /api/browser/submit`：bookmark + overrides → candidate resolve 保存 icon；
-Homepage Adapter 写入留待 Phase T。
+Homepage Adapter 写入由既有 Phase T 集成处理。
 """
 
 from flask import jsonify, request
@@ -111,7 +111,6 @@ def browser_submit():
     except SafeWriteError as error:
         homepage_result = {"written": False, "code": error.code}
     return jsonify({
-        "icon_id": icon_id,
-        "stable_url": "/" + icon_id,
+        "saved": True,
         "homepage": homepage_result,
     })

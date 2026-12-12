@@ -1,6 +1,6 @@
 # PIR 2.0 v0.6 来源身份与统一入库改造实施任务清单 v1.2
 
-> **版本状态：** 执行中；A-001～A-004、B-001～B-007、C-001、D-001～D-007、E-001～E-004 已完成，下一项为 E-005。
+> **版本状态：** 执行中；A-001～A-004、B-001～B-007、C-001、D-001～D-007、E-001～E-005 已完成，下一项为 F-001。
 >
 > **替代关系：** v1.2 取代 v1.1 作为后续实施依据。v1.1 保留为历史审查稿，不覆盖、不删除。
 >
@@ -16,7 +16,7 @@
 >
 > **基线测试：** 2026-12-11 GitHub Actions 全量 pytest：502 passed，19.77s。
 
-> **当前阶段测试状态：** E-004 最新全量 CI 为 658 passed / 6 failed（[Run 48981995258](https://github.com/theccvast/personal-icon-repository/actions/runs/48981995258)）。与 E-003 的 643 passed / 6 failed 比较，E-004 新增测试全部通过，失败数量未增加。剩余 6 项仍为既有 Thumbnail 4 项、Notification 1 项与 Search 1 项，未由 E-004 引入；最终清理仍由 H-005 负责。
+> **当前阶段测试状态：** E-005 最新全量 CI 为 659 passed / 6 failed（[Run 48983441421](https://github.com/theccvast/personal-icon-repository/actions/runs/48983441421)）。与 E-004 的 658 passed / 6 failed 比较，E-005 新增测试通过，失败数量未增加。剩余 6 项仍为既有 Thumbnail 4 项、Notification 1 项与 Search 1 项，未由 E-005 引入；最终清理仍由 H-005 负责。
 >
 > **本清单性质：** 精确实施任务，不修改 PRD / V1.14 的产品规则；任务勾选必须以代码、测试和验收证据为准。
 
@@ -1092,6 +1092,7 @@ Candidate ID、source_url、域名、文件名、MIME 和前端提交参数均�
 **涉及文件：**
 - browser-extension/popup/popup.js
 - browser-extension/popup/popup.html
+- browser-extension/popup/popup.css
 - app/icon_library/api/browser.py
 - app/tests/test_browser_api.py
 
@@ -1112,6 +1113,44 @@ Candidate ID、source_url、域名、文件名、MIME 和前端提交参数均�
 - Browser Submit 根据 Candidate 后端上下文写入正确 source_id。
 - Homepage YAML 不新增 Source / Candidate 内部字段。
 - 既有 Bookmark、Preflight、Safe Write 测试通过。
+
+**实施结果（2026-12-12）：已完成**
+
+1. **Candidate 卡片展示**
+   - 缩略图通过 Candidate Projection 的 `thumbnail` 获取。
+   - 卡片主文本使用完整 `display_name`，来源副文本使用后端 Projection 提供的 `source_name`。
+   - 不再把 `origin=local/remote` 当作来源名称。
+   - 文件名与来源名使用 DOM `textContent` 写入，不再通过 HTML 字符串插值渲染。
+   - 增加完整文件名换行样式和候选区可访问标签。
+2. **Candidate ID 与内部字段**
+   - `candidate_id` 只作为 radio 的 value 和前端内部选择状态；不显示在卡片或成功提示中。
+   - 选择状态按 `candidate_id` 保存，不再依赖当前数组下标。
+   - 前端不显示 `source_id`、正式 `icon_id` 或 `fetch_locator`。
+   - Browser Submit 成功响应调整为 `saved` 与 `homepage` 状态，不再向扩展返回 `icon_id` / `stable_url`；前端成功提示不暴露内部 ID。
+3. **提交字段与后端来源决策**
+   - Bookmark 请求继续使用 `bookmark.icon = candidate_id`。
+   - 前端只在用户实际修改文件名时提交 `overrides.filename`；不发送 `source_id`、`icon_id` 或 `fetch_locator`。
+   - Browser Submit 仅用 Candidate ID 定位后端 Candidate Group，并调用既有 `materialize.save_candidate`；正式来源身份继续由后端 Candidate 上下文解析。
+   - 增加伪造 `source_id`、`icon_id`、`fetch_locator` 请求字段的回归测试，确认这些客户端字段不影响实际 Upload 来源归属。
+4. **Homepage Adapter 边界**
+   - Browser Submit 只向 Homepage Adapter 传递 Bookmark 所需的 group、name、href、正式 Icon ID、description / abbr。
+   - Homepage Adapter 不接收 Candidate ID、Source ID 或 Fetch Locator，也不承担来源判断。
+   - 增加完整 Browser Submit → Homepage YAML 测试，确认 YAML 不写入 `source_id`、`candidate_id`、`fetch_locator`、`icon_id` 等内部字段。
+5. **分页与选择状态**
+   - 加载更多时追加候选，不覆盖已经显示的卡片；已选 Candidate 保持选中。
+   - 缓存已获取的缩略图 URL，避免每次翻页重新请求之前的缩略图。
+   - 修复首次搜索后“加载更多”按钮的显示条件。
+6. **修改文件**
+   - `browser-extension/popup/popup.js`
+   - `browser-extension/popup/popup.html`
+   - `browser-extension/popup/popup.css`
+   - `app/icon_library/api/browser.py`
+   - `app/tests/test_browser_api.py`
+7. **全量 CI 验收**
+   - GitHub Actions 全量 pytest：**659 passed / 6 failed**，25.06s（[Run 48983441421](https://github.com/theccvast/personal-icon-repository/actions/runs/48983441421)）。
+   - 相比 E-004 的 658 passed / 6 failed，本项新增的 Homepage YAML 隔离测试通过，失败数量未增加。
+   - 剩余 6 项仍为既有 Thumbnail 4 项、Notification 1 项与 Search 1 项；没有新增失败。
+
 
 ---
 

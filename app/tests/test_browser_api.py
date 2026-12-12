@@ -142,13 +142,33 @@ def test_browser_submit_uses_candidate(initialized, tmp_path, client):
             "name": "GitHub",
             "href": "https://github.com",
             "icon": candidate_id,
+            "source_id": "S_FORGED0000",
+            "icon_id": "I_FORGED0000",
+            "fetch_locator": {"url": "https://attacker.example/forged.png"},
         },
-        "overrides": {},
+        "overrides": {
+            "source_id": "S_FORGED0000",
+            "fetch_locator": {"url": "https://attacker.example/forged.png"},
+        },
     })
     assert resp.status_code == 200
     body = resp.get_json()
-    assert body["icon_id"].startswith("I_")
-    assert body["icon_id"] == icon_id
+    assert body["saved"] is True
+    assert "icon_id" not in body
+    assert "candidate_id" not in body
+    assert "stable_url" not in body
+    assert "source_id" not in body
+    assert "fetch_locator" not in body
+    conn = db.connect(initialized)
+    try:
+        row = conn.execute(
+            "SELECT icon_id, source_id FROM icon WHERE filename = ?",
+            ("github.png",),
+        ).fetchone()
+    finally:
+        conn.close()
+    assert row["icon_id"] == icon_id
+    assert row["source_id"] == UPLOAD_SOURCE_ID
 
 def _temporary_png(url, tmp_path):
     path = tmp_path / ("hint-" + hashlib.sha1(url.encode()).hexdigest() + ".png")
@@ -257,14 +277,65 @@ def test_browser_submit_hint_saves_under_upload_identity(
         },
     )
     assert saved.status_code == 200
-    icon_id = saved.get_json()["icon_id"]
     conn = db.connect(initialized)
     try:
         row = conn.execute(
-            "SELECT source_id, source_url FROM icon WHERE icon_id = ?",
-            (icon_id,),
+            "SELECT source_id, source_url FROM icon WHERE source_url = ?",
+            (hint_url,),
         ).fetchone()
     finally:
         conn.close()
     assert row["source_id"] == UPLOAD_SOURCE_ID
     assert row["source_url"] == hint_url
+
+def test_browser_submit_homepage_yaml_contains_no_internal_source_or_candidate_fields(
+    initialized, tmp_path, client, monkeypatch
+):
+    icon_id = _create(initialized, tmp_path, "example.png")
+    homepage_dir = tmp_path / "homepage"
+    homepage_dir.mkdir()
+    bookmarks_path = homepage_dir / "bookmarks.yaml"
+    bookmarks_path.write_text("- General: []\n", encoding="utf-8")
+    monkeypatch.setenv("ICON_REPOSITORY_HOMEPAGE_CONFIG_DIR", str(homepage_dir))
+
+    init_body = client.post(
+        "/api/browser/init",
+        headers=EXT_HEADERS,
+        json={
+            "url": "https://example.com/",
+            "domain": "example.com",
+            "title": "Example",
+            "icon_hints": [],
+        },
+    ).get_json()
+    candidate_id = init_body["candidate_data"]["items"][0]["candidate_id"]
+    response = client.post(
+        "/api/browser/submit",
+        headers=EXT_HEADERS,
+        json={
+            "bookmark": {
+                "group": "General",
+                "name": "Example",
+                "href": "https://example.com/",
+                "icon": candidate_id,
+                "source_id": "S_FORGED0000",
+                "icon_id": "I_FORGED0000",
+                "candidate_id": "cand_FORGED0000",
+                "fetch_locator": {"url": "https://attacker.example/forged.png"},
+            },
+            "overrides": {
+                "source_id": "S_FORGED0000",
+                "fetch_locator": {"url": "https://attacker.example/forged.png"},
+            },
+        },
+    )
+    assert response.status_code == 200
+    body = response.get_json()
+    assert body["saved"] is True
+    assert body["homepage"]["written"] is True
+
+    yaml_text = bookmarks_path.read_text(encoding="utf-8")
+    for internal_field in ("source_id", "candidate_id", "fetch_locator", "icon_id"):
+        assert internal_field not in yaml_text
+    assert "https://example.com/" in yaml_text
+    assert "/"+icon_id in yaml_text

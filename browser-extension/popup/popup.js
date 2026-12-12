@@ -18,8 +18,9 @@
   let groupId = null;
   let position = 0;
   let candidates = [];
-  let selected = null;
+  let selectedCandidateId = null;
   let objectUrls = [];
+  const thumbnailCache = new Map();
   let preflightList = [];
   let defaultFilename = "";
 
@@ -55,9 +56,11 @@
   function revokeThumbnails() {
     objectUrls.forEach((url) => URL.revokeObjectURL(url));
     objectUrls = [];
+    thumbnailCache.clear();
   }
 
   async function thumbnailUrl(c) {
+    if (thumbnailCache.has(c.candidate_id)) return thumbnailCache.get(c.candidate_id);
     if (!settings.pirUrl || !c.thumbnail) return "";
     try {
       const res = await fetch(settings.pirUrl + c.thumbnail, {
@@ -67,6 +70,7 @@
       const blob = await res.blob();
       const url = URL.createObjectURL(blob);
       objectUrls.push(url);
+      thumbnailCache.set(c.candidate_id, url);
       return url;
     } catch (error) {
       return "";
@@ -94,25 +98,50 @@
   });
 
   async function renderCandidates() {
-    revokeThumbnails();
-    const html = await Promise.all(candidates.map(async (c, i) => {
-      const thumb = await thumbnailUrl(c);
-      return `
-      <label class="candidate">
-        <input type="radio" name="cand" value="${i}">
-        <img src="${thumb}" alt="">
-        <span>${c.display_name} <small>(${c.origin})</small></span>
-      </label>`;
-    }));
-    candidateEl.innerHTML = html.join("");
-    candidateEl.querySelectorAll("input[name='cand']").forEach((el) => {
-      el.addEventListener("change", () => {
-        selected = candidates[Number(el.value)];
-        defaultFilename = selected ? selected.display_name : "";
+    const cards = await Promise.all(candidates.map(async (candidate) => {
+      const card = document.createElement("label");
+      card.className = "candidate";
+
+      const radio = document.createElement("input");
+      radio.type = "radio";
+      radio.name = "cand";
+      radio.value = candidate.candidate_id || "";
+      radio.checked = radio.value === selectedCandidateId;
+      radio.setAttribute("aria-label", "选择 " + (candidate.display_name || "候选图标"));
+
+      const image = document.createElement("img");
+      image.alt = "";
+      image.setAttribute("aria-hidden", "true");
+      const thumb = await thumbnailUrl(candidate);
+      if (thumb) image.src = thumb;
+      else image.hidden = true;
+
+      const details = document.createElement("span");
+      details.className = "candidate-info";
+
+      const displayName = document.createElement("span");
+      displayName.className = "candidate-name";
+      displayName.textContent = candidate.display_name || "";
+
+      const sourceName = document.createElement("small");
+      sourceName.className = "candidate-source";
+      sourceName.textContent = candidate.source_name || "来源未知";
+
+      details.append(displayName, sourceName);
+      card.append(radio, image, details);
+
+      radio.addEventListener("change", () => {
+        selectedCandidateId = radio.value;
+        const selectedCandidate = candidates.find(
+          (item) => item.candidate_id === selectedCandidateId
+        );
+        defaultFilename = selectedCandidate ? selectedCandidate.display_name : "";
         filenameEl.value = defaultFilename;
         updatePreflight();
       });
-    });
+      return card;
+    }));
+    candidateEl.replaceChildren(...cards);
   }
 
   initBtn.addEventListener("click", async () => {
@@ -135,9 +164,13 @@
         method: "POST",
         body: JSON.stringify(body),
       });
+      revokeThumbnails();
       groupId = data.candidate_data.group_id;
       position = data.candidate_data.position;
       candidates = data.candidate_data.items || [];
+      selectedCandidateId = null;
+      defaultFilename = "";
+      filenameEl.value = "";
       preflightList = data.filename_preflight || [];
       const groups = (data.homepage_data && data.homepage_data.groups) || [];
       groupSelectEl.innerHTML = "";
@@ -150,7 +183,7 @@
       groupSelectEl.disabled = groups.length === 0;
       groupSelectEl.value = "";
       await renderCandidates();
-      moreBtn.hidden = position < data.candidate_data.total;
+      moreBtn.hidden = position >= data.candidate_data.total;
       statusEl.textContent = "共 " + data.candidate_data.total + " 候选，已显示 " + candidates.length;
     } catch (error) { statusEl.textContent = error.message || "搜索失败"; }
   });
@@ -162,7 +195,11 @@
         method: "POST",
         body: JSON.stringify({ group_id: groupId, position }),
       });
-      candidates = data.items || [];
+      const nextItems = data.items || [];
+      const knownIds = new Set(candidates.map((item) => item.candidate_id));
+      candidates = candidates.concat(
+        nextItems.filter((item) => !knownIds.has(item.candidate_id))
+      );
       position = data.position;
       await renderCandidates();
       moreBtn.hidden = position >= data.total;
@@ -170,7 +207,10 @@
   });
 
   submitBtn.addEventListener("click", async () => {
-    if (!selected) { statusEl.textContent = "请先选择一个候选"; return; }
+    const selectedCandidate = candidates.find(
+      (item) => item.candidate_id === selectedCandidateId
+    );
+    if (!selectedCandidate) { statusEl.textContent = "请先选择一个候选"; return; }
     settings = await getSettings();
     const overrides = {};
     const filename = filenameEl.value.trim();
@@ -181,15 +221,21 @@
         body: JSON.stringify({
           bookmark: {
             group: groupEl.value.trim() || groupSelectEl.value || "默认",
-            name: nameEl.value || selected.display_name,
+            name: nameEl.value || selectedCandidate.display_name,
             href: hrefEl.value || facts.url,
-            icon: selected.candidate_id,
+            icon: selectedCandidateId,
             ...(descEl.value ? { description: descEl.value } : {}),
           },
           overrides,
         }),
       });
-      statusEl.textContent = "已保存 " + data.icon_id;
+      if (data.homepage && data.homepage.written) {
+        statusEl.textContent = "已保存，Bookmark 已写入";
+      } else if (data.homepage && data.homepage.code === "integration_not_ready") {
+        statusEl.textContent = "图标已保存，Homepage 尚未就绪";
+      } else {
+        statusEl.textContent = "图标已保存，Bookmark 未写入";
+      }
     } catch (error) { statusEl.textContent = error.message || "提交失败"; }
   });
 
