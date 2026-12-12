@@ -642,3 +642,127 @@ def test_publish_overwrite_crash_after_backup(indexed_paths, tmp_path, crash):
     assert rows[0]["content_hash"] == "a" * 64
     assert rows[0]["source_url"] == old_source_url
     assert (indexed_paths.objects_dir / "a" / "a.png").read_bytes() == b"old"
+
+
+@pytest.mark.parametrize(
+    "point,committed",
+    [
+        (fault.CHECKPOINT_LIVE_FILE_TO_BACKUP, False),
+        (fault.CHECKPOINT_STAGED_TO_LIVE, False),
+        (fault.CHECKPOINT_SQLITE_BEFORE_COMMIT, False),
+        (fault.CHECKPOINT_SQLITE_AFTER_COMMIT, True),
+    ],
+)
+def test_publish_overwrite_rename_crash_recovery(
+    indexed_paths, tmp_path, crash, point, committed
+):
+    """D-006：文件名、内容、hash、source_url、source_id 同属一次可恢复 Publish。"""
+    icon_id = _icon_id()
+    old_src = _write(tmp_path, "rename-old.png", b"old-content")
+    publish_create(
+        indexed_paths, icon_id=icon_id, source_id=UPLOAD_SOURCE_ID,
+        filename="a.png", content_hash="a" * 64,
+        source_url="https://old.example/a.png", staged_source=old_src,
+    )
+    new_source_id = _create_secondary_source(indexed_paths)
+    new_src = _write(tmp_path, "rename-new.png", b"new-content")
+    old_live = indexed_paths.objects_dir / "a" / "a.png"
+    new_live = indexed_paths.objects_dir / "a" / "b.png"
+
+    crash.at(point)
+    with pytest.raises(CrashInjected):
+        publish_overwrite(
+            indexed_paths, icon_id=icon_id, source_id=new_source_id,
+            new_filename="b.png", content_hash="b" * 64,
+            source_url="https://new.example/b.png", staged_source=new_src,
+        )
+    crash.clear()
+    assert recover_pending_jobs(indexed_paths) == 0
+    assert _journal_rows(indexed_paths) == []
+    rows = _icon_rows(indexed_paths)
+    assert len(rows) == 1
+    if committed:
+        assert rows[0]["filename"] == "b.png"
+        assert rows[0]["source_id"] == new_source_id
+        assert rows[0]["content_hash"] == "b" * 64
+        assert rows[0]["source_url"] == "https://new.example/b.png"
+        assert not old_live.exists()
+        assert new_live.read_bytes() == b"new-content"
+    else:
+        assert rows[0]["filename"] == "a.png"
+        assert rows[0]["source_id"] == UPLOAD_SOURCE_ID
+        assert rows[0]["content_hash"] == "a" * 64
+        assert rows[0]["source_url"] == "https://old.example/a.png"
+        assert old_live.read_bytes() == b"old-content"
+        assert not new_live.exists()
+
+
+@pytest.mark.parametrize(
+    "point",
+    [fault.CHECKPOINT_STAGED_TO_LIVE, fault.CHECKPOINT_SQLITE_BEFORE_COMMIT],
+)
+def test_publish_overwrite_rename_recovery_when_original_is_missing(
+    indexed_paths, tmp_path, crash, point
+):
+    """D-006：原图已丢失时，重命名替换失败不得留下新文件或提前改数据库。"""
+    icon_id = _icon_id()
+    old_src = _write(tmp_path, "missing-old.png", b"old-content")
+    publish_create(
+        indexed_paths, icon_id=icon_id, source_id=UPLOAD_SOURCE_ID,
+        filename="a.png", content_hash="a" * 64,
+        source_url="https://old.example/a.png", staged_source=old_src,
+    )
+    old_live = indexed_paths.objects_dir / "a" / "a.png"
+    old_live.unlink()
+    new_live = indexed_paths.objects_dir / "a" / "b.png"
+    new_source_id = _create_secondary_source(indexed_paths)
+    new_src = _write(tmp_path, "missing-new.png", b"new-content")
+
+    crash.at(point)
+    with pytest.raises(CrashInjected):
+        publish_overwrite(
+            indexed_paths, icon_id=icon_id, source_id=new_source_id,
+            new_filename="b.png", content_hash="b" * 64,
+            source_url="https://new.example/b.png", staged_source=new_src,
+        )
+    crash.clear()
+    assert recover_pending_jobs(indexed_paths) == 0
+    assert _journal_rows(indexed_paths) == []
+    rows = _icon_rows(indexed_paths)
+    assert len(rows) == 1
+    assert rows[0]["filename"] == "a.png"
+    assert rows[0]["source_id"] == UPLOAD_SOURCE_ID
+    assert rows[0]["content_hash"] == "a" * 64
+    assert rows[0]["source_url"] == "https://old.example/a.png"
+    assert not old_live.exists()
+    assert not new_live.exists()
+
+
+def test_publish_overwrite_rename_rejects_unknown_target_file(
+    indexed_paths, tmp_path
+):
+    """D-006：目标路径存在未登记文件时拒绝替换，不覆盖未知数据。"""
+    icon_id = _icon_id()
+    old_src = _write(tmp_path, "collision-old.png", b"old-content")
+    publish_create(
+        indexed_paths, icon_id=icon_id, source_id=UPLOAD_SOURCE_ID,
+        filename="a.png", content_hash="a" * 64,
+        staged_source=old_src,
+    )
+    target = indexed_paths.objects_dir / "a" / "b.png"
+    target.write_bytes(b"unknown-data")
+    staged = _write(tmp_path, "collision-new.png", b"new-content")
+    with pytest.raises(ValueError, match="目标文件已存在"):
+        publish_overwrite(
+            indexed_paths, icon_id=icon_id, source_id=UPLOAD_SOURCE_ID,
+            new_filename="b.png", content_hash="b" * 64,
+            staged_source=staged,
+        )
+    row = _icon_rows(indexed_paths)[0]
+    assert row["filename"] == "a.png"
+    assert row["source_id"] == UPLOAD_SOURCE_ID
+    assert (indexed_paths.objects_dir / "a" / "a.png").read_bytes() == b"old-content"
+    assert target.read_bytes() == b"unknown-data"
+    assert staged.read_bytes() == b"new-content"
+    assert _journal_rows(indexed_paths) == []
+

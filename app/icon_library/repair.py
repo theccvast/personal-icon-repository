@@ -16,7 +16,7 @@ from . import db, errors, pending
 from .config import AppPaths
 from .filenames import find_icon_id_by_filename
 from .icons.storage import formal_path
-from .ids import generate_icon_id
+from .ids import UPLOAD_SOURCE_ID, generate_icon_id
 from .names import is_allowed_format, normalize_filename
 from .publish import publish_create, publish_overwrite
 from .remote_fetch import FetchContext, fetch_remote_asset
@@ -72,15 +72,6 @@ def _clear_icon_missing(paths: AppPaths, icon_id: str) -> None:
         pending.clear(conn, kind=pending.KIND_ICON_MISSING, issue_key=icon_id)
 
 
-def _rename_icon_record(paths: AppPaths, icon_id: str, new_filename: str) -> None:
-    """缺失图标直接改名记录；原文件不存在时不能走 publish_rename。"""
-    with transaction(paths) as conn:
-        conn.execute(
-            "UPDATE icon SET filename = ? WHERE icon_id = ?",
-            (new_filename, icon_id),
-        )
-
-
 def _refresh_thumbnail(paths: AppPaths, icon_id: str, filename: str) -> None:
     source = formal_path(paths, {"icon_id": icon_id, "filename": filename})
     if source.is_file() and not generate_thumbnail(paths, icon_id, source):
@@ -132,6 +123,7 @@ def restore_from_source(paths: AppPaths, icon_id: str, source_url: str | None) -
             publish_overwrite(
                 paths,
                 icon_id=icon_id,
+                source_id=row["source_id"],
                 content_hash=validation.content_hash,
                 source_url=asset.final_url,
                 staged_source=temporary_path,
@@ -160,14 +152,11 @@ def upload_replace(
     if not is_allowed_format(target_name):
         raise errors.ApiError(400, "invalid_format", f"不支持的文件格式：{target_name}")
     try:
-        if target_name != row["filename"]:
-            existing = find_icon_id_by_filename(paths, target_name, exclude_icon_id=icon_id)
-            if existing is not None:
-                raise errors.ApiError(409, "conflict_name_exists", "存在同名图标")
-            _rename_icon_record(paths, icon_id, target_name)
         publish_overwrite(
             paths,
             icon_id=icon_id,
+            source_id=UPLOAD_SOURCE_ID,
+            new_filename=target_name,
             content_hash=content_hash,
             source_url=None,
             staged_source=Path(staged_source),
@@ -198,7 +187,9 @@ def repair_from_candidate(
     located = store.locate_candidate(candidate_id)
     if located is None:
         raise errors.ApiError(404, "candidate_not_found", "候选不存在或已过期")
-    group_id, _candidate, asset = located
+    group_id, candidate, asset = located
+    if candidate.origin != "remote":
+        raise errors.ApiError(400, "candidate_not_remote", "只能使用远端候选修复图标")
     group = store.get_group(group_id)
     now_ms = int(time.time() * 1000)
     if group is None or now_ms - group.created_at >= group.ttl * 1000:
@@ -206,6 +197,12 @@ def repair_from_candidate(
     if asset is None or not asset.temp_original or not Path(asset.temp_original).is_file():
         raise errors.ApiError(400, "candidate_not_materialized", "候选尚未物化或临时文件已失效")
     temporary_path = Path(asset.temp_original)
+    from .materialize import SaveError, resolve_candidate_source_id
+
+    try:
+        candidate_source_id = resolve_candidate_source_id(paths, candidate)
+    except SaveError as error:
+        raise errors.ApiError(409, error.code, str(error)) from error
     try:
         validation = validate_content(temporary_path, row["filename"])
     except ContentValidationError as error:
@@ -215,6 +212,7 @@ def repair_from_candidate(
         publish_overwrite(
             paths,
             icon_id=icon_id,
+            source_id=candidate_source_id,
             content_hash=validation.content_hash,
             source_url=asset.final_url,
             staged_source=temporary_path,
@@ -267,6 +265,7 @@ def import_unknown_file(
             icon_id = publish_overwrite(
                 paths,
                 icon_id=existing,
+                source_id=UPLOAD_SOURCE_ID,
                 content_hash=validation.content_hash,
                 source_url=None,
                 staged_source=source,
@@ -276,6 +275,7 @@ def import_unknown_file(
             icon_id = publish_create(
                 paths,
                 icon_id=icon_id,
+                source_id=UPLOAD_SOURCE_ID,
                 filename=name,
                 content_hash=validation.content_hash,
                 source_url=None,

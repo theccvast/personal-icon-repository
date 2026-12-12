@@ -164,29 +164,51 @@ def publish_overwrite(
     content_hash: str,
     source_url=None,
     staged_source: Path,
+    new_filename: str | None = None,
 ) -> str:
+    """原子替换内容与来源；可选同时改名，统一纳入同一 Journal / Manifest。"""
     row = _read_icon(paths, icon_id)
-    filename = row["filename"]
+    old_filename = row["filename"]
+    filename = old_filename if new_filename is None else new_filename
+    if not is_allowed_format(filename):
+        raise ValueError(f"不支持的文件格式：{filename}")
+    renaming = filename != old_filename
+    if renaming:
+        if find_icon_id_by_filename(paths, filename, exclude_icon_id=icon_id) is not None:
+            raise ValueError(f"文件名已存在：{filename}")
+        target_live = _live_abs(paths, icon_id, filename)
+        if target_live.exists():
+            raise ValueError(f"目标文件已存在：{filename}")
+
     job_id = begin_publish(paths, operation="overwrite", target_icon_id=icon_id)
 
     def prepare(paths, job_dir):
-        staged = _stage_content(job_dir, filename, staged_source)
+        old_live = _live_abs(paths, icon_id, old_filename)
         live = _live_abs(paths, icon_id, filename)
-        return {
+        had_old_live = old_live.is_file()
+        # 重命名目标必须在 Publish 开始时不存在，避免覆盖未登记的未知文件。
+        if renaming and live.exists():
+            raise ValueError(f"目标文件已存在：{filename}")
+        staged = _stage_content(job_dir, filename, staged_source)
+        manifest = {
             "version": MANIFEST_VERSION,
             "operation": "overwrite",
             "target_icon_id": icon_id,
             "filename": filename,
             "live": _rel_icons_dir(paths, live),
             "staged": str(staged.relative_to(job_dir)),
-            "backup": f"backup/{filename}",
+            "backup": f"backup/{old_filename}",
+            "had_old_live": had_old_live,
         }
+        if renaming:
+            manifest["old_live"] = _rel_icons_dir(paths, old_live)
+        return manifest
 
     def commit(paths, job_id, manifest):
         with transaction(paths) as conn:
             conn.execute(
-                "UPDATE icon SET content_hash = ?, source_url = ?, source_id = ? WHERE icon_id = ?",
-                (content_hash, source_url, source_id, icon_id),
+                "UPDATE icon SET filename = ?, content_hash = ?, source_url = ?, source_id = ? WHERE icon_id = ?",
+                (filename, content_hash, source_url, source_id, icon_id),
             )
             fts.upsert_index(
                 conn, icon_id=icon_id, filename=filename, source_url=source_url
@@ -196,8 +218,6 @@ def publish_overwrite(
     _run_publish(paths, job_id, prepare, commit)
     return icon_id
 
-
-@icon_asset_writer
 def publish_permanent_delete(paths: AppPaths, *, icon_id: str) -> str:
     row = _read_icon(paths, icon_id)
     filename = row["filename"]

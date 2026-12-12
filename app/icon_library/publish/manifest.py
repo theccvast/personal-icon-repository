@@ -69,12 +69,19 @@ def apply_file_ops(paths: AppPaths, job_dir: Path, manifest: dict) -> None:
         os.replace(staged, live)
         fault.crash_point(fault.CHECKPOINT_STAGED_TO_LIVE)
     elif operation == "overwrite":
-        if backup is not None:
+        had_old_live = manifest.get("had_old_live", True)
+        backup_source = old_live or live
+        if old_live is not None and live.exists():
+            raise ValueError("overwrite 目标文件已存在")
+        if had_old_live:
+            if backup is None or not backup_source.is_file():
+                raise ValueError("overwrite 原文件状态与 Manifest 不一致")
             backup.parent.mkdir(parents=True, exist_ok=True)
-            if live.exists():
-                os.replace(live, backup)
-                fault.crash_point(fault.CHECKPOINT_LIVE_FILE_TO_BACKUP)
-        if staged is None:
+            os.replace(backup_source, backup)
+            fault.crash_point(fault.CHECKPOINT_LIVE_FILE_TO_BACKUP)
+        elif backup_source.exists():
+            raise ValueError("overwrite 原文件状态与 Manifest 不一致")
+        if staged is None or not staged.is_file():
             raise ValueError("overwrite 需要 staged 文件")
         live.parent.mkdir(parents=True, exist_ok=True)
         os.replace(staged, live)
@@ -101,7 +108,6 @@ def apply_file_ops(paths: AppPaths, job_dir: Path, manifest: dict) -> None:
     else:
         raise ValueError(f"未知发布动作：{operation}")
 
-
 def recover_file_ops(paths: AppPaths, job_dir: Path, manifest: dict) -> None:
     """按 manifest 逆序恢复文件状态（publishing 中断时使用）。"""
     operation = manifest["operation"]
@@ -117,11 +123,22 @@ def recover_file_ops(paths: AppPaths, job_dir: Path, manifest: dict) -> None:
         if staged is not None:
             staged.unlink(missing_ok=True)
     elif operation == "overwrite":
+        had_old_live = manifest.get("had_old_live", True)
+        original_live = old_live or live
         if backup is not None and backup.exists():
-            live.parent.mkdir(parents=True, exist_ok=True)
-            os.replace(backup, live)
-        elif staged is not None and not live.exists():
-            raise RuntimeError("发布恢复失败：缺少备份文件")
+            if live.exists():
+                live.unlink()
+            if original_live != live and original_live.exists():
+                raise RuntimeError("发布恢复失败：旧文件路径被占用")
+            original_live.parent.mkdir(parents=True, exist_ok=True)
+            os.replace(backup, original_live)
+        elif had_old_live:
+            if not original_live.exists():
+                raise RuntimeError("发布恢复失败：缺少原文件或备份文件")
+            # 未生成 backup 表示文件切换尚未开始，原文件保持原位。
+        elif staged is not None and not staged.exists():
+            # 原图本就缺失；若 staged 已被移入 live，回滚必须删除新文件。
+            live.unlink(missing_ok=True)
     elif operation == "permanent_delete":
         if backup is not None and backup.exists():
             live.parent.mkdir(parents=True, exist_ok=True)
@@ -145,3 +162,4 @@ def recover_file_ops(paths: AppPaths, job_dir: Path, manifest: dict) -> None:
             raise RuntimeError("发布恢复失败：缺少重命名源文件")
     else:
         raise ValueError(f"未知发布动作：{operation}")
+

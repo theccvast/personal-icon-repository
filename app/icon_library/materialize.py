@@ -125,7 +125,7 @@ def _ensure_remote_source_configured(paths, candidate) -> None:
         raise MaterializationError("候选来源身份与 Provider 不匹配", code="source_identity_mismatch")
 
 
-def _candidate_source_id(paths, candidate) -> str:
+def resolve_candidate_source_id(paths, candidate) -> str:
     """保存时只使用 Candidate 自身的 Source Identity，不从 URL / Locator 推断。"""
     if not candidate.source_id:
         raise SaveError("远端候选缺少来源身份", code="source_identity_missing")
@@ -279,7 +279,7 @@ def save_candidate(
     asset = store.get_materialized(group_id, candidate_id)
     if asset is None or not asset.temp_original:
         raise SaveError("candidate_not_materialized", code="candidate_not_materialized")
-    source_id = _candidate_source_id(paths, candidate)
+    source_id = resolve_candidate_source_id(paths, candidate)
     override = normalize_filename(filename or "")
     name = override or candidate.display_name
     if not override and name and not is_allowed_format(name) and asset.format:

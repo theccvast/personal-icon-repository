@@ -1,6 +1,6 @@
 # PIR 2.0 v0.6 来源身份与统一入库改造实施任务清单 v1.2
 
-> **版本状态：** 执行中；A-001～A-004、B-001～B-007、C-001、D-001～D-005 已完成，下一项为 D-006。
+> **版本状态：** 执行中；A-001～A-004、B-001～B-007、C-001、D-001～D-006 已完成，下一项为 D-007。
 >
 > **替代关系：** v1.2 取代 v1.1 作为后续实施依据。v1.1 保留为历史审查稿，不覆盖、不删除。
 >
@@ -16,7 +16,7 @@
 >
 > **基线测试：** 2026-12-11 GitHub Actions 全量 pytest：502 passed，19.77s。
 
-> **当前阶段测试状态：** D-005 最新全量 CI 为 611 passed / 13 failed（[Run 48964324447](https://github.com/theccvast/personal-icon-repository/actions/runs/48964324447)）。与 D-004 的 597 passed / 18 failed 比较，Candidate Source Identity 的 5 项既有失败全部解决，D-005 新增测试全部通过，新增失败为 0。剩余 13 项与 D-004 失败集合完全一致，属于 Thumbnail、Notification、Repair 与 Search 等其他入口，按各自后续任务处理。
+> **当前阶段测试状态：** D-006 最新全量 CI 为 628 passed / 6 failed（[Run 48968104911](https://github.com/theccvast/personal-icon-repository/actions/runs/48968104911)）。与 D-005 的 611 passed / 13 failed 比较，Repair 相关的 7 项既有失败全部解决；D-006 新增测试全部通过，新增失败为 0。剩余 6 项均为 Thumbnail、Notification 与 Search 的既有失败，不属于 D-006 范围，按各自后续任务处理。
 >
 > **本清单性质：** 精确实施任务，不修改 PRD / V1.14 的产品规则；任务勾选必须以代码、测试和验收证据为准。
 
@@ -746,7 +746,9 @@ Candidate ID、source_url、域名、文件名、MIME 和前端提交参数均�
 - app/icon_library/repair.py
 - app/icon_library/materialize.py
 - app/icon_library/publish/engine.py
+- app/icon_library/publish/manifest.py
 - app/tests/test_repair.py
+- app/tests/test_publish.py
 
 **实施：**
 1. restore_from_source：读取原 Icon 行的 source_id，恢复时继续使用该 source_id；不得因 source_url 失效或重定向改变来源身份。
@@ -766,6 +768,17 @@ Candidate ID、source_url、域名、文件名、MIME 和前端提交参数均�
 
 **范围边界：**
 当前 upload_replace 存在“先单独更新 filename，再执行 Publish”的既有实现。它的原子重命名问题不属于来源身份规则本身，不得在本任务中以补偿性二次 Rename 方式掩盖。实施 D-006 时必须增加失败场景验证；若确认该路径会留下错误正式状态，应单独扩展 Publish Journal / Manifest，确保文件名、内容、hash、source_url、source_id 在同一可恢复 Publish 操作中提交，不允许只修 source_id 而引入新的半完成状态。
+
+
+**实施结果（2026-12-12）：已完成，CI 范围验收通过**
+
+- 四条 Repair 路径已统一补入来源身份：Restore 使用原 Icon.source_id；Upload Replace 与 Unknown Import 使用固定 Upload ID；Candidate Repair 使用 Candidate.source_id。
+- Candidate Repair 复用已物化 Temporary Original；不触发第二次 Fetch。缺少、失效、类型不匹配的 Candidate Source Identity 会在 Publish 前拒绝。
+- Thumbnail 重建与移入 Trash 不替换图标内容，不修改 source_id。
+- 已确认 upload_replace 原有“先改 filename、后 Publish”存在半完成风险。现扩展 Publish Overwrite 的 Manifest：文件名、内容、hash、source_url、source_id 在同一 Publish Journal / SQLite 提交中更新；旧文件是否存在也进入 Manifest，支持原图已丢失时失败回滚。
+- 新增失败注入与崩溃恢复测试，覆盖改名替换、原图缺失、目标路径未知文件、Candidate Publish 失败及来源身份保持。
+- CI 验收：628 passed / 6 failed（[Run 48968104911](https://github.com/theccvast/personal-icon-repository/actions/runs/48968104911)）。与 D-005 相比，7 项 Repair 既有失败全部解决；新增失败为 0。剩余 6 项与 D-005 的非 Repair 失败集合一致。
+- D-006 修改文件：app/icon_library/repair.py、app/icon_library/materialize.py、app/icon_library/publish/engine.py、app/icon_library/publish/manifest.py、app/tests/test_repair.py、app/tests/test_publish.py、本任务清单。
 
 ### D-007 全仓正式内容写入边界扫描
 
