@@ -411,7 +411,7 @@ Candidate ID、source_url、域名、文件名、MIME 和前端提交参数均�
 ### B-004 URL Resolver Source Identity
 
 **执行状态：** 已完成。
-**代码提交：** [B-004 实施提交](https://github.com/theccvast/personal-icon-repository/ed036c0e6f255c6eb93127aa86b40537431481fc)。
+**代码提交：** [B-004 实施提交](https://github.com/theccvast/personal-icon-repository/commit/ed036c0e6f255c6eb93127aa86b40537431481fc)。
 **CI 验收：** [Run 48946915924](https://github.com/theccvast/personal-icon-repository/actions/runs/48946915924) — 482 passed / 103 failed；新增 6 项 Resolver 身份测试全部通过。与 B-003 验收时相比，103 项失败集合完全相同，没有新增或扩大的失败。
 **失败归属：** 既有 103 项下游集成缺口未变化：102 项涉及 icon.source_id 写入（包含既有 Candidate Materialization 测试），另 1 项涉及 Repair 未知文件导入路径；不归属 B-004。
 **实现记录：**
