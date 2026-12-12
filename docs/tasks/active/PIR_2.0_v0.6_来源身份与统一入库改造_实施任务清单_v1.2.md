@@ -1,6 +1,6 @@
 # PIR 2.0 v0.6 来源身份与统一入库改造实施任务清单 v1.2
 
-> **版本状态：** 执行中；A-001～A-004、B-001、B-002 已完成，下一项为 B-003。
+> **版本状态：** 执行中；A-001～A-004、B-001～B-003 已完成，下一项为 B-004。
 >
 > **替代关系：** v1.2 取代 v1.1 作为后续实施依据。v1.1 保留为历史审查稿，不覆盖、不删除。
 >
@@ -16,7 +16,7 @@
 >
 > **基线测试：** 2026-12-11 GitHub Actions 全量 pytest：502 passed，19.77s。
 
-> **当前阶段测试状态：** 最新全量 CI 为 456 passed / 103 failed（[Run 48834243610](https://github.com/theccvast/personal-icon-repository/actions/runs/48834243610)）。B-001、B-002 专项测试均通过；与 B-001 验收时相比，103 项失败集合完全相同，没有新增或扩大的失败。剩余 103 项为已知下游集成缺口：102 项涉及 icon.source_id 写入，另 1 项涉及未知文件导入的 Repair 路径。该状态不代表全量回归通过；须在 D 阶段完成后恢复全量测试。
+> **当前阶段测试状态：** 最新全量 CI 为 476 passed / 103 failed（[Run 48945891061](https://github.com/theccvast/personal-icon-repository/actions/runs/48945891061)）。B-001～B-003 新增专项测试均通过；与 B-002 验收时相比，103 项失败集合完全相同，没有新增或扩大的失败。剩余 103 项为已知下游集成缺口：102 项涉及 icon.source_id 写入（包含既有 Candidate Materialization 测试），另 1 项涉及未知文件导入的 Repair 路径。该状态不代表全量回归通过；须在 D 阶段完成后恢复全量测试。
 >
 > **本清单性质：** 精确实施任务，不修改 PRD / V1.14 的产品规则；任务勾选必须以代码、测试和验收证据为准。
 
@@ -351,7 +351,7 @@ Candidate ID、source_url、域名、文件名、MIME 和前端提交参数均�
 
 ## 4. Phase B — Provider 身份规范化与 Source Store
 
-**阶段状态：** 进行中（B-001、B-002 已完成；下一项 B-003）。
+**阶段状态：** 进行中（B-001～B-003 已完成；下一项 B-004）。
 
 ### B-001 增加最小 Provider Identity 契约
 
@@ -396,27 +396,17 @@ Candidate ID、source_url、域名、文件名、MIME 和前端提交参数均�
 
 ### B-003 三个固定 API Provider 身份
 
-**涉及文件：**
-- app/icon_library/api_providers.py
-- app/icon_library/providers.py
-- app/icon_library/source.py
-- app/tests/test_api_providers.py
-- app/tests/test_source_store.py
-
-**实施：**
-1. Iconify identity_locator 指向固定 Iconify 服务 / Catalog。
-2. Grida identity_locator 指向固定 Grida 服务 / Catalog。
-3. Open Icon identity_locator 指向固定 Open Icon 服务 / Catalog。
-4. provider_type 分别为 iconify、grida、open_icon。
-5. Provider 的 prefix/category 等可选运行筛选参数不得进入身份键。
-6. 不允许用户通过任意 API URL 建立新 Provider 身份。
-7. 三个 Provider 继续复用现有 Search、RawResult、Remote Fetch、Materialization。
-
-**验收：**
-- 三个 Provider 分别得到不同 identity_key。
-- 同一个 API Provider 重复添加不会生成多个 Source Identity。
-- 修改运行筛选参数不改变 Source ID。
-- 不引入第四个 API Provider 或任意 API 配置入口。
+**执行状态：** 已完成。
+**代码提交：** [B-003 实施提交](https://github.com/theccvast/personal-icon-repository/commit/9e3e4c4814e6e78f09ef971ed81704e043c64ed1)。
+**CI 验收：** [Run 48945891061](https://github.com/theccvast/personal-icon-repository/actions/runs/48945891061) — 476 passed / 103 failed；本项新增的身份、配置限制及 Source Store 测试全部通过。与 B-002 阶段相比，103 项失败集合完全相同，没有新增失败。
+**失败归属：** 既有 103 项下游集成缺口未变化：102 项涉及 icon.source_id 写入（其中包括既有 Candidate Materialization 测试），另 1 项涉及 Repair 未知文件导入路径；不归属 B-003。
+**实现记录：**
+- Iconify、Grida、Open Icon 分别使用固定 Catalog URL 作为 identity_locator；三个 provider_type 保持 iconify、grida、open_icon。
+- 运行筛选配置不参与身份计算：Iconify 仅接受 prefix/category，Grida 仅接受 vendor，Open Icon 仅接受 category。
+- 三个 Provider 均拒绝 api_url、base_url 等任意服务地址字段，不提供用户自定义 API URL。
+- 明确固定第一版 API Provider 集合为三个，不增加第四个 Provider。
+- Source Store 对 Provider 配置增加对象类型校验；现有 Search、RawResult、Remote Fetch、Materialization 主链未改动。
+- 新增测试覆盖固定 Catalog、身份唯一、重复添加复用 Source ID、筛选参数更新不改变身份，以及拒绝自定义 API 地址。
 
 ### B-004 URL Resolver Source Identity
 
