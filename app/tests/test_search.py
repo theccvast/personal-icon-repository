@@ -81,11 +81,21 @@ def test_from_browser_structured():
         domain="github.com",
         title="GitHub",
         description="d",
-        icon_hints=["https://github.com/favicon.ico"],
+        icon_hints=[{
+            "url": "https://github.com/favicon.ico",
+            "rel": "icon",
+            "type": "image/x-icon",
+            "sizes": "32x32",
+        }],
     )
     assert ctx.input_origin == "browser_extension"
     assert ctx.title == "GitHub"
-    assert ctx.icon_hints[0] == "https://github.com/favicon.ico"
+    assert ctx.icon_hints[0] == {
+        "url": "https://github.com/favicon.ico",
+        "rel": "icon",
+        "type": "image/x-icon",
+        "sizes": "32x32",
+    }
 
 
 def test_publish_maintains_fts(initialized, tmp_path):

@@ -6,6 +6,54 @@ full_host 为派生值。
 """
 
 from dataclasses import dataclass, field
+from urllib.parse import urlsplit
+
+
+MAX_BROWSER_HINT_URL_LENGTH = 2048
+_MAX_HINT_FIELD_LENGTH = 128
+
+
+def _normalize_icon_hints(values) -> list[dict]:
+    """校验并保留 Browser 页面明确提供的 URL / rel / sizes / type 事实。"""
+    if not isinstance(values, list):
+        return []
+    result = []
+    seen = set()
+    for value in values:
+        if not isinstance(value, dict):
+            continue
+        url = value.get("url")
+        if not isinstance(url, str):
+            continue
+        url = url.strip()
+        if not url or len(url) > MAX_BROWSER_HINT_URL_LENGTH or any(ch.isspace() for ch in url):
+            continue
+        try:
+            parsed = urlsplit(url)
+            hostname = parsed.hostname
+            _ = parsed.port
+        except ValueError:
+            continue
+        if (
+            parsed.scheme.lower() not in ("http", "https")
+            or not parsed.netloc
+            or not hostname
+            or parsed.username is not None
+            or parsed.password is not None
+        ):
+            continue
+        normalized_url = parsed._replace(fragment="").geturl()
+        if normalized_url in seen:
+            continue
+        seen.add(normalized_url)
+        hint = {"url": normalized_url}
+        for key in ("rel", "sizes", "type"):
+            field_value = value.get(key, "")
+            if not isinstance(field_value, str):
+                field_value = ""
+            hint[key] = field_value.strip()[:_MAX_HINT_FIELD_LENGTH]
+        result.append(hint)
+    return result
 
 
 @dataclass
@@ -21,7 +69,7 @@ class CanonicalSearchContext:
     title: str | None = None
     keywords: list[str] = field(default_factory=list)
     description: str | None = None
-    icon_hints: list[str] = field(default_factory=list)
+    icon_hints: list[dict] = field(default_factory=list)
 
     def match_terms(self) -> list[str]:
         """用于检索的词项：name + title + keywords（去空去重）。"""
@@ -85,5 +133,5 @@ def from_browser(
         name=name or None,
         keywords=_normalize_keywords(keywords),
         description=description or None,
-        icon_hints=list(icon_hints or []),
+        icon_hints=_normalize_icon_hints(icon_hints),
     )

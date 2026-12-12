@@ -13,7 +13,9 @@ import threading
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
+from urllib.parse import urlsplit
 
+from .ids import UPLOAD_SOURCE_ID
 from . import evaluation
 from .search.context import CanonicalSearchContext
 from .search.normalize import derive_domain
@@ -47,6 +49,8 @@ class Candidate:
     fetch_locator: dict | None = None
     metadata: dict = field(default_factory=dict)
     score: int = 0
+    fetch_context: str | None = None
+    page_url: str | None = None
 
 
 @dataclass
@@ -104,7 +108,11 @@ def score_candidate(context: CanonicalSearchContext, candidate: Candidate) -> in
 def soft_evaluate(context: CanonicalSearchContext, candidates: list[Candidate]) -> list[Candidate]:
     """O-003：明显无关排除、明显相关排前、不确定保守保留；Local/Remote 不固定加分。"""
     scored = [(score_candidate(context, candidate), candidate) for candidate in candidates]
-    kept = [(score, candidate) for score, candidate in scored if score > 0]
+    kept = [
+        (score if score > 0 else 1, candidate)
+        for score, candidate in scored
+        if score > 0 or candidate.fetch_context == "browser_auto_hint"
+    ]
     kept.sort(key=lambda pair: (-pair[0], pair[1].display_name))
     for score, candidate in kept:
         candidate.score = score
@@ -295,6 +303,54 @@ def build_candidate_group(
                 metadata=dict(raw_result.metadata),
             )
         )
+    # Browser Hint 是页面明确声明的临时 URL 候选：固定归 Upload Identity，
+    # 但仍以 Remote Candidate 的方式物化；Fetch 安全上下文单独标记。
+    page_url = context.url or ""
+    try:
+        page = urlsplit(page_url)
+        _ = page.port
+        valid_page_url = (
+            page.scheme.lower() in ("http", "https")
+            and bool(page.netloc)
+            and bool(page.hostname)
+            and page.username is None
+            and page.password is None
+        )
+    except ValueError:
+        valid_page_url = False
+    if context.input_origin == "browser_extension" and valid_page_url:
+        page_host = page.hostname.lower()
+        hint_domain = context.domain or context.full_host or page_host
+        seen_hints = set()
+        for hint in context.icon_hints:
+            hint_url = hint.get("url") if isinstance(hint, dict) else None
+            if not hint_url or hint_url in seen_hints:
+                continue
+            seen_hints.add(hint_url)
+            try:
+                path_name = urlsplit(hint_url).path.rsplit("/", 1)[-1]
+            except ValueError:
+                path_name = ""
+            candidates.append(
+                Candidate(
+                    candidate_id=_candidate_id(),
+                    origin="remote",
+                    display_name=path_name or "favicon",
+                    source_id=UPLOAD_SOURCE_ID,
+                    fetch_locator={"url": hint_url},
+                    metadata={
+                        "domain": hint_domain,
+                        "browser_hint": {
+                            "rel": hint.get("rel", ""),
+                            "sizes": hint.get("sizes", ""),
+                            "type": hint.get("type", ""),
+                        },
+                    },
+                    fetch_context="browser_auto_hint",
+                    page_url=page_url,
+                )
+            )
+
     for item in local_items:
         # Formal Local Icon rows must retain their persisted Source Identity.
         # Do not manufacture an Upload fallback for malformed search results.

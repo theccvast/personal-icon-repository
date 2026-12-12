@@ -1,6 +1,6 @@
 # PIR 2.0 v0.6 来源身份与统一入库改造实施任务清单 v1.2
 
-> **版本状态：** 执行中；A-001～A-004、B-001～B-007、C-001、D-001～D-007、E-001～E-003 已完成，下一项为 E-004。
+> **版本状态：** 执行中；A-001～A-004、B-001～B-007、C-001、D-001～D-007、E-001～E-004 已完成，下一项为 E-005。
 >
 > **替代关系：** v1.2 取代 v1.1 作为后续实施依据。v1.1 保留为历史审查稿，不覆盖、不删除。
 >
@@ -16,7 +16,7 @@
 >
 > **基线测试：** 2026-12-11 GitHub Actions 全量 pytest：502 passed，19.77s。
 
-> **当前阶段测试状态：** E-003 最新全量 CI 为 643 passed / 6 failed（[Run 48978936165](https://github.com/theccvast/personal-icon-repository/actions/runs/48978936165)）。与 E-002 的 642 passed / 6 failed 比较，E-003 新增测试通过，失败数量未增加。剩余 6 项仍为既有 Thumbnail 4 项、Notification 1 项与 Search 1 项，未由 E-003 引入；最终清理仍由 H-005 负责。
+> **当前阶段测试状态：** E-004 最新全量 CI 为 658 passed / 6 failed（[Run 48981995258](https://github.com/theccvast/personal-icon-repository/actions/runs/48981995258)）。与 E-003 的 643 passed / 6 failed 比较，E-004 新增测试全部通过，失败数量未增加。剩余 6 项仍为既有 Thumbnail 4 项、Notification 1 项与 Search 1 项，未由 E-004 引入；最终清理仍由 H-005 负责。
 >
 > **本清单性质：** 精确实施任务，不修改 PRD / V1.14 的产品规则；任务勾选必须以代码、测试和验收证据为准。
 
@@ -1024,6 +1024,7 @@ Candidate ID、source_url、域名、文件名、MIME 和前端提交参数均�
 - app/tests/test_browser_api.py
 - app/tests/test_remote_fetch.py
 - app/tests/test_materialize.py
+- app/tests/test_search.py（同步更新 Browser Hint 对象契约）
 
 **实施：**
 1. 修正 icon_hints 的内部类型与校验，使其能够保留 PRD 规定的 URL、rel、sizes、type 等页面事实；当前 popup 发送的是对象列表，不得错误地按普通字符串处理。
@@ -1048,6 +1049,43 @@ Candidate ID、source_url、域名、文件名、MIME 和前端提交参数均�
 - 特殊危险地址仍被拒绝。
 - Git / API / Resolver / Local Candidate 来源映射不受影响。
 - Candidate Group 关闭或过期后临时文件清理。
+
+**实施结果（2026-12-12）：已完成**
+
+1. **Hint 输入契约与校验**
+   - `CanonicalSearchContext.icon_hints` 从字符串列表调整为结构化对象列表。
+   - 保留 `url`、`rel`、`sizes`、`type`；仅接受 HTTP(S)、有效主机与有效端口，拒绝凭据 URL、非 HTTP(S)、空值、超长 URL 和错误类型。
+   - 去除不参与 HTTP Fetch 的 fragment，并按规范化 URL 确定性去重；不设置任意 Hint 数量上限，所有有效去重 Hint 均可进入候选流程。
+2. **Browser 发现行为核对**
+   - 检查 `browser-extension/popup/popup.js` 与 `browser-extension/chromium/page-hints.js`。
+   - 现有实现已满足 Native favicon 优先：Native favicon 为有效 HTTP(S) URL 时只提交该 Hint，不额外扫描 DOM / Manifest。
+   - Native 不可用时，只读取页面显式声明的 DOM / Manifest 图标；URL 在浏览器侧规范化并去重。该部分已有实现符合本任务要求，无需改写。
+3. **Candidate 接入**
+   - Browser Extension 的有效 Hint 被转换为 Candidate Group 中的临时候选，使用普通 Remote Candidate 物化流程。
+   - Candidate 内部单独标记 `fetch_context=browser_auto_hint` 与当前页面 `page_url`；不创建 Browser Provider 或 Browser Source Type。
+   - Browser Hint 的 `source_id` 固定为 `UPLOAD_SOURCE_ID`；`provider_type` 保持为空，不会误走 API Provider Fetch。
+4. **Fetch 与 LAN 安全**
+   - Browser Hint 明确使用 `FetchContext.BROWSER_AUTO_HINT`，并把当前页面 `page_url` 传入 Remote Fetch。
+   - 普通 LAN 目标仅在当前页面主机所有 DNS 解析地址均属于普通 LAN，且目标与页面同主机或同可注册主域时允许访问。
+   - 公网页面不能借 Hint 访问无关私有 LAN；混合公网 / 内网 DNS 解析结果不放行。
+   - Loopback、Link-local、Multicast、Unspecified、Reserved 与 Metadata 地址继续由统一危险地址规则拒绝。
+5. **统一入库与生命周期**
+   - Browser Hint 保存时仅允许使用固定 Upload Identity；Upload Source 不经过 Provider Configuration 校验。
+   - Browser Submit 仍以 `candidate_id` 定位候选；只有用户提交后才执行正式 Publish。
+   - 新增测试确认 Browser Init 只创建临时候选，不提前创建正式 Icon。
+   - Candidate Group 关闭或过期时，Browser Hint 的临时原图与缩略图均由既有 Group Store 生命周期机制清理。
+   - Git / API / Resolver Candidate 仍使用各自 Source Identity；Local Candidate 保留原 `source_id`，原有来源映射测试继续通过。
+6. **测试覆盖与修改文件**
+   - 新增结构化 Hint 字段保留、非法 Hint 过滤、重复 Hint 去重、超过 50 条仍完整接收等测试。
+   - 新增多 Hint Candidate、Upload 归属、显式 FetchContext / page_url、正式入库时机、关闭 / 过期临时文件清理测试。
+   - 新增公网到无关 LAN 拦截、关联 LAN 放行、无关 LAN 拦截、非法 page_url 与危险地址拦截测试。
+   - 更新 `app/tests/test_search.py` 中原有 Browser Hint 字符串契约断言。
+   - 实际修改：`app/icon_library/search/context.py`、`candidates.py`、`materialize.py`、`remote_fetch.py`、`api/browser.py`，以及 `app/tests/test_browser_context_fields.py`、`test_browser_api.py`、`test_remote_fetch.py`、`test_materialize.py`、`test_search.py`。
+7. **全量 CI 验收**
+   - GitHub Actions 全量 pytest：**658 passed / 6 failed**，21.54s（[Run 48981995258](https://github.com/theccvast/personal-icon-repository/actions/runs/48981995258)）。
+   - 相比 E-003 的 643 passed / 6 failed，新增 15 项测试全部通过，失败数量未增加。
+   - 剩余 6 项仍为既有 Thumbnail 4 项、Notification 1 项、Search 1 项；没有新增失败。
+
 
 ### E-005 Browser Extension Candidate 展示与提交
 

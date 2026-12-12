@@ -808,3 +808,66 @@ def test_fetch_context_by_provider_type(initialized, monkeypatch):
         store.add_candidate(group_id, cand)
         materialize.materialize_candidate(initialized, cand, group_id, store)
         assert captured["context"] == expected, provider_type
+
+def test_browser_hint_fetch_context_is_explicit_and_passes_page_url(initialized, monkeypatch):
+    captured = {}
+
+    def fake(url, **kwargs):
+        captured.update(kwargs)
+        return _asset(url)
+
+    source.ensure_builtin_sources(initialized)
+    monkeypatch.setattr(materialize, "fetch_remote_asset", fake)
+    store = candidates.CandidateGroupStore()
+    group_id = store.create_group()
+    page_url = "http://192.168.1.10/dashboard"
+    candidate = candidates.Candidate(
+        candidate_id="cand_browser_hint",
+        origin="remote",
+        display_name="favicon.ico",
+        source_id=UPLOAD_SOURCE_ID,
+        fetch_locator={"url": "http://192.168.1.10/favicon.ico"},
+        fetch_context=FetchContext.BROWSER_AUTO_HINT.value,
+        page_url=page_url,
+    )
+    store.add_candidate(group_id, candidate)
+    projection = materialize.materialize_candidate(initialized, candidate, group_id, store)
+    assert projection["source_name"] == "Upload"
+    assert captured["context"] == FetchContext.BROWSER_AUTO_HINT
+    assert captured["page_url"] == page_url
+
+@pytest.mark.parametrize("cleanup", ["close", "expire"])
+def test_browser_hint_temporary_assets_follow_group_lifecycle(
+    initialized, monkeypatch, cleanup
+):
+    source.ensure_builtin_sources(initialized)
+    monkeypatch.setattr(materialize, "fetch_remote_asset", lambda url, **kw: _asset(url))
+    store = candidates.CandidateGroupStore()
+    group_id = store.create_group()
+    group = store.get_group(group_id)
+    candidate = candidates.Candidate(
+        candidate_id="cand_browser_hint_cleanup",
+        origin="remote",
+        display_name="favicon.ico",
+        source_id=UPLOAD_SOURCE_ID,
+        fetch_locator={"url": "https://example.com/favicon.ico"},
+        fetch_context=FetchContext.BROWSER_AUTO_HINT.value,
+        page_url="https://example.com/",
+    )
+    store.add_candidate(group_id, candidate)
+    materialize.materialize_candidate(initialized, candidate, group_id, store)
+    asset = store.get_materialized(group_id, candidate.candidate_id)
+    original = Path(asset.temp_original)
+    thumbnail = Path(asset.thumbnail)
+    assert original.is_file()
+    assert thumbnail.is_file()
+
+    if cleanup == "close":
+        store.close_group(group_id)
+    else:
+        assert store.sweep_expired(
+            now_ms=group.created_at + group.ttl * 1000
+        ) == 1
+
+    assert not original.exists()
+    assert not thumbnail.exists()

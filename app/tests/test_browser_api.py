@@ -6,11 +6,12 @@ import io
 import pytest
 from PIL import Image
 
-from icon_library import candidates, db, schema
+from icon_library import candidates, db, materialize, schema
 from icon_library.ids import UPLOAD_SOURCE_ID
 from icon_library.auth import hash_password
 from icon_library.integrations.homepage import config as homepage_config
 from icon_library.publish import publish_create
+from icon_library.remote_fetch import FetchContext, TemporaryRemoteAsset
 
 
 @pytest.fixture(autouse=True)
@@ -148,3 +149,122 @@ def test_browser_submit_uses_candidate(initialized, tmp_path, client):
     body = resp.get_json()
     assert body["icon_id"].startswith("I_")
     assert body["icon_id"] == icon_id
+
+def _temporary_png(url, tmp_path):
+    path = tmp_path / ("hint-" + hashlib.sha1(url.encode()).hexdigest() + ".png")
+    path.write_bytes(_png())
+    return TemporaryRemoteAsset(path, url, {"content-type": "image/png"}, path.stat().st_size)
+
+
+def test_browser_init_materializes_multiple_hint_candidates_as_upload(
+    initialized, client, monkeypatch, tmp_path
+):
+    captured = []
+
+    def fake_fetch(url, **kwargs):
+        captured.append((url, kwargs.get("context"), kwargs.get("page_url")))
+        return _temporary_png(url, tmp_path)
+
+    monkeypatch.setattr(materialize, "fetch_remote_asset", fake_fetch)
+    page_url = "https://docs.example.com/start"
+    hints = [
+        {
+            "url": "https://docs.example.com/favicon.ico",
+            "rel": "icon",
+            "sizes": "32x32",
+            "type": "image/x-icon",
+        },
+        {
+            "url": "https://cdn.example.com/brand.svg",
+            "rel": "apple-touch-icon",
+            "sizes": "180x180",
+            "type": "image/svg+xml",
+        },
+    ]
+    resp = client.post(
+        "/api/browser/init",
+        headers=EXT_HEADERS,
+        json={
+            "url": page_url,
+            "domain": "docs.example.com",
+            "title": "Example Docs",
+            "icon_hints": hints,
+        },
+    )
+    assert resp.status_code == 200
+    body = resp.get_json()
+    items = body["candidate_data"]["items"]
+    assert len(items) == 2
+    assert {item["display_name"] for item in items} == {"favicon.ico", "brand.svg"}
+    assert all(item["source_name"] == "Upload" for item in items)
+    assert all(item["origin"] == "remote" for item in items)
+
+    conn = db.connect(initialized)
+    try:
+        assert conn.execute("SELECT COUNT(*) FROM icon").fetchone()[0] == 0
+    finally:
+        conn.close()
+
+    group = candidates.get_store().get_group(body["candidate_data"]["group_id"])
+    assert group is not None
+    assert len(group.candidates) == 2
+    assert all(item.source_id == UPLOAD_SOURCE_ID for item in group.candidates)
+    assert all(item.provider_type is None for item in group.candidates)
+    assert all(item.fetch_context == FetchContext.BROWSER_AUTO_HINT.value for item in group.candidates)
+    assert all(item.page_url == page_url for item in group.candidates)
+    assert {entry[1] for entry in captured} == {FetchContext.BROWSER_AUTO_HINT}
+    assert {entry[2] for entry in captured} == {page_url}
+
+
+def test_browser_submit_hint_saves_under_upload_identity(
+    initialized, client, monkeypatch, tmp_path
+):
+    monkeypatch.setattr(
+        materialize,
+        "fetch_remote_asset",
+        lambda url, **kwargs: _temporary_png(url, tmp_path),
+    )
+    hint_url = "https://example.com/favicon.png"
+    init = client.post(
+        "/api/browser/init",
+        headers=EXT_HEADERS,
+        json={
+            "url": "https://example.com/",
+            "domain": "example.com",
+            "title": "Example",
+            "icon_hints": [{
+                "url": hint_url,
+                "rel": "icon",
+                "sizes": "32x32",
+                "type": "image/png",
+            }],
+        },
+    )
+    assert init.status_code == 200
+    body = init.get_json()
+    candidate_id = body["candidate_data"]["items"][0]["candidate_id"]
+    saved = client.post(
+        "/api/browser/submit",
+        headers=EXT_HEADERS,
+        json={
+            "bookmark": {
+                "group": "default",
+                "name": "Example",
+                "href": "https://example.com/",
+                "icon": candidate_id,
+            },
+            "overrides": {},
+        },
+    )
+    assert saved.status_code == 200
+    icon_id = saved.get_json()["icon_id"]
+    conn = db.connect(initialized)
+    try:
+        row = conn.execute(
+            "SELECT source_id, source_url FROM icon WHERE icon_id = ?",
+            (icon_id,),
+        ).fetchone()
+    finally:
+        conn.close()
+    assert row["source_id"] == UPLOAD_SOURCE_ID
+    assert row["source_url"] == hint_url

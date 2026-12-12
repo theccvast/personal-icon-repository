@@ -15,7 +15,7 @@ from urllib.parse import quote
 from . import candidates, db, errors, source
 from .config import AppPaths
 from .filenames import find_icon_id_by_filename
-from .ids import generate_icon_id
+from .ids import UPLOAD_SOURCE_ID, generate_icon_id
 from .icons.storage import formal_path
 from .names import derived_format, normalize_filename
 from .publish import publish_create, publish_overwrite
@@ -63,6 +63,8 @@ def _fetch_context(candidate) -> FetchContext:
     URL Resolver 结果用 URL_RESOLVER_RESULT；用户配置的 Git Source 用
     CONFIGURED_SOURCE（允许普通 LAN）；API Provider 资产用 API_PROVIDER_ASSET。
     """
+    if candidate.fetch_context == FetchContext.BROWSER_AUTO_HINT.value:
+        return FetchContext.BROWSER_AUTO_HINT
     if candidate.provider_type == "url_icon_resolver":
         return FetchContext.URL_RESOLVER_RESULT
     if candidate.provider_type == "github":
@@ -146,9 +148,25 @@ def _materialize_local(paths, candidate, group_id, store):
 
 
 def _ensure_remote_source_configured(paths, candidate) -> None:
-    """远端 Candidate 必须携带真实 Source Identity，且来源配置仍可用于 Fetch。"""
+    """远端 Candidate 必须携带真实 Source Identity；Browser Hint 使用固定 Upload Identity。"""
     if not candidate.source_id:
         raise MaterializationError("远端候选缺少来源身份", code="source_identity_missing")
+    if candidate.fetch_context == FetchContext.BROWSER_AUTO_HINT.value:
+        if candidate.source_id != UPLOAD_SOURCE_ID:
+            raise MaterializationError(
+                "Browser Hint 必须归属 Upload 来源", code="invalid_source_identity"
+            )
+        try:
+            item = source.get_source(paths, candidate.source_id)
+        except errors.ApiError as error:
+            raise MaterializationError(
+                "Upload 来源身份不存在", code="source_identity_missing"
+            ) from error
+        if item["source_type"] != "upload":
+            raise MaterializationError(
+                "Browser Hint 来源身份无效", code="invalid_source_identity"
+            )
+        return
     try:
         configured = source.get_configured_source(paths, candidate.source_id)
     except errors.ApiError as error:
@@ -161,6 +179,16 @@ def resolve_candidate_source_id(paths, candidate) -> str:
     """保存时只使用 Candidate 自身的 Source Identity，不从 URL / Locator 推断。"""
     if not candidate.source_id:
         raise SaveError("远端候选缺少来源身份", code="source_identity_missing")
+    if candidate.fetch_context == FetchContext.BROWSER_AUTO_HINT.value:
+        if candidate.source_id != UPLOAD_SOURCE_ID:
+            raise SaveError("Browser Hint 必须归属 Upload 来源", code="invalid_source_identity")
+        try:
+            item = source.get_source(paths, candidate.source_id)
+        except errors.ApiError as error:
+            raise SaveError("Upload 来源身份不存在", code="source_not_found") from error
+        if item["source_type"] != "upload":
+            raise SaveError("Browser Hint 来源身份无效", code="invalid_source_identity")
+        return candidate.source_id
     try:
         item = source.get_source(paths, candidate.source_id)
     except errors.ApiError as error:
@@ -176,7 +204,16 @@ def _materialize_remote(paths, candidate, group_id, store):
     url = _download_url(candidate.fetch_locator)
     if not url:
         raise MaterializationError("no_fetch_locator")
-    remote = fetch_remote_asset(url, context=_fetch_context(candidate))
+    fetch_context = _fetch_context(candidate)
+    remote = fetch_remote_asset(
+        url,
+        context=fetch_context,
+        page_url=(
+            candidate.page_url
+            if fetch_context == FetchContext.BROWSER_AUTO_HINT
+            else None
+        ),
+    )
     temp_orig = remote.temp_path
     thumb_target = _temp_thumb_target()
     try:

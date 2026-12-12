@@ -128,3 +128,57 @@ def test_browser_init_without_name_keywords_ok(initialized, tmp_path, client):
     assert resp.status_code == 200
     body = resp.get_json()
     assert body["candidate_data"]["items"][0]["display_name"] == "github.png"
+
+def test_from_browser_preserves_valid_icon_hint_facts():
+    ctx = from_browser(
+        url="https://docs.example.com/page",
+        icon_hints=[{
+            "url": "https://cdn.example.com/icons/site.svg#view",
+            "rel": "apple-touch-icon",
+            "sizes": "180x180",
+            "type": "image/svg+xml",
+        }],
+    )
+    assert ctx.icon_hints == [{
+        "url": "https://cdn.example.com/icons/site.svg",
+        "rel": "apple-touch-icon",
+        "sizes": "180x180",
+        "type": "image/svg+xml",
+    }]
+
+
+def test_from_browser_discards_invalid_and_duplicate_icon_hints():
+    ctx = from_browser(
+        icon_hints=[
+            {"url": "javascript:alert(1)", "rel": "icon"},
+            {"url": "file:///etc/passwd"},
+            {"url": "https://user:pass@example.com/icon.png"},
+            {"url": "https://example.com/icon.png#one", "rel": "icon"},
+            {"url": "https://example.com/icon.png#two", "rel": "shortcut icon"},
+            "https://example.com/not-an-object.png",
+            {"url": "https://example.com/invalid port.png"},
+        ]
+    )
+    assert ctx.icon_hints == [{
+        "url": "https://example.com/icon.png",
+        "rel": "icon",
+        "sizes": "",
+        "type": "",
+    }]
+
+
+def test_from_browser_non_list_icon_hints_becomes_empty():
+    assert from_browser(icon_hints="https://example.com/favicon.ico").icon_hints == []
+
+def test_from_browser_keeps_all_deduplicated_hints_without_arbitrary_count_cap():
+    hints = [
+        {
+            "url": f"https://example.com/icons/{index}.png",
+            "rel": "icon",
+            "sizes": "32x32",
+            "type": "image/png",
+        }
+        for index in range(55)
+    ]
+    ctx = from_browser(icon_hints=hints)
+    assert len(ctx.icon_hints) == 55

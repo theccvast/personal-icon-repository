@@ -242,7 +242,20 @@ def _context_allows_ordinary_lan(
     if context == FetchContext.BROWSER_AUTO_HINT:
         if not page_url:
             return False
-        page_host = urlparse(page_url).hostname or ""
+        try:
+            page = urlparse(page_url)
+            _ = page.port
+        except ValueError:
+            return False
+        if (
+            page.scheme.lower() not in ("http", "https")
+            or not page.netloc
+            or not page.hostname
+            or page.username is not None
+            or page.password is not None
+        ):
+            return False
+        page_host = page.hostname
         if not _host_is_ordinary_lan(page_host):
             return False
         return _is_reasonably_related(page_url, target_hostname)
@@ -256,14 +269,17 @@ def _host_is_ordinary_lan(hostname: str) -> bool:
         addresses = _resolve_host(hostname)
     except errors.ApiError:
         return False
+    if not addresses:
+        return False
+    # 页面主机的所有解析地址都必须属于普通 LAN；混合公网 / 内网 DNS 结果不放行。
     for address in addresses:
         try:
             ip = ipaddress.ip_address(address)
         except ValueError:
-            continue
-        if _is_ordinary_lan(ip):
-            return True
-    return False
+            return False
+        if _is_dangerous_ip(ip) or not _is_ordinary_lan(ip):
+            return False
+    return True
 
 
 def _is_reasonably_related(page_url: str, target_hostname: str) -> bool:

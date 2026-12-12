@@ -239,3 +239,74 @@ def test_fetch_blank_url_rejected():
     with pytest.raises(errors.ApiError) as exc:
         remote_fetch.fetch_remote_asset("")
     assert exc.value.code == "invalid_url"
+
+def test_browser_hint_rejects_non_http_page_url_for_lan_target(monkeypatch):
+    _stub_resolve(monkeypatch, {"192.168.1.20": {"192.168.1.20"}})
+    with pytest.raises(errors.ApiError) as exc:
+        remote_fetch._validate_remote_host(
+            "192.168.1.20",
+            context=FetchContext.BROWSER_AUTO_HINT,
+            page_url="file:///local/page.html",
+        )
+    assert exc.value.code == "blocked_url"
+
+
+def test_browser_hint_public_page_cannot_fetch_unrelated_private_lan(monkeypatch):
+    _stub_resolve(monkeypatch, {
+        "192.168.1.20": {"192.168.1.20"},
+        "public.example.com": {"93.184.216.34"},
+    })
+    with pytest.raises(errors.ApiError) as exc:
+        remote_fetch._validate_remote_host(
+            "192.168.1.20",
+            context=FetchContext.BROWSER_AUTO_HINT,
+            page_url="https://public.example.com/",
+        )
+    assert exc.value.code == "blocked_url"
+
+
+def test_browser_hint_lan_page_allows_same_host(monkeypatch):
+    _stub_resolve(monkeypatch, {"192.168.1.20": {"192.168.1.20"}})
+    assert remote_fetch._validate_remote_host(
+        "192.168.1.20",
+        context=FetchContext.BROWSER_AUTO_HINT,
+        page_url="http://192.168.1.20/",
+    ) == {"192.168.1.20"}
+
+
+def test_browser_hint_lan_page_allows_related_lan_subdomain(monkeypatch):
+    _stub_resolve(monkeypatch, {
+        "intranet.example.com": {"192.168.1.10"},
+        "cdn.example.com": {"192.168.1.20"},
+    })
+    assert remote_fetch._validate_remote_host(
+        "cdn.example.com",
+        context=FetchContext.BROWSER_AUTO_HINT,
+        page_url="http://intranet.example.com/",
+    ) == {"192.168.1.20"}
+
+
+def test_browser_hint_lan_page_blocks_unrelated_lan_host(monkeypatch):
+    _stub_resolve(monkeypatch, {
+        "intranet.example.com": {"192.168.1.10"},
+        "other.internal": {"192.168.1.20"},
+    })
+    with pytest.raises(errors.ApiError) as exc:
+        remote_fetch._validate_remote_host(
+            "other.internal",
+            context=FetchContext.BROWSER_AUTO_HINT,
+            page_url="http://intranet.example.com/",
+        )
+    assert exc.value.code == "blocked_url"
+
+
+def test_browser_hint_lan_page_still_blocks_loopback_and_metadata(monkeypatch):
+    for address in ("127.0.0.1", "169.254.169.254", "224.0.0.1", "0.0.0.0"):
+        _stub_resolve(monkeypatch, {address: {address}})
+        with pytest.raises(errors.ApiError) as exc:
+            remote_fetch._validate_remote_host(
+                address,
+                context=FetchContext.BROWSER_AUTO_HINT,
+                page_url="http://192.168.1.10/",
+            )
+        assert exc.value.code == "blocked_url"
