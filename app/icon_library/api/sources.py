@@ -1,15 +1,12 @@
-"""Source 入口 API（K-003、K-004、L-008）。
+"""Source 入口 API（K-003、K-004、L-008、F-002）。
 
 `/api/sources` 管理 2.0 Source 配置；Provider-specific config 由 Provider 校验。
-`/api/sources/{id}/browse`（R-008）仅对可枚举 Provider 开放浏览。
+`/api/sources/{id}/browse` 将单个 Source 的结果转入共享 Candidate Group。
 """
-
-from dataclasses import asdict
 
 from flask import jsonify, request
 
-from .. import errors, source
-from .. import github_provider
+from .. import candidates, errors, github_provider, materialize, source
 from ..providers import get_provider
 from ..ids import normalize_external_id
 from . import api_bp, current_paths
@@ -51,17 +48,46 @@ def preflight_source():
 
 @api_bp.get("/sources/<raw_id>/browse")
 def browse_source(raw_id):
+    """F-002：Source Browse 进入统一 Candidate / Materialization 流程。"""
     paths = current_paths()
     source_id = _resolve_source_id(raw_id)
     item = source.get_configured_source(paths, source_id)
+
+    if item["enabled"] != 1:
+        raise errors.ApiError(409, "source_disabled", "已停用的来源不能浏览")
+
     provider = get_provider(item["provider_type"])
-    if provider is None or not hasattr(provider, "browse"):
+    browse = getattr(provider, "browse", None) if provider is not None else None
+    if not callable(browse):
         raise errors.ApiError(400, "provider_not_browsable", "该来源不支持浏览")
+
     try:
-        results = provider.browse(item)
-    except Exception:
-        raise errors.ApiError(502, "browse_failed", "来源浏览失败")
-    return jsonify({"items": [asdict(result) for result in results]})
+        raw_results = list(browse(item) or [])
+    except Exception as error:
+        raise errors.ApiError(502, "browse_failed", "来源浏览失败") from error
+
+    store = candidates.get_store()
+    group_id = candidates.build_source_browse_candidate_group(
+        raw_results,
+        source_id=source_id,
+        provider_type=item["provider_type"],
+        store=store,
+    )
+    group = store.get_group(group_id)
+    items, position = materialize.materialize_range_until(
+        paths,
+        group_id,
+        group.candidates,
+        store,
+        target=materialize.DEFAULT_TARGET,
+        start=0,
+    )
+    return jsonify({
+        "group_id": group_id,
+        "items": items,
+        "position": position,
+        "total": len(group.candidates),
+    })
 
 
 @api_bp.patch("/sources/<raw_id>")

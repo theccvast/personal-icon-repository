@@ -6,7 +6,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
-from icon_library import api_providers, db, dispatcher, errors, schema, source  # noqa: F401
+from icon_library import api_providers, candidates, db, dispatcher, errors, github_provider, schema, source  # noqa: F401
 from icon_library.providers import RawResult, get_identity_locator, register_provider
 
 
@@ -1029,3 +1029,101 @@ def test_update_config_cannot_change_identity_locator_without_immutable_keys(ini
             config={"endpoint": "https://example.com/b"},
         )
     assert exc.value.code == "immutable_source_identity"
+
+def test_list_sources_browsable_requires_enabled_config_and_provider_capability(initialized):
+    git_source = source.create_source(
+        initialized,
+        name="Browsable Git",
+        source_type="git",
+        provider_type="github",
+        config={
+            "repository_url": "https://github.com/owner/browsable",
+            "branch": "main",
+            "search_dirs": ["icons"],
+        },
+    )
+    api_source = source.create_source(
+        initialized,
+        name="Search Only API",
+        source_type="api",
+        provider_type="iconify",
+    )
+
+    listed = {item["source_id"]: item for item in source.list_sources(initialized)}
+    assert listed[git_source["source_id"]]["browsable"] is True
+    assert listed[api_source["source_id"]]["browsable"] is False
+
+    source.update_source(initialized, git_source["source_id"], enabled=False)
+    disabled = {
+        item["source_id"]: item for item in source.list_sources(initialized)
+    }
+    assert disabled[git_source["source_id"]]["browsable"] is False
+
+    source.update_source(initialized, git_source["source_id"], enabled=True)
+    source.remove_provider_configuration(initialized, git_source["source_id"])
+    removed = {
+        item["source_id"]: item for item in source.list_sources(initialized)
+    }
+    assert removed[git_source["source_id"]]["configured"] is False
+    assert removed[git_source["source_id"]]["browsable"] is False
+
+
+def test_source_browse_candidate_group_preserves_provider_order_without_soft_evaluation(
+    monkeypatch,
+):
+    store = candidates.CandidateGroupStore()
+    source_id = "S_aaaaaaaa"
+    results = [
+        RawResult(
+            provider_type="github",
+            source_id=source_id,
+            display_name=name,
+            fetch_locator={"url": f"https://cdn.example.com/{name}"},
+            metadata={"order": index},
+        )
+        for index, name in enumerate(("zeta.svg", "alpha.svg"))
+    ]
+
+    def unexpected_soft_evaluation(*args, **kwargs):
+        pytest.fail("Source Browse 不得执行 Search Soft Evaluation")
+
+    monkeypatch.setattr(candidates, "soft_evaluate", unexpected_soft_evaluation)
+    group_id = candidates.build_source_browse_candidate_group(
+        results,
+        source_id=source_id,
+        provider_type="github",
+        store=store,
+    )
+
+    group = store.get_group(group_id)
+    assert [item.display_name for item in group.candidates] == [
+        "zeta.svg",
+        "alpha.svg",
+    ]
+    assert [item.metadata["order"] for item in group.candidates] == [0, 1]
+    assert all(item.source_id == source_id for item in group.candidates)
+    assert all(item.provider_type == "github" for item in group.candidates)
+    assert all(item.score == 0 for item in group.candidates)
+    store.close_group(group_id)
+
+
+def test_source_browse_candidate_group_rejects_foreign_source_before_hard_filter():
+    store = candidates.CandidateGroupStore()
+    result = RawResult(
+        provider_type="github",
+        source_id="S_bbbbbbbb",
+        display_name="not-an-icon.txt",
+        fetch_locator={},
+    )
+
+    with pytest.raises(errors.ApiError) as exc:
+        candidates.build_source_browse_candidate_group(
+            [result],
+            source_id="S_aaaaaaaa",
+            provider_type="github",
+            store=store,
+        )
+
+    assert exc.value.status_code == 502
+    assert exc.value.code == "source_identity_mismatch"
+    assert not store._groups

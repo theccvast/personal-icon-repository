@@ -1,6 +1,6 @@
 # PIR 2.0 v0.6 来源身份与统一入库改造实施任务清单 v1.2
 
-> **版本状态：** 执行中；A-001～A-004、B-001～B-007、C-001、D-001～D-007、E-001～E-005、F-001 已完成，下一项为 F-002。
+> **版本状态：** 执行中；A-001～A-004、B-001～B-007、C-001、D-001～D-007、E-001～E-005、F-001～F-002 已完成，下一项为 F-003。
 >
 > **替代关系：** v1.2 取代 v1.1 作为后续实施依据。v1.1 保留为历史审查稿，不覆盖、不删除。
 >
@@ -16,7 +16,7 @@
 >
 > **基线测试：** 2026-12-11 GitHub Actions 全量 pytest：502 passed，19.77s。
 
-> **当前阶段测试状态：** F-001 最新全量 CI 为 667 passed / 6 failed（[Run 48984725457](https://github.com/theccvast/personal-icon-repository/actions/runs/48984725457)）。与 E-005 的 659 passed / 6 failed 比较，F-001 新增的 8 项测试全部通过，失败数量未增加。剩余 6 项仍为既有 Thumbnail 4 项、Notification 1 项与 Search 1 项，未由 F-001 引入；最终清理仍由 H-005 负责。
+> **当前阶段测试状态：** F-002 最新全量 CI 为 676 passed / 6 failed（[Run 48987247336](https://github.com/theccvast/personal-icon-repository/actions/runs/48987247336)）。与 F-001 的 667 passed / 6 failed 比较，F-002 新增的 9 项测试全部通过，失败数量未增加。剩余 6 项仍为既有 Thumbnail 4 项、Notification 1 项与 Search 1 项，未由 F-002 引入；最终清理仍由 H-005 负责。
 >
 > **本清单性质：** 精确实施任务，不修改 PRD / V1.14 的产品规则；任务勾选必须以代码、测试和验收证据为准。
 
@@ -1224,7 +1224,8 @@ Candidate ID、source_url、域名、文件名、MIME 和前端提交参数均�
 - app/icon_library/materialize.py
 - app/tests/test_source_store.py
 - app/tests/test_github_source.py
-- 新增或扩展 Source Browse API 测试
+- app/tests/test_icons_api.py
+- app/tests/test_source_browse_api.py（新增）
 
 **实施：**
 1. 保留现有 GET /api/sources/{id}/browse 入口，但不再返回 asdict(RawResult)。
@@ -1254,6 +1255,51 @@ Candidate ID、source_url、域名、文件名、MIME 和前端提交参数均�
 - Browse 只能使用启用且有配置的来源。
 - Query-only API / Resolver 不显示 Browse。
 - 分页、取消、Group 过期和临时资源清理通过测试。
+
+**实施结果（2026-12-12）：已完成**
+
+1. **保留 Browse 入口并统一响应**
+   - 保留 `GET /api/sources/{id}/browse`，移除 `asdict(RawResult)` 直接返回。
+   - 成功响应统一为 `group_id`、`items`、`position`、`total`。
+   - 首批复用 `materialize.DEFAULT_TARGET` 物化 10 个 Candidate；`position` 表示已扫描位置，`total` 为 Hard Filter 后的 Candidate 总数。
+2. **Source / Provider 能力校验**
+   - 通过 `source.get_configured_source` 确认 Source Identity 存在且 Provider Configuration 尚未移除。
+   - 额外要求 `enabled == 1`；停用来源返回 `source_disabled`。
+   - 使用 `callable(provider.browse)` 判断 Provider 是否真正实现 Browse；不支持时返回 `provider_not_browsable`。
+   - 当前 GitHub Provider 可 Browse；Iconify / Grida / Open Icon 与 URL Resolver 不因具备其他检索能力而被强制开放 Browse。
+3. **独立 Browse Candidate Group 构建**
+   - 在 `candidates.py` 新增 `build_source_browse_candidate_group`。
+   - 每条 RawResult 在 Hard Filter 之前校验类型、Source ID、Provider Type、显示名称、Fetch Locator 和 Metadata。
+   - 任何结果携带其他 Source ID 时，整次 Browse 返回 `source_identity_mismatch`，不静默改写身份，也不混入其他来源结果。
+   - 只执行现有 `evaluation.hard_filter_remote`；按 Provider 原始顺序生成 Remote Candidate 并写入 Candidate Group Store。
+   - 不调用 Local Search、不构造 Search Context、不执行 Soft Evaluation；不改变 Provider Browse 顺序。
+4. **复用 Candidate / Materialization / Projection**
+   - Candidate ID、Group TTL、Source Name 实时读取、Remote Fetch 安全上下文、Temporary Original、Thumbnail 和 Candidate Projection 均沿用现有实现。
+   - 首批通过 `materialize.materialize_range_until` 按需物化；单项失败仍按现有规则跳过并补位。
+   - 不修改 `materialize.py`：F-002 直接复用其既有物化服务。
+5. **复用统一分页、保存与取消**
+   - 后续分页直接使用 `POST /api/search/next`，没有新增 Browse 分页实现。
+   - 保存直接使用 F-001 的 `POST /api/candidate/save`；集成测试确认入库 `source_id` 来自 Browse Candidate，保存不重新 Fetch。
+   - 取消直接使用 `POST /api/search/cancel`；确认 Group 关闭后 Temporary Original 与 Thumbnail 均清理。
+   - Group 过期后，统一分页返回 `group_not_found`；Candidate Sweeper 按现有 TTL 规则清理临时资源。
+6. **测试修改**
+   - `test_source_store.py`：验证来源 browsable 派生状态、Browse 顺序不经 Soft Evaluation、跨 Source 结果在 Hard Filter 前被拒绝。
+   - `test_github_source.py`：验证 GitHub Browse 顺序、Source ID 与 Provider Type。
+   - 新增 `test_source_browse_api.py`：覆盖 Candidate Card、F-001 保存、共享分页、Search / Soft Evaluation 不调用、取消、TTL 清理、停用 / 配置移除 / 不可 Browse Provider、跨 Source 结果拒绝。
+   - `test_icons_api.py`：将旧 Browse 测试更新为新的 Candidate Projection 响应契约。
+7. **修改文件**
+   - `app/icon_library/api/sources.py`
+   - `app/icon_library/candidates.py`
+   - `app/tests/test_source_store.py`
+   - `app/tests/test_github_source.py`
+   - `app/tests/test_icons_api.py`
+   - `app/tests/test_source_browse_api.py`（新增）
+   - `app/icon_library/materialize.py` 已审查并复用，未修改。
+8. **全量 CI 验收**
+   - GitHub Actions 全量 pytest：**676 passed / 6 failed**，29.34s（[Run 48987247336](https://github.com/theccvast/personal-icon-repository/actions/runs/48987247336)）。
+   - 与 F-001 的 667 passed / 6 failed 相比，本项新增 9 项测试全部通过，失败数量未增加。
+   - 6 项失败与 F-001 完全相同：Thumbnail 4 项、Notification 1 项、Search 1 项；未由 F-002 引入。
+
 
 ### F-003 Source Browse 前端接线
 

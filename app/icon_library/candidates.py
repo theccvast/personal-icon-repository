@@ -16,7 +16,8 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from .ids import UPLOAD_SOURCE_ID
-from . import evaluation
+from . import errors, evaluation
+from .providers import RawResult
 from .search.context import CanonicalSearchContext
 from .search.normalize import derive_domain
 
@@ -268,6 +269,72 @@ def candidate_to_dict(candidate: Candidate) -> dict:
         "metadata": candidate.metadata,
         "score": candidate.score,
     }
+
+
+
+def build_source_browse_candidate_group(
+    raw_results,
+    *,
+    source_id: str,
+    provider_type: str,
+    store: CandidateGroupStore | None = None,
+) -> str:
+    """将单个 Source 的 Browse RawResult 转成 Candidate Group。
+
+    Browse 不创建 Search Context、不检索 Local、不执行 Soft Evaluation；
+    只按 Provider 返回顺序执行 Remote Hard Filter，再写入共享 Candidate Store。
+    """
+    store = store or _store
+    results = list(raw_results or [])
+
+    # 在 Hard Filter 之前检查每一条 Provider 结果，不能让错误 Source 的结果
+    # 因文件格式或 Locator 不合格而被过滤，从而掩盖 Provider 身份越界。
+    for result in results:
+        if not isinstance(result, RawResult):
+            raise errors.ApiError(
+                502, "provider_invalid_result", "Provider Browse 返回了无效结果"
+            )
+        if result.source_id != source_id:
+            raise errors.ApiError(
+                502,
+                "source_identity_mismatch",
+                "Provider Browse 返回了不属于当前 Source 的结果",
+            )
+        if result.provider_type != provider_type:
+            raise errors.ApiError(
+                502,
+                "provider_identity_mismatch",
+                "Provider Browse 返回了不匹配的 Provider 类型",
+            )
+        if not isinstance(result.display_name, str) or not result.display_name.strip():
+            raise errors.ApiError(
+                502, "provider_invalid_result", "Provider Browse 返回了无效显示名称"
+            )
+        if not isinstance(result.fetch_locator, dict):
+            raise errors.ApiError(
+                502, "provider_invalid_result", "Provider Browse 返回了无效 Fetch Locator"
+            )
+        if not isinstance(result.metadata, dict):
+            raise errors.ApiError(
+                502, "provider_invalid_result", "Provider Browse 返回了无效 Metadata"
+            )
+
+    filtered = evaluation.hard_filter_remote(results)
+    group_id = store.create_group()
+    for result in filtered:
+        store.add_candidate(
+            group_id,
+            Candidate(
+                candidate_id=_candidate_id(),
+                origin="remote",
+                display_name=result.display_name,
+                provider_type=result.provider_type,
+                source_id=result.source_id,
+                fetch_locator=dict(result.fetch_locator),
+                metadata=dict(result.metadata),
+            ),
+        )
+    return group_id
 
 
 def build_candidate_group(

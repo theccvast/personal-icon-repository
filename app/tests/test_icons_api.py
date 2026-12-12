@@ -6,10 +6,11 @@ import io
 import pytest
 from PIL import Image
 
-from icon_library import schema, source
+from icon_library import materialize, schema, source
 from icon_library.ids import UPLOAD_SOURCE_ID
 from icon_library.providers import RawResult, register_provider
 from icon_library.publish import publish_create
+from icon_library.remote_fetch import TemporaryRemoteAsset
 
 
 def _png() -> bytes:
@@ -92,13 +93,35 @@ class _BrowseProvider:
         ]
 
 
-def test_source_browse(initialized, monkeypatch, client):
+def test_source_browse(initialized, tmp_path, monkeypatch, client):
     register_provider(_BrowseProvider())
     item = source.create_source(
         initialized, name="b", source_type="git", provider_type="browsefake"
     )
+    staged = tmp_path / "browse.png"
+    staged.write_bytes(_png())
+    monkeypatch.setattr(
+        materialize,
+        "fetch_remote_asset",
+        lambda url, **kwargs: TemporaryRemoteAsset(
+            staged, url, {}, staged.stat().st_size
+        ),
+    )
+
     resp = client.get(f"/api/sources/{item['source_id']}/browse")
     assert resp.status_code == 200
     body = resp.get_json()
+    assert set(body) == {"group_id", "items", "position", "total"}
+    assert body["position"] == 1
+    assert body["total"] == 1
     assert len(body["items"]) == 1
-    assert body["items"][0]["display_name"] == "x.svg"
+    card = body["items"][0]
+    assert card["display_name"] == "x.svg"
+    assert card["source_name"] == "b"
+    assert "source_id" not in card
+    assert "fetch_locator" not in card
+
+    cancelled = client.post(
+        "/api/search/cancel", json={"group_id": body["group_id"]}
+    )
+    assert cancelled.status_code == 200

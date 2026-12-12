@@ -101,7 +101,13 @@ def test_browse_returns_candidates(initialized, monkeypatch):
     )
     results = get_provider("github").browse(item)
     assert len(results) == 2  # github.svg + gitlab.svg（note.txt 非图标格式）
-    assert {r.display_name for r in results} == {"github.svg", "gitlab.svg"}
+    assert [r.display_name for r in results] == ["github.svg", "gitlab.svg"]
+    assert [r.fetch_locator["path"] for r in results] == [
+        "icons/github.svg",
+        "icons/gitlab.svg",
+    ]
+    assert all(r.source_id == item["source_id"] for r in results)
+    assert all(r.provider_type == "github" for r in results)
 
 
 def test_preflight(monkeypatch):
