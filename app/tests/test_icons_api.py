@@ -203,6 +203,38 @@ def test_list_icons_keeps_registry_identity_after_provider_configuration_removed
     assert source.get_source_name(initialized, item["source_id"]) == "Retained Source"
 
 
+
+def test_sources_list_includes_upload_and_removed_source_identity(
+    initialized, client
+):
+    retained = _create_registry_source(
+        initialized, name="Retained Source", identity="retained-source-list"
+    )
+    source.remove_provider_configuration(initialized, retained["source_id"])
+
+    response = client.get("/api/sources")
+    assert response.status_code == 200
+    body = response.get_json()
+    assert set(body) == {"items"}
+
+    items = body["items"]
+    upload = next(item for item in items if item["source_id"] == UPLOAD_SOURCE_ID)
+    assert upload["name"] == "Upload"
+    assert upload["source_type"] == "upload"
+    assert upload["provider_type"] is None
+    assert upload["enabled"] is None
+    assert upload["config"] is None
+
+    historical = next(
+        item for item in items if item["source_id"] == retained["source_id"]
+    )
+    assert historical["name"] == "Retained Source"
+    assert historical["source_type"] == "git"
+    assert historical["configured"] is False
+    assert historical["enabled"] is None
+    assert historical["config"] is None
+
+
 class _BrowseProvider:
     provider_type = "browsefake"
 

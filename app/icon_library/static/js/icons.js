@@ -21,7 +21,6 @@
   const uploadButton = document.getElementById("upload-button");
   const uploadInput = document.getElementById("upload-input");
 
-  const sources = []; // [{library_id, display_name}]
   let currentPage = 1;
   let totalCount = 0;
   let lastPageSize = 0;
@@ -37,20 +36,47 @@
   }
 
   async function loadSources() {
+    const selects = [sourceFilter, advSource];
+    const resetSelects = () => {
+      for (const select of selects) {
+        const allOption = document.createElement("option");
+        allOption.value = "all";
+        allOption.textContent = "全部";
+        select.replaceChildren(allOption);
+      }
+    };
+
+    // 不保留模板中的旧 value="upload"；来源筛选值必须始终是 Source ID。
+    resetSelects();
     try {
-      const items = await api("/api/libraries");
-      const groups = { repo: [], api: [], resolver: [] };
-      for (const s of items) (groups[s.category] || groups.api).push(s);
-      const labels = { repo: "仓库", api: "API", resolver: "URL 解析器" };
-      const render = () => Object.entries(groups)
-        .filter(([, arr]) => arr.length)
-        .map(([cat, arr]) => '<optgroup label="' + labels[cat] + '">' +
-          arr.map((s) => '<option value="' + s.library_id + '">' + escapeHtml(s.display_name) + "</option>").join("") +
-          "</optgroup>").join("");
-      sourceFilter.insertAdjacentHTML("beforeend", render());
-      advSource.insertAdjacentHTML("beforeend", render());
+      const response = await api("/api/sources");
+      const items = Array.isArray(response.items) ? response.items : [];
+      const groups = [
+        ["upload", "本地"],
+        ["git", "Git 仓库"],
+        ["api", "API"],
+        ["resolver", "URL 解析器"],
+      ];
+
+      for (const select of selects) {
+        for (const [sourceType, label] of groups) {
+          const groupItems = items.filter((item) => item.source_type === sourceType);
+          if (groupItems.length === 0) continue;
+
+          const group = document.createElement("optgroup");
+          group.label = label;
+          for (const item of groupItems) {
+            if (!item.source_id || !item.name) continue;
+            const option = document.createElement("option");
+            option.value = item.source_id;
+            option.textContent = item.name;
+            group.appendChild(option);
+          }
+          if (group.children.length > 0) select.appendChild(group);
+        }
+      }
     } catch (_error) {
-      /* 加载失败时仅保留全部 / Upload */
+      // 来源列表加载失败时只保留“全部”，避免提交旧的 upload 特判值。
     }
   }
 

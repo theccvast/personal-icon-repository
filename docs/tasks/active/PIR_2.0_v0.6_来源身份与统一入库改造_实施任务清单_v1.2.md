@@ -1,6 +1,6 @@
 # PIR 2.0 v0.6 来源身份与统一入库改造实施任务清单 v1.2
 
-> **版本状态：** 执行中；A-001～A-004、B-001～B-007、C-001、D-001～D-007、E-001～E-005、F-001～F-003、G-001 已完成，下一项为 G-002。
+> **版本状态：** 执行中；A-001～A-004、B-001～B-007、C-001、D-001～D-007、E-001～E-005、F-001～F-003、G-001～G-002 已完成，下一项为 G-003。
 >
 > **替代关系：** v1.2 取代 v1.1 作为后续实施依据。v1.1 保留为历史审查稿，不覆盖、不删除。
 >
@@ -16,7 +16,7 @@
 >
 > **基线测试：** 2026-12-11 GitHub Actions 全量 pytest：502 passed，19.77s。
 
-> **当前阶段测试状态：** G-001 最新全量 CI 为 685 passed / 6 failed（[Run 48992476677](https://github.com/theccvast/personal-icon-repository/actions/runs/48992476677)）。与 F-003 的 681 passed / 6 failed 比较，G-001 新增的 4 项 Icon API 来源身份测试全部通过，失败数量未增加。剩余 6 项仍为既有 Thumbnail 4 项、Notification 1 项与 Search 1 项，未由 G-001 引入；最终清理仍由 H-005 负责。
+> **当前阶段测试状态：** G-002 最新全量 CI 为 687 passed / 6 failed（[Run 48995502677](https://github.com/theccvast/personal-icon-repository/actions/runs/48995502677)）。与 G-001 的 685 passed / 6 failed 比较，G-002 新增的 2 项 Source Registry / 前端残留扫描测试全部通过，失败数量未增加。剩余 6 项仍为既有 Thumbnail 4 项、Notification 1 项与 Search 1 项，未由 G-002 引入；最终清理仍由 H-005 负责。
 >
 > **本清单性质：** 精确实施任务，不修改 PRD / V1.14 的产品规则；任务勾选必须以代码、测试和验收证据为准。
 
@@ -1448,23 +1448,58 @@ Candidate ID、source_url、域名、文件名、MIME 和前端提交参数均�
 **涉及文件：**
 - app/icon_library/api/icons.py
 - app/icon_library/static/js/icons.js
+- app/icon_library/static/js/checks.js
+- app/icon_library/static/js/settings.js
+- app/icon_library/static/js/app.js
 - app/tests/test_icons_api.py
 - app/tests/test_api_surface.py
 
 **实施：**
-1. icons.js 的 loadSources 从 /api/libraries 改为 /api/sources。
-2. 前端下拉选项 value 使用 source_id、label 使用 Source.name。
-3. Upload、内置 API / Resolver、普通 Git、已移除配置但仍有历史 Icon 的 Source 都从 Source Registry 读取。
-4. 确认没有其他当前前端调用 /api/libraries。
-5. 删除 api/icons.py 中的 list_libraries_compat 路由。
-6. 不因该路由删除而顺带删除 app/icon_library/api/libraries.py、sync.py、duplicate_ignore.py 等未注册旧模块。
+1. icons.js 的 loadSources 从 /api/libraries 改为 /api/sources，读取响应中的 items。
+2. 图标来源下拉选项 value 使用 source_id、label 使用 Source.name；按 Source Type 分组，不从 URL 或 Provider 配置推导身份。
+3. Upload、内置 API / Resolver、普通 Git、已移除配置但仍有历史 Icon 的 Source 都从 Source Registry 读取；加载失败时只保留“全部”，不再提交旧的 upload 字符串。
+4. checks.js 的 Git 来源列表改从 /api/sources 读取，选项使用 source_id / name。
+5. Settings 弹窗中的旧 Libraries 管理入口改为跳转现有 /sources 页面；移除依赖未注册旧 Library API 的列表、详情、同步、目录与身份修复 UI。
+6. app.js 删除只供旧 Library UI 使用的 openDirPicker 及导出。
+7. 扫描全部当前静态 JavaScript，确保不再调用 /api/libraries。
+8. 删除 api/icons.py 中的 list_libraries_compat 路由。
+9. 不因该路由删除而顺带删除 app/icon_library/api/libraries.py、sync.py、duplicate_ignore.py 等未注册旧模块；手动检查 /api/checks 与 Duplicate Ignore 的旧业务行为不在本任务恢复范围内。
 
 **验收：**
-- 当前前端不再请求 /api/libraries。
-- 路由表不再注册 /api/libraries。
-- /api/sources 返回 Source Identity 列表。
-- 旧 Sync / Duplicate Ignore 清理仍留给 v1.0 对应任务。
+- 当前静态 JavaScript 不再包含 /api/libraries 调用，并由测试自动扫描防回归。
+- GET /api/libraries 与 POST /api/libraries 均返回 404；路由表不再注册兼容端点。
+- /api/sources 返回 Source Identity 列表，包含 Upload 与已移除配置但保留身份的 Source。
+- 图标来源筛选和 Git 检查来源选择使用 Source ID 与 Source.name。
+- Settings 弹窗的来源管理入口跳转 /sources，不再展示旧 Libraries 同步管理 UI。
+- 旧 Sync / Duplicate Ignore 后端模块仍留给 v1.0 对应任务，不在本任务删除。
 
+**实施结果（2026-12-12）：已完成**
+
+1. **图标来源下拉**
+   - `icons.js` 改为调用 `GET /api/sources`，读取 `response.items`。
+   - `source-filter` 与 `adv-source` 在加载时先清除模板内旧的静态 Upload 选项，再从 Source Registry 动态生成选项。
+   - Upload / Git / API / Resolver 按 `source_type` 分组；每个选项的 value 使用 `source_id`，显示文字使用 `name`。
+   - 使用 DOM 的 `textContent` 设置名称，不把 Source.name 拼入 HTML；列表加载失败时只保留“全部”，避免继续提交旧的 `source=upload`。
+2. **其他前端调用**
+   - `checks.js` 的 Git 来源列表改为读取 `/api/sources`，仅列出已配置的 Git Source，选项值为 Source ID、显示名称为 Source.name。
+   - `settings.js` 移除旧 Libraries 列表、详情、同步、目录与身份修复 UI；设置首页的“来源管理”入口跳转现有 `/sources` 页面。
+   - `app.js` 移除仅供旧 Library 管理 UI 使用的 `openDirPicker` 函数与导出。
+   - 扫描当前 `app/icon_library/static/js/*.js`，已无 `/api/libraries` 调用；新增自动化测试防止回归。
+3. **兼容 API 删除**
+   - 从 `api/icons.py` 删除 `list_libraries_compat` 路由及仅供该路由使用的 Source 模块导入。
+   - 不修改或删除 `api/libraries.py`、`api/sync.py`、`api/duplicate_ignore.py` 及旧业务包。
+4. **新增 / 更新测试**
+   - `test_icons_api.py`：验证 `/api/sources` 同时返回固定 Upload Identity 与配置已移除、身份仍保留的历史 Source。
+   - `test_api_surface.py`：验证 GET / POST `/api/libraries` 均为 404。
+   - `test_api_surface.py`：扫描所有静态 JavaScript，禁止遗留 `/api/libraries` 请求。
+5. **边界说明**
+   - 手动检查 UI 的旧执行 API `POST /api/checks` 仍未注册；本任务只迁移其来源列表，不恢复旧重复检查 / Duplicate Ignore 功能。该旧功能保持现状，不影响图标管理页的 Source Filter。
+6. **全量 CI 验收**
+   - GitHub Actions 全量 pytest：**687 passed / 6 failed**，28.41s（[Run 48995502677](https://github.com/theccvast/personal-icon-repository/actions/runs/48995502677)）。
+   - 相比 G-001 的 685 passed / 6 failed，本项新增的 2 项 Source Registry / 前端残留扫描测试全部通过，失败数量未增加。
+   - 6 项失败仍为既有 Thumbnail 4 项、Notification 1 项、Search 1 项；未由 G-002 引入。
+7. **提交**
+   - 代码提交：`bcc712f0c189f506825f0b874599ba0a3e54a603`（文档进度随后并入同一任务提交）。
 ### G-003 图标管理页 Source Filter 与卡片
 
 **涉及文件：**

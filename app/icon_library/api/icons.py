@@ -8,7 +8,7 @@ source 从 `formal_path` 定位。Trash / Restore / Permanent Delete / Thumbnail
 
 from flask import Response, jsonify, request, send_file
 
-from .. import db, errors, source, thumbnails
+from .. import db, errors, thumbnails
 from ..content import content_type
 from ..icons.storage import formal_path
 from ..ids import normalize_external_id
@@ -215,27 +215,6 @@ def permanent_delete_endpoint(raw_id):
 def clear_trash_endpoint():
     """清空回收站（G-007 合法触发来源）：逐对象永久删除。"""
     return jsonify(clear_trash(current_paths()))
-
-
-@api_bp.get("/libraries")
-def list_libraries_compat():
-    """1.0 页面兼容：把 2.0 Source 以 1.0 库结构返回，并按类别分组。"""
-    paths = current_paths()
-    items = []
-    for item in source.list_sources(paths):
-        provider_type = (item.get("provider_type") or "").lower()
-        if "github" in provider_type:
-            category = "repo"
-        elif "url_icon_resolver" in provider_type or "resolver" in provider_type:
-            category = "resolver"
-        else:
-            category = "api"
-        items.append({
-            "library_id": item["source_id"],
-            "display_name": item["name"],
-            "category": category,
-        })
-    return jsonify(items)
 
 
 def _normalize_icon_id(raw_id) -> str:

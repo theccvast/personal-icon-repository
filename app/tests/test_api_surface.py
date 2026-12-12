@@ -2,6 +2,7 @@
 
 import hashlib
 import io
+from pathlib import Path
 
 import pytest
 from PIL import Image
@@ -116,22 +117,6 @@ def test_sources_delete_and_toggle(initialized, client):
     assert retained["identity_key"] == item["identity_key"]
 
 
-def test_legacy_libraries_get_is_read_only_source_projection(initialized, client):
-    source_item = _create_source(initialized)
-
-    response = client.get("/api/libraries")
-    assert response.status_code == 200
-    item = next(
-        item for item in response.get_json()
-        if item["library_id"] == source_item["source_id"]
-    )
-    assert item == {
-        "library_id": source_item["source_id"],
-        "display_name": source_item["name"],
-        "category": "repo",
-    }
-
-
 # ---- U-005：统一错误契约 {error:{code,message,details}} ----
 
 
@@ -150,13 +135,14 @@ def test_api_error_contract_uniform(initialized, client):
 
 @pytest.mark.parametrize(
     ("method", "path", "expected_status"),
-    # GET /api/libraries 仅保留 Source 投影；POST 命中只读路由，返回 405。
+    # 旧 Library 兼容端点已整体移除。
     [
         ("post", "/api/checks", 404),
         ("post", "/api/duplicate-ignore", 404),
         ("get", "/api/sync/status", 404),
         ("get", "/api/sync/stream", 404),
-        ("post", "/api/libraries", 405),
+        ("get", "/api/libraries", 404),
+        ("post", "/api/libraries", 404),
         ("post", "/api/libraries/remote-dirs", 404),
         ("get", "/api/libraries/L_aaaaaaaa", 404),
         ("patch", "/api/libraries/L_aaaaaaaa", 404),
@@ -170,3 +156,13 @@ def test_api_error_contract_uniform(initialized, client):
 def test_legacy_api_surface_not_registered(client, method, path, expected_status):
     response = getattr(client, method)(path)
     assert response.status_code == expected_status
+
+
+def test_frontend_does_not_call_legacy_libraries_api():
+    static_js = Path(__file__).resolve().parents[1] / "icon_library" / "static" / "js"
+    offenders = [
+        path.name
+        for path in static_js.glob("*.js")
+        if "/api/libraries" in path.read_text(encoding="utf-8")
+    ]
+    assert offenders == []

@@ -6,30 +6,33 @@
   const runCheckBtn = document.getElementById("run-check");
   if (!runCheckBtn) return;
 
-  let libraries = [];
+  let sources = [];
 
-  async function loadLibraries() {
+  async function loadSources() {
     try {
-      libraries = await api("/api/libraries");
+      const response = await api("/api/sources");
+      sources = (response.items || []).filter(
+        (item) => item.source_type === "git" && item.configured
+      );
     } catch (_error) {
-      libraries = [];
+      sources = [];
     }
   }
 
   runCheckBtn.addEventListener("click", () => openCheckPanel());
 
   async function openCheckPanel() {
-    if (libraries.length === 0) await loadLibraries();
-    const options = libraries
-      .map((lib) => '<option value="' + lib.library_id + '">' + escapeHtml(lib.display_name) + "</option>")
+    if (sources.length === 0) await loadSources();
+    const options = sources
+      .map((source) => '<option value="' + source.source_id + '">' + escapeHtml(source.name) + "</option>")
       .join("");
     const overlay = openModal(
       '<div class="modal-header"><h3 class="modal-title">手动检查</h3>' +
         '<button class="btn btn-ghost btn-sm modal-close" type="button">×</button></div>' +
         '<div class="modal-body">' +
         '<div class="form-row">' +
-        '<label class="form-label" for="check-library">检查目标（Git Library）</label>' +
-        '<select id="check-library" class="select">' + (options || '<option value="">（暂无 Git Library）</option>') + "</select>" +
+        '<label class="form-label" for="check-library">检查目标（Git 来源）</label>' +
+        '<select id="check-library" class="select">' + (options || '<option value="">（暂无已配置的 Git 来源）</option>') + "</select>" +
         "</div>" +
         '<div class="form-row">' +
         '<button id="check-run" class="btn btn-primary" type="button">开始检查</button>' +
