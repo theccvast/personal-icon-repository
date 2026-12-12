@@ -184,15 +184,55 @@ def create_source(
         )
         created = cursor.rowcount == 1
         if not created:
+            # INSERT 的 identity_key 唯一约束是并发创建的最终仲裁点。
+            # 无论是普通重复添加还是并发请求命中冲突，都重新读取完整身份记录。
             existing_row = conn.execute(
-                "SELECT source_id FROM source WHERE identity_key = ?",
+                "SELECT * FROM source WHERE identity_key = ?",
                 (identity_key,),
             ).fetchone()
             if existing_row is None:
                 raise errors.ApiError(
                     409, "source_identity_conflict", "来源身份冲突，请重试"
                 )
+
+            # identity_key 是摘要；再核对原始身份字段，避免摘要冲突或数据库异常
+            # 导致把一个 Source ID 复用给另一个来源。
+            if (
+                existing_row["source_type"] != source_type
+                or existing_row["provider_type"] != provider_type
+                or _parse_identity_locator(existing_row["identity_locator"])
+                != identity_locator
+            ):
+                raise errors.ApiError(
+                    409, "source_identity_conflict", "来源身份数据不一致，请检查来源记录"
+                )
+
             source_id = existing_row["source_id"]
+            configuration_removed = (
+                existing_row["enabled"] is None
+                and existing_row["config"] is None
+            )
+            configuration_present = (
+                existing_row["enabled"] is not None
+                and existing_row["config"] is not None
+            )
+
+            if configuration_removed:
+                # 恢复配置与重新启用必须在同一事务、同一条 UPDATE 中完成。
+                # 不更新 name / builtin / identity 字段，保留永久来源身份。
+                conn.execute(
+                    "UPDATE source SET enabled = 1, config = ? "
+                    "WHERE source_id = ? AND enabled IS NULL AND config IS NULL",
+                    (_serialize_config(normalized), source_id),
+                )
+            elif not configuration_present:
+                # 正式 Schema 的 CHECK 约束不允许这种状态；若数据库异常，
+                # 不尝试猜测修复，以免写入半配置状态。
+                raise errors.ApiError(
+                    500,
+                    "source_configuration_invalid",
+                    "来源配置状态异常，无法安全恢复",
+                )
     item = get_source(paths, source_id)
     return (item, created) if return_created else item
 

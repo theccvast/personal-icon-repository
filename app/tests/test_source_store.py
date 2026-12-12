@@ -1,6 +1,8 @@
 """K-001~K-006：Provider 注册表 / RawResult / Source Store / builtin / Dispatcher。"""
 
 import time
+import threading
+from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
@@ -128,6 +130,154 @@ def test_create_source_reuses_existing_identity_and_reports_created(initialized)
     assert repeated["source_id"] == first["source_id"]
     assert repeated["name"] == "Original"
     assert repeated["config"]["search_dirs"] == ["icons"]
+
+    # 已配置但禁用的来源重复添加时，不能被隐式重新启用。
+    source.update_source(initialized, first["source_id"], enabled=False)
+    disabled_repeat, disabled_created = source.create_source(
+        initialized,
+        name="Still Not The Name",
+        source_type="git",
+        provider_type="dedupe",
+        config={"repository_url": "https://github.com/owner/repo", "search_dirs": ["other"]},
+        return_created=True,
+    )
+    assert disabled_created is False
+    assert disabled_repeat["source_id"] == first["source_id"]
+    assert disabled_repeat["name"] == "Original"
+    assert disabled_repeat["enabled"] == 0
+    assert disabled_repeat["config"]["search_dirs"] == ["icons"]
+
+
+def test_create_source_restores_removed_configuration(initialized):
+    provider = _FakeProvider("restore", results=[])
+    register_provider(provider)
+    first, first_created = source.create_source(
+        initialized,
+        name="Original Resolver",
+        source_type="git",
+        provider_type="restore",
+        config={
+            "repository_url": "https://github.com/owner/repo",
+            "search_dirs": ["icons"],
+        },
+        return_created=True,
+    )
+    assert first_created is True
+
+    # B-006 尚未实施；直接构造其定义的“身份保留、Provider Configuration 已移除”状态。
+    conn = db.connect(initialized)
+    try:
+        conn.execute(
+            "UPDATE source SET enabled = NULL, config = NULL WHERE source_id = ?",
+            (first["source_id"],),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
+    restored, restored_created = source.create_source(
+        initialized,
+        name="Replacement Name Must Be Ignored",
+        source_type="git",
+        provider_type="restore",
+        config={
+            "repository_url": "https://github.com/owner/repo",
+            "search_dirs": ["logos"],
+        },
+        return_created=True,
+    )
+
+    assert restored_created is False
+    assert restored["source_id"] == first["source_id"]
+    assert restored["name"] == "Original Resolver"
+    assert restored["enabled"] == 1
+    assert restored["config"]["search_dirs"] == ["logos"]
+    assert restored["identity_key"] == first["identity_key"]
+    assert restored["identity_locator"] == first["identity_locator"]
+    assert restored["builtin"] == first["builtin"]
+
+    conn = db.connect(initialized)
+    try:
+        row = conn.execute(
+            "SELECT enabled, config, identity_key, identity_locator "
+            "FROM source WHERE source_id = ?",
+            (first["source_id"],),
+        ).fetchone()
+    finally:
+        conn.close()
+    assert row["enabled"] == 1
+    assert row["config"] == '{"repository_url": "https://github.com/owner/repo", "search_dirs": ["logos"], "normalized": true}'
+    assert row["identity_key"] == first["identity_key"]
+
+
+def test_create_source_with_different_identity_creates_new_source(initialized):
+    provider = _FakeProvider("different_identity", results=[])
+    register_provider(provider)
+    first = source.create_source(
+        initialized,
+        name="Repository A",
+        source_type="git",
+        provider_type="different_identity",
+        config={"repository_url": "https://github.com/owner/repo-a"},
+    )
+    second = source.create_source(
+        initialized,
+        name="Repository B",
+        source_type="git",
+        provider_type="different_identity",
+        config={"repository_url": "https://github.com/owner/repo-b"},
+    )
+    assert first["source_id"] != second["source_id"]
+    assert first["identity_key"] != second["identity_key"]
+
+
+def test_concurrent_create_same_identity_returns_one_source(initialized):
+    barrier = threading.Barrier(2)
+
+    class _ConcurrentProvider(_FakeProvider):
+        def identity_locator(self, config):
+            # 确保两个请求都完成配置校验，并在同一时间进入 Source Store 写入段。
+            barrier.wait(timeout=5)
+            return {"repository_url": config["repository_url"]}
+
+    register_provider(_ConcurrentProvider("concurrent", results=[]))
+
+    def create(name, search_dirs):
+        return source.create_source(
+            initialized,
+            name=name,
+            source_type="git",
+            provider_type="concurrent",
+            config={
+                "repository_url": "https://github.com/owner/concurrent",
+                "search_dirs": search_dirs,
+            },
+            return_created=True,
+        )
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        futures = [
+            executor.submit(create, "Concurrent A", ["icons"]),
+            executor.submit(create, "Concurrent B", ["logos"]),
+        ]
+        results = [future.result(timeout=10) for future in futures]
+
+    first, second = results
+    assert first[0]["source_id"] == second[0]["source_id"]
+    assert first[0]["identity_key"] == second[0]["identity_key"]
+    assert sum(1 for _, created in results if created) == 1
+    assert first[0]["name"] == second[0]["name"]
+    assert first[0]["config"] == second[0]["config"]
+
+    conn = db.connect(initialized)
+    try:
+        count = conn.execute(
+            "SELECT COUNT(*) FROM source WHERE identity_key = ?",
+            (first[0]["identity_key"],),
+        ).fetchone()[0]
+    finally:
+        conn.close()
+    assert count == 1
 
 
 def test_create_source_with_registered_provider(initialized, fake_provider, tmp_path):
