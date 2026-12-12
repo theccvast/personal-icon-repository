@@ -1,6 +1,6 @@
 # PIR 2.0 v0.6 来源身份与统一入库改造实施任务清单 v1.2
 
-> **版本状态：** 执行中；A-001～A-004、B-001～B-007、C-001、D-001、D-002 已完成（D-002 核心测试通过；6 项 Repair 调用方失败留待 D-006），下一项为 D-003。
+> **版本状态：** 执行中；A-001～A-004、B-001～B-007、C-001、D-001～D-003 已完成，下一项为 D-004。
 >
 > **替代关系：** v1.2 取代 v1.1 作为后续实施依据。v1.1 保留为历史审查稿，不覆盖、不删除。
 >
@@ -16,7 +16,7 @@
 >
 > **基线测试：** 2026-12-11 GitHub Actions 全量 pytest：502 passed，19.77s。
 
-> **当前阶段测试状态：** D-002 最新全量 CI 为 582 passed / 25 failed（[Run 48959483814](https://github.com/theccvast/personal-icon-repository/actions/runs/48959483814)）。与 D-001 的 585 passed / 19 failed 比较，原有 19 项失败全部保留，新增 6 项全部集中在 tests/test_repair.py；逐项日志确认均因 repair.py 调用 publish_overwrite 时未传必填 source_id，属于 D-006 的 Repair 来源接线范围。D-002 的 Local Publish 覆盖、外键回滚、FTS 事务回滚、崩溃恢复、Single Writer 与 Rename / Trash / Restore / Permanent Delete 测试均通过；未发现 D-002 核心逻辑新增失败。
+> **当前阶段测试状态：** D-003 最新全量 CI 为 592 passed / 20 failed（[Run 48961130699](https://github.com/theccvast/personal-icon-repository/actions/runs/48961130699)）。与 D-002 的 582 passed / 25 failed 比较，原有 5 项 Local Upload 失败已全部恢复，D-003 新增测试全部通过，新增失败为 0。剩余 20 项与 D-002 失败集合完全一致：其中 2 项是 Direct URL Import 尚未传入 Upload Source ID，归 D-004；其余 18 项属于 API Candidate、Thumbnail、Materialize、Notification、Repair 与 Search 等其他入口，按各自后续任务处理。
 >
 > **本清单性质：** 精确实施任务，不修改 PRD / V1.14 的产品规则；任务勾选必须以代码、测试和验收证据为准。
 
@@ -81,7 +81,7 @@
 | app/icon_library/resolvers.py | Resolver 已将规范化 endpoint_template 作为身份定位字段，并禁止原地改变端点身份 | 本批复用现有 Resolver 身份规则，逐条初始化三个内置端点 |
 | app/icon_library/bootstrap.py | C-001 后在 Schema 与 Provider 注册完成后调用 ensure_builtin_sources；在 Recovery / Writer / Worker 启动前完成 | 初始化失败直接阻止应用启动；不再吞掉 Upload Source 初始化错误 |
 | app/icon_library/publish/engine.py | publish_create / publish_overwrite 不接收 source_id；SQL 不写来源身份 | D-001 / D-002 已完成：create 与 overwrite 均必填 source_id，并分别在正式事务写入；Repair 调用方接线留待 D-006，其他生产调用方按 D-003～D-005 处理 |
-| app/icon_library/uploads/upload.py | 本地上传走 Publish，但未提供来源身份 | 固定归入 Upload |
+| app/icon_library/uploads/upload.py | 本地上传走 Publish，但未提供来源身份 | D-003 已完成：create / overwrite 均由服务端固定传入 UPLOAD_SOURCE_ID；source_url=NULL；Objects Bucket 不变；Git / API / Resolver 覆盖测试通过 |
 | app/icon_library/uploads/remote.py | 用户直接 URL 导入走 Publish，记录实际最终 URL，但没有来源身份 | 固定归入 Upload |
 | app/icon_library/materialize.py | Remote Candidate 保存不传来源；投影没有 source_name；无扩展名 slug 的完整文件名主要在 Save 阶段推导 | 保存时按 Candidate 实际来源入库；预览和 Save 使用同一文件名推导；投影 source_name |
 | app/icon_library/search/local.py | Local Search 未查询 source_id | Local Candidate 必须从 icon.source_id 取得来源 |
@@ -640,6 +640,21 @@ Candidate ID、source_url、域名、文件名、MIME 和前端提交参数均�
 - 客户端无法伪造其他 Source ID。
 - source_url 为 NULL。
 - 原有批量冲突与文件校验行为不回退。
+
+
+**实施结果（2026-12-12）：已完成（D-003 范围验收通过）**
+
+- commit_upload_files 的 publish_create / publish_overwrite 均由服务端显式传入固定 UPLOAD_SOURCE_ID（S_00000000）；调用方没有 source_id 参数。
+- 两条写入路径继续显式传 source_url=None；覆盖 Git / API / Resolver Icon 时，publish_overwrite 在同一正式事务中把来源更新为 Upload，同时保留原 icon_id。
+- /api/upload 不读取客户端 source_id；增加明确注释与 API 回归测试，使用一个真实存在的 API Source ID 伪造提交，最终 Icon 仍归 Upload。
+- 单文件、多文件创建测试验证 source_id、source_url 与 Objects Bucket 落盘路径；不在 upload 物理目录创建原图。
+- 新增 Git / API / Resolver 三类既有 Icon 的强制覆盖测试，验证 source_id 统一切换为 Upload、source_url 清空、原 icon_id 与新文件内容正确保留。
+- 原有批量同名拒绝、批内重复名拒绝、校验失败整批拒绝、强制覆盖行为保持；原有测试继续覆盖这些边界。
+- upload.py 中的 _insert_upload_icon 未删除：它仍被 uploads/check.py 的旧目录对账实现引用；delete_upload_icon / _legacy_write_conn 也属于旧模型删除路径。本任务不顺手清理旧模块，避免越过既定边界。
+- 不修改 uploads/remote.py 的 URL 导入；该入口明确留给 D-004。Materialize / Repair 也不在本任务接线。
+- 本批修改文件：app/icon_library/uploads/upload.py、app/icon_library/api/uploads.py、app/tests/test_upload_lifecycle.py、本任务清单。
+- CI 验收：592 passed / 20 failed（Run 48961130699）。相较 D-002 的 582 passed / 25 failed，5 项原有 Local Upload 失败全部恢复，5 项新增测试全部通过，新增失败为 0。剩余 20 项与 D-002 失败集合完全一致；其中 Direct URL Import 的 2 项留待 D-004，其余 18 项不属于 D-003 范围。
+
 
 ### D-004 用户直接 URL 导入统一归 Upload
 

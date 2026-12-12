@@ -12,7 +12,7 @@ from pathlib import Path
 
 from .. import errors, filenames
 from ..config import AppPaths
-from ..ids import generate_icon_id
+from ..ids import UPLOAD_SOURCE_ID, generate_icon_id
 from ..names import is_allowed_format, normalize_filename
 from ..publish import publish_create, publish_overwrite
 from ..validation import ContentValidationError, validate_content
@@ -139,6 +139,7 @@ def commit_upload_files(
                 icon_id = publish_overwrite(
                     paths,
                     icon_id=existing_icon_id,
+                    source_id=UPLOAD_SOURCE_ID,
                     content_hash=content_hash,
                     source_url=None,
                     staged_source=Path(temporary_path),
@@ -150,6 +151,7 @@ def commit_upload_files(
                 icon_id = publish_create(
                     paths,
                     icon_id=icon_id,
+                    source_id=UPLOAD_SOURCE_ID,
                     filename=name,
                     content_hash=content_hash,
                     source_url=None,

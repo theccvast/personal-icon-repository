@@ -5,7 +5,9 @@ import io
 import pytest
 from PIL import Image
 
-from icon_library import db, errors, filenames, schema, uploads
+from icon_library import db, errors, filenames, uploads
+from icon_library.ids import UPLOAD_SOURCE_ID, generate_icon_id
+from icon_library.publish import publish_create
 from icon_library.icons.storage import formal_path
 from icon_library.remote_fetch import TemporaryRemoteAsset
 
@@ -28,18 +30,39 @@ def _png() -> bytes:
 
 
 @pytest.fixture
-def initialized(app_paths):
-    schema.initialize(app_paths)
-    return app_paths
+def initialized(upload_source_paths):
+    return upload_source_paths
 
 
 def _icon_rows(app_paths):
     conn = db.connect(app_paths)
     try:
         return conn.execute(
-            "SELECT icon_id, filename, content_hash, source_url, status, file_status"
+            "SELECT icon_id, source_id, filename, content_hash, source_url, status, file_status"
             " FROM icon ORDER BY icon_id"
         ).fetchall()
+    finally:
+        conn.close()
+
+
+def _insert_remote_source(app_paths, source_id, source_type, provider_type):
+    """为覆盖测试创建一个有效的非 Upload Source Identity。"""
+    conn = db.connect(app_paths)
+    try:
+        conn.execute(
+            "INSERT INTO source"
+            " (source_id, name, source_type, provider_type, enabled, builtin, config,"
+            " identity_key, identity_locator)"
+            " VALUES (?, ?, ?, ?, 1, 0, '{}', ?, '{}')",
+            (
+                source_id,
+                f"Test {source_type} Source",
+                source_type,
+                provider_type,
+                f"test:{source_id}",
+            ),
+        )
+        conn.commit()
     finally:
         conn.close()
 
@@ -51,12 +74,105 @@ def test_process_upload_creates_via_publish(initialized):
     assert res[0]["overwritten"] is False
     row = _icon_rows(initialized)[0]
     assert row["icon_id"] == icon_id
+    assert row["source_id"] == UPLOAD_SOURCE_ID
     assert row["filename"] == "a.png"
     assert row["source_url"] is None
     assert row["status"] == "active"
     assert row["file_status"] == "available"
     source = formal_path(initialized, {"icon_id": icon_id, "filename": "a.png"})
     assert source.is_file()
+    assert source.is_relative_to(initialized.objects_dir)
+    assert not (initialized.icons_dir / "upload" / "a.png").exists()
+
+
+def test_process_upload_batch_creates_all_as_upload(initialized):
+    results = uploads.process_upload(
+        initialized,
+        [FakeFile("a.png", _png()), FakeFile("b.png", _png())],
+    )
+    rows = _icon_rows(initialized)
+    assert len(results) == 2
+    assert len(rows) == 2
+    assert {row["filename"] for row in rows} == {"a.png", "b.png"}
+    assert all(row["source_id"] == UPLOAD_SOURCE_ID for row in rows)
+    assert all(row["source_url"] is None for row in rows)
+    for name in ("a.png", "b.png"):
+        path = formal_path(initialized, {
+            "icon_id": next(row["icon_id"] for row in rows if row["filename"] == name),
+            "filename": name,
+        })
+        assert path.is_file()
+        assert path.is_relative_to(initialized.objects_dir)
+        assert not (initialized.icons_dir / "upload" / name).exists()
+
+
+@pytest.mark.parametrize(
+    ("source_id", "source_type", "provider_type"),
+    [
+        ("S_11111111", "git", "github"),
+        ("S_22222222", "api", "iconify"),
+        ("S_33333333", "resolver", "url_icon_resolver"),
+    ],
+)
+def test_process_upload_overwrite_reassigns_source_to_upload(
+    initialized, tmp_path, source_id, source_type, provider_type
+):
+    _insert_remote_source(initialized, source_id, source_type, provider_type)
+    icon_id = generate_icon_id()
+    original = tmp_path / "original.png"
+    original.write_bytes(_png())
+    publish_create(
+        initialized,
+        icon_id=icon_id,
+        source_id=source_id,
+        filename="a.png",
+        content_hash="a" * 64,
+        source_url="https://source.example/a.png",
+        staged_source=original,
+    )
+
+    new_content = _png()
+    result = uploads.process_upload(
+        initialized,
+        [FakeFile("a.png", new_content)],
+        force_overwrite=True,
+    )
+
+    row = _icon_rows(initialized)[0]
+    live = formal_path(initialized, {"icon_id": icon_id, "filename": "a.png"})
+    assert result == [{
+        "icon_id": icon_id,
+        "display_name": "a.png",
+        "overwritten": True,
+    }]
+    assert row["source_id"] == UPLOAD_SOURCE_ID
+    assert row["source_url"] is None
+    assert row["content_hash"] != "a" * 64
+    assert live.read_bytes() == new_content
+
+
+def test_api_upload_ignores_client_supplied_source_id(client, app_paths):
+    with db.connect(app_paths) as conn:
+        api_source_id = conn.execute(
+            "SELECT source_id FROM source WHERE source_type = 'api' LIMIT 1"
+        ).fetchone()["source_id"]
+
+    response = client.post(
+        "/api/upload",
+        data={
+            "files": (io.BytesIO(_png()), "forged.png"),
+            "source_id": api_source_id,
+        },
+        content_type="multipart/form-data",
+    )
+    assert response.status_code == 200
+    with db.connect(app_paths) as conn:
+        row = conn.execute(
+            "SELECT source_id, source_url FROM icon WHERE filename = 'forged.png'"
+        ).fetchone()
+    assert row is not None
+    assert row["source_id"] == UPLOAD_SOURCE_ID
+    assert row["source_url"] is None
 
 
 def test_process_upload_conflict_without_force_rejects(initialized):
@@ -74,7 +190,10 @@ def test_process_upload_conflict_force_overwrites(initialized):
     )[0]
     assert second["overwritten"] is True
     assert second["icon_id"] == first["icon_id"]
-    assert len(_icon_rows(initialized)) == 1
+    rows = _icon_rows(initialized)
+    assert len(rows) == 1
+    assert rows[0]["source_id"] == UPLOAD_SOURCE_ID
+    assert rows[0]["source_url"] is None
 
 
 def test_process_upload_batch_conflict_rejects_all(initialized):

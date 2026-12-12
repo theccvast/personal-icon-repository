@@ -8,6 +8,7 @@ from . import api_bp, current_paths
 
 @api_bp.post("/upload")
 def upload_files():
+    # Upload Source Identity is server-owned; any client-supplied source_id is ignored.
     files = request.files.getlist("files")
     force_overwrite = request.form.get("force_overwrite", "") == "true"
     results = uploads.process_upload(
