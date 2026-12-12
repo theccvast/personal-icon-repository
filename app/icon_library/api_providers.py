@@ -11,6 +11,28 @@ from . import remote_json
 from .providers import RawResult, register_provider
 
 
+def _validate_filter_config(config, allowed_fields: set[str]) -> dict:
+    """只接受 Provider 明确支持的运行筛选项，不开放自定义 API 地址。"""
+    if config is None:
+        return {}
+    if not isinstance(config, dict):
+        raise ValueError("Provider 配置必须是对象")
+    unknown = sorted(set(config) - allowed_fields)
+    if unknown:
+        raise ValueError(f"不支持的 Provider 配置字段：{', '.join(unknown)}")
+    normalized = {}
+    for key in sorted(allowed_fields):
+        value = config.get(key)
+        if value is None:
+            continue
+        if not isinstance(value, str):
+            raise ValueError(f"{key} 必须是字符串")
+        value = value.strip()
+        if value:
+            normalized[key] = value
+    return normalized
+
+
 def _query_from_context(context) -> str:
     parts = []
     if context.name:
@@ -28,10 +50,13 @@ def _query_from_context(context) -> str:
 
 class IconifyProvider:
     provider_type = "iconify"
+    catalog_url = "https://api.iconify.design"
 
     def validate_config(self, config):
-        config = config or {}
-        return {key: config[key] for key in ("prefix", "category") if config.get(key)}
+        return _validate_filter_config(config, {"prefix", "category"})
+
+    def identity_locator(self, config: dict) -> dict:
+        return {"catalog": self.catalog_url}
 
     def search(self, context, source: dict) -> list[RawResult]:
         query = _query_from_context(context)
@@ -66,9 +91,13 @@ class IconifyProvider:
 
 class GridaProvider:
     provider_type = "grida"
+    catalog_url = "https://icons.grida.co"
 
     def validate_config(self, config):
-        return config or {}
+        return _validate_filter_config(config, {"vendor"})
+
+    def identity_locator(self, config: dict) -> dict:
+        return {"catalog": self.catalog_url}
 
     def search(self, context, source: dict) -> list[RawResult]:
         query = _query_from_context(context)
@@ -114,9 +143,13 @@ def _grida_items(data):
 
 class OpenIconProvider:
     provider_type = "open_icon"
+    catalog_url = "https://api.open-icon.org"
 
     def validate_config(self, config):
-        return config or {}
+        return _validate_filter_config(config, {"category"})
+
+    def identity_locator(self, config: dict) -> dict:
+        return {"catalog": self.catalog_url}
 
     def search(self, context, source: dict) -> list[RawResult]:
         query = _query_from_context(context)

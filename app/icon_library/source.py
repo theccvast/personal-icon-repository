@@ -64,13 +64,17 @@ def _build_identity(source_type: str, provider_type: str, identity_locator: dict
 def _validate_config(provider, provider_type: str, config):
     try:
         normalized = provider.validate_config(config or {})
+        if normalized is None:
+            return {}
+        if not isinstance(normalized, dict):
+            raise ValueError("Provider 配置必须是对象")
     except errors.ApiError:
         raise
     except Exception as error:
         raise errors.ApiError(
             400, "invalid_config", f"Provider 配置无效：{error}"
         ) from error
-    return normalized or {}
+    return normalized
 
 
 def _row_to_dict(row) -> dict:

@@ -3,7 +3,7 @@
 import pytest
 
 from icon_library import api_providers  # noqa: F401  注册三个 API Provider
-from icon_library import remote_json, schema
+from icon_library import remote_json, schema, source
 from icon_library.providers import get_provider
 from icon_library.search import from_advanced
 
@@ -100,7 +100,78 @@ def test_non_dict_response_returns_zero(monkeypatch):
 
 def test_api_validate_config_accepts_empty():
     for provider_type in ("iconify", "grida", "open_icon"):
-        assert get_provider(provider_type).validate_config({}) in ({}, {"prefix": None, "category": None})
+        assert get_provider(provider_type).validate_config({}) == {}
+
+
+@pytest.mark.parametrize(
+    ("provider_type", "config", "expected"),
+    [
+        ("iconify", {"prefix": " mdi ", "category": " logos "}, {"prefix": "mdi", "category": "logos"}),
+        ("grida", {"vendor": " simple-icons "}, {"vendor": "simple-icons"}),
+        ("open_icon", {"category": " logos "}, {"category": "logos"}),
+    ],
+)
+def test_api_provider_runtime_filters_are_validated(provider_type, config, expected):
+    assert get_provider(provider_type).validate_config(config) == expected
+
+
+@pytest.mark.parametrize(
+    "provider_type",
+    ["iconify", "grida", "open_icon"],
+)
+def test_api_provider_identity_points_to_fixed_catalog(provider_type):
+    provider = get_provider(provider_type)
+    provider.validate_config({"prefix": "mdi"} if provider_type == "iconify" else {})
+    assert provider.identity_locator({}) == {
+        "catalog": {
+            "iconify": "https://api.iconify.design",
+            "grida": "https://icons.grida.co",
+            "open_icon": "https://api.open-icon.org",
+        }[provider_type]
+    }
+
+
+@pytest.mark.parametrize(
+    ("provider_type", "bad_config"),
+    [
+        (provider_type, {"api_url": "https://attacker.example/api"})
+        for provider_type in ("iconify", "grida", "open_icon")
+    ] + [
+        (provider_type, {"base_url": "https://attacker.example/api"})
+        for provider_type in ("iconify", "grida", "open_icon")
+    ],
+)
+def test_api_providers_reject_custom_api_urls(provider_type, bad_config):
+    with pytest.raises(ValueError, match="不支持的 Provider 配置字段"):
+        get_provider(provider_type).validate_config(bad_config)
+
+
+def test_only_three_builtin_api_providers_are_declared():
+    from icon_library.providers import BUILTIN_API_PROVIDER_TYPES
+
+    assert BUILTIN_API_PROVIDER_TYPES == {"iconify", "grida", "open_icon"}
+
+
+def test_api_provider_source_identities_are_distinct(initialized):
+    expected_catalogs = {
+        "iconify": "https://api.iconify.design",
+        "grida": "https://icons.grida.co",
+        "open_icon": "https://api.open-icon.org",
+    }
+    items = [
+        source.create_source(
+            initialized,
+            name=provider_type,
+            source_type="api",
+            provider_type=provider_type,
+        )
+        for provider_type in ("iconify", "grida", "open_icon")
+    ]
+    assert len({item["source_id"] for item in items}) == 3
+    assert len({item["identity_key"] for item in items}) == 3
+    assert {
+        item["provider_type"]: item["identity_locator"]["catalog"] for item in items
+    } == expected_catalogs
 
 
 def test_iconify_candidate_materializes_and_saves(initialized, monkeypatch):

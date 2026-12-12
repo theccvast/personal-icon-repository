@@ -2,7 +2,7 @@
 
 Provider 负责配置字段、校验、读取、Retrieval、外部响应解析与转换为 Raw Result；
 不同 Provider 只消费自己现实能利用且有意义的 Search Context 字段，不建全局
-send-all 投影层。内置 Provider（GitHub / API / Resolver）由后续阶段注册。
+send-all 投影层。固定 API Catalog 的身份由各 Provider 显式声明，不包含运行筛选项。
 """
 
 from dataclasses import dataclass, field
@@ -70,11 +70,12 @@ def provider_types() -> set[str]:
 
 
 # 当前内置 Provider 的 Source Type 约束。自定义 Provider 可在实例上声明 source_type。
+# 第一版固定 API Catalog；不提供任意 URL API Provider。
+BUILTIN_API_PROVIDER_TYPES = frozenset({"iconify", "grida", "open_icon"})
+
 _PROVIDER_SOURCE_TYPES = {
     "github": "git",
-    "iconify": "api",
-    "grida": "api",
-    "open_icon": "api",
+    **{provider_type: "api" for provider_type in sorted(BUILTIN_API_PROVIDER_TYPES)},
     "url_icon_resolver": "resolver",
 }
 
@@ -88,11 +89,11 @@ def expected_source_type(provider: Provider) -> str | None:
 
 
 def get_identity_locator(provider: Provider, normalized_config: dict) -> dict:
-    """调用 Provider 身份契约；旧 Provider 暂以 immutable_config_keys 兼容回退。
+    """调用 Provider 身份契约；固定 API Catalog 必须显式返回稳定 Catalog 定位。
 
     已声明身份字段的 Provider 只取这些字段；尚未实现身份方法的旧 Provider
-    暂以完整规范化 config 防止不同配置意外折叠。对应 Provider 的后续 B 任务
-    应提供显式 identity_locator，并明确排除运行筛选参数。
+    暂以完整规范化 config 防止不同配置意外折叠。固定 API Provider 的运行筛选项
+    不得进入 identity_locator；不得从用户配置中读取任意 API URL。
     """
     identity_method = getattr(provider, "identity_locator", None)
     if callable(identity_method):

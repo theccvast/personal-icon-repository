@@ -4,7 +4,7 @@ import time
 
 import pytest
 
-from icon_library import db, dispatcher, errors, schema, source
+from icon_library import api_providers, db, dispatcher, errors, schema, source  # noqa: F401
 from icon_library.providers import RawResult, get_identity_locator, register_provider
 
 
@@ -43,6 +43,65 @@ def fake_provider():
     provider = _FakeProvider("fake", results=[RawResult(provider_type="fake", source_id="S_aaaaaaaa", display_name="x", fetch_locator={})])
     register_provider(provider)
     yield provider
+
+
+@pytest.mark.parametrize(
+    ("provider_type", "first_config", "second_config"),
+    [
+        ("iconify", {"prefix": "mdi"}, {"prefix": "simple-icons", "category": "logos"}),
+        ("grida", {"vendor": "simple-icons"}, {"vendor": "lucide"}),
+        ("open_icon", {"category": "logos"}, {"category": "brands"}),
+    ],
+)
+def test_api_runtime_filter_update_keeps_source_identity(
+    initialized, provider_type, first_config, second_config
+):
+    item = source.create_source(
+        initialized,
+        name=provider_type,
+        source_type="api",
+        provider_type=provider_type,
+        config=first_config,
+    )
+    updated = source.update_source(
+        initialized, item["source_id"], config=second_config
+    )
+    assert updated["source_id"] == item["source_id"]
+    assert updated["identity_key"] == item["identity_key"]
+    assert updated["identity_locator"] == item["identity_locator"]
+    assert updated["config"] == second_config
+
+
+@pytest.mark.parametrize(
+    ("provider_type", "first_config", "second_config"),
+    [
+        ("iconify", {"prefix": "mdi"}, {"prefix": "simple-icons"}),
+        ("grida", {"vendor": "simple-icons"}, {"vendor": "lucide"}),
+        ("open_icon", {"category": "logos"}, {"category": "brands"}),
+    ],
+)
+def test_api_readding_same_catalog_reuses_source_id(
+    initialized, provider_type, first_config, second_config
+):
+    first = source.create_source(
+        initialized,
+        name=f"{provider_type} original",
+        source_type="api",
+        provider_type=provider_type,
+        config=first_config,
+    )
+    repeated = source.create_source(
+        initialized,
+        name=f"{provider_type} duplicate",
+        source_type="api",
+        provider_type=provider_type,
+        config=second_config,
+    )
+    assert repeated["source_id"] == first["source_id"]
+    assert repeated["identity_key"] == first["identity_key"]
+    # 重复创建不覆盖已有名称与运行配置；筛选参数应通过 PATCH 单独调整。
+    assert repeated["name"] == first["name"]
+    assert repeated["config"] == first["config"]
 
 
 def test_create_source_reuses_existing_identity_and_reports_created(initialized):
