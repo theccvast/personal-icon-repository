@@ -33,6 +33,14 @@ def create_app(paths: AppPaths | None = None) -> Flask:
     paths.ensure_dirs()
     site_name = read_site_name()
     fresh_database = schema.initialize(paths)
+    # Source Registry 是所有正式入库路径的前置条件。先注册 Provider 并确保
+    # 七个固定 Source，再启动 Recovery / Writer / Worker；初始化失败直接阻止启动。
+    from . import api_providers  # noqa: F401  注册三个 API Provider
+    from . import github_provider  # noqa: F401  注册 GitHub Provider
+    from . import resolvers  # noqa: F401  注册 URL Resolver Provider
+    from .source import ensure_builtin_sources
+
+    ensure_builtin_sources(paths)
     try:
         recover_pending_jobs(paths)
     except Exception:
@@ -80,15 +88,6 @@ def create_app(paths: AppPaths | None = None) -> Flask:
     from .api import register_api
     from .assets import register_assets
     from .auth import register_auth_guard
-    from . import api_providers  # noqa: F401  注册三个 API Provider
-    from . import github_provider  # noqa: F401  注册内置 Provider
-    from . import resolvers  # noqa: F401  注册 URL 解析器 Provider
-    try:
-        from .source import ensure_builtin_resolvers
-
-        ensure_builtin_resolvers(paths)
-    except Exception:
-        logger.warning("初始化内置 URL 解析器源失败", exc_info=True)
     from .pages import register_pages
 
     register_api(app)

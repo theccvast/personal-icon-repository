@@ -10,7 +10,7 @@ import json
 
 from . import db, errors
 from .config import AppPaths
-from .ids import generate_source_id
+from .ids import UPLOAD_SOURCE_ID, generate_source_id
 from .providers import expected_source_type, get_identity_locator, get_provider
 from .resolvers import RESOLVER_PROVIDER_TYPE
 from .transactions import transaction
@@ -49,7 +49,7 @@ def _canonical_json(value) -> str:
     )
 
 
-def _build_identity(source_type: str, provider_type: str, identity_locator: dict) -> tuple[str, str]:
+def _build_identity(source_type: str, provider_type: str | None, identity_locator: dict) -> tuple[str, str]:
     """返回 SHA-256 identity_key 与规范化后的 identity_locator JSON。"""
     if not isinstance(identity_locator, dict):
         raise ValueError("identity_locator 必须是 JSON 对象")
@@ -414,6 +414,24 @@ def remove_provider_configuration(paths: AppPaths, source_id: str) -> None:
         )
 
 
+BUILTIN_API_SOURCES = (
+    {
+        "name": "Iconify",
+        "provider_type": "iconify",
+        "config": {},
+    },
+    {
+        "name": "Grida Icons",
+        "provider_type": "grida",
+        "config": {},
+    },
+    {
+        "name": "Open Icon",
+        "provider_type": "open_icon",
+        "config": {},
+    },
+)
+
 BUILTIN_RESOLVER_SOURCES = (
     {
         "name": "DuckDuckGo Icons",
@@ -442,16 +460,154 @@ BUILTIN_RESOLVER_SOURCES = (
 )
 
 
-def ensure_builtin_resolvers(paths: AppPaths) -> None:
-    """启动时确保内置 URL 解析器源存在（幂等：已有 resolver 源则跳过）。"""
-    if any(item["provider_type"] == RESOLVER_PROVIDER_TYPE for item in list_sources(paths)):
-        return
+def _ensure_upload_source(paths: AppPaths) -> None:
+    """确保固定 Upload Identity 存在；身份冲突时拒绝启动。"""
+    identity_locator = {"kind": "upload"}
+    identity_key, identity_locator_json = _build_identity(
+        "upload", None, identity_locator
+    )
+
+    with transaction(paths) as conn:
+        # 启动可能由多个 Worker / WSGI 进程同时触发；先取得写锁再检查，
+        # 避免两个进程同时判断“不存在”后竞争插入固定 Upload ID。
+        conn.execute("BEGIN IMMEDIATE")
+        by_id = conn.execute(
+            "SELECT * FROM source WHERE source_id = ?", (UPLOAD_SOURCE_ID,)
+        ).fetchone()
+        by_key = conn.execute(
+            "SELECT * FROM source WHERE identity_key = ?", (identity_key,)
+        ).fetchone()
+
+        if by_id is not None or by_key is not None:
+            if (
+                by_id is None
+                or by_key is None
+                or by_id["source_id"] != by_key["source_id"]
+            ):
+                raise RuntimeError("Upload Source 身份冲突，拒绝启动")
+
+            if (
+                by_id["source_type"] != "upload"
+                or by_id["provider_type"] is not None
+                or by_id["enabled"] is not None
+                or by_id["config"] is not None
+                or by_id["builtin"] != 1
+                or by_id["identity_key"] != identity_key
+                or _parse_identity_locator(by_id["identity_locator"])
+                != identity_locator
+            ):
+                raise RuntimeError("固定 Upload Source 记录不符合身份约束，拒绝启动")
+            # 只验证，不重置已有 name 或任何持久字段。
+            return
+
+        conn.execute(
+            "INSERT INTO source "
+            "(source_id, name, source_type, provider_type, enabled, builtin, config, "
+            "identity_key, identity_locator) "
+            "VALUES (?, 'Upload', 'upload', NULL, NULL, 1, NULL, ?, ?)",
+            (UPLOAD_SOURCE_ID, identity_key, identity_locator_json),
+        )
+
+
+def _ensure_builtin_provider_source(
+    paths: AppPaths,
+    *,
+    name: str,
+    source_type: str,
+    provider_type: str,
+    config: dict,
+) -> None:
+    """按 Provider 的规范化身份逐条确保内置远端 Source 存在。
+
+    这是 insert-only 初始化：命中既有 identity_key 后验证身份并确保 builtin=1；
+    不恢复 Provider Configuration，也不重置 name、enabled 或 config。
+    """
+    provider = get_provider(provider_type)
+    if provider is None:
+        raise RuntimeError(f"内置 Provider 未注册：{provider_type}")
+
+    expected_type = expected_source_type(provider)
+    if expected_type is not None and expected_type != source_type:
+        raise RuntimeError(
+            f"内置 Provider {provider_type} 的 Source Type 不匹配：{source_type}"
+        )
+
+    normalized_config = _validate_config(provider, provider_type, config)
+    identity_locator = get_identity_locator(provider, normalized_config)
+    identity_key, identity_locator_json = _build_identity(
+        source_type, provider_type, identity_locator
+    )
+
+    with transaction(paths) as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        existing = conn.execute(
+            "SELECT * FROM source WHERE identity_key = ?", (identity_key,)
+        ).fetchone()
+        if existing is not None:
+            if (
+                existing["source_type"] != source_type
+                or existing["provider_type"] != provider_type
+                or existing["identity_key"] != identity_key
+                or _parse_identity_locator(existing["identity_locator"])
+                != identity_locator
+            ):
+                raise RuntimeError(
+                    f"内置 Source 身份记录不一致：{provider_type}"
+                )
+            # 固定 Catalog / 内置 Resolver 的身份属于系统内置来源。
+            # 允许把同一身份的早期手动记录升级为 builtin，但不触碰用户名称、
+            # 启用状态或运行配置。
+            if existing["builtin"] != 1:
+                conn.execute(
+                    "UPDATE source SET builtin = 1 WHERE source_id = ?",
+                    (existing["source_id"],),
+                )
+            return
+
+        existing_ids = [
+            row[0] for row in conn.execute("SELECT source_id FROM source")
+        ]
+        source_id = generate_source_id(existing_ids)
+        conn.execute(
+            "INSERT INTO source "
+            "(source_id, name, source_type, provider_type, enabled, builtin, config, "
+            "identity_key, identity_locator) "
+            "VALUES (?, ?, ?, ?, 1, 1, ?, ?, ?)",
+            (
+                source_id,
+                name,
+                source_type,
+                provider_type,
+                _serialize_config(normalized_config),
+                identity_key,
+                identity_locator_json,
+            ),
+        )
+
+
+def ensure_builtin_sources(paths: AppPaths) -> None:
+    """逐条确保固定 Upload、API 与 URL Resolver Source Identity 存在。
+
+    初始化只新增缺失身份。命中已有远端固定身份时，仅确保 builtin=1；不恢复
+    Provider Configuration，也不覆盖用户修改过的 name、enabled 和 config。
+    Upload 是所有直接导入路径的归属，初始化失败必须向上抛出，阻止应用进入可写状态。
+    """
+    _ensure_upload_source(paths)
+
+    for spec in BUILTIN_API_SOURCES:
+        _ensure_builtin_provider_source(
+            paths,
+            name=spec["name"],
+            source_type="api",
+            provider_type=spec["provider_type"],
+            config=spec["config"],
+        )
+
     for spec in BUILTIN_RESOLVER_SOURCES:
-        create_source(
+        _ensure_builtin_provider_source(
             paths,
             name=spec["name"],
             source_type="resolver",
             provider_type=RESOLVER_PROVIDER_TYPE,
             config=spec["config"],
-            builtin=True,
         )

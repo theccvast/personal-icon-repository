@@ -145,11 +145,23 @@ def test_resolver_source_enters_candidate_chain(initialized):
     assert any(item["origin"] == "remote" and item["display_name"] == "github.com.ico" for item in group["items"])
 
 
-def test_ensure_builtin_resolvers_seeds_three_idempotent(initialized):
-    source.ensure_builtin_resolvers(initialized)
-    resolver_sources = [s for s in source.list_sources(initialized) if s["provider_type"] == URL_ICON_RESOLVER]
+def test_ensure_builtin_sources_seeds_three_resolvers_idempotently(initialized):
+    source.ensure_builtin_sources(initialized)
+    resolver_sources = [
+        s for s in source.list_sources(initialized)
+        if s["provider_type"] == URL_ICON_RESOLVER
+    ]
     assert len(resolver_sources) == 3
-    assert {s["name"] for s in resolver_sources} == {"DuckDuckGo Icons", "favicon.vip", "bqb.cool"}
+    assert {s["name"] for s in resolver_sources} == {
+        "DuckDuckGo Icons",
+        "favicon.vip",
+        "bqb.cool",
+    }
     assert all(s["builtin"] == 1 and s["enabled"] == 1 for s in resolver_sources)
-    source.ensure_builtin_resolvers(initialized)
-    assert len([s for s in source.list_sources(initialized) if s["provider_type"] == URL_ICON_RESOLVER]) == 3
+    assert len(source.list_sources(initialized)) == 7
+
+    source.ensure_builtin_sources(initialized)
+    assert len([
+        s for s in source.list_sources(initialized)
+        if s["provider_type"] == URL_ICON_RESOLVER
+    ]) == 3

@@ -13,12 +13,12 @@ from icon_library.publish import publish_create
 
 
 @pytest.fixture(autouse=True)
-def _no_builtin_resolver(app):
-    """禁用内置 URL 解析器源，避免 Browser init 对真实端点发起物化下载。"""
+def _disable_builtin_remote_sources(app):
+    """禁用内置 API / Resolver，避免 Browser init 访问外部服务。"""
     paths = app.extensions["icon_library"]["paths"]
     conn = db.connect(paths)
     try:
-        conn.execute("UPDATE source SET enabled = 0 WHERE provider_type = 'url_icon_resolver'")
+        conn.execute("UPDATE source SET enabled = 0 WHERE source_type IN ('api', 'resolver') AND builtin = 1 AND enabled IS NOT NULL")
         conn.commit()
     finally:
         conn.close()
