@@ -1,5 +1,6 @@
 """P-001~P-005：Candidate Materialization / Temporary Original / 自动补位 / Save 复用。"""
 
+import hashlib
 import io
 import os
 import tempfile
@@ -9,7 +10,7 @@ import pytest
 from PIL import Image
 
 from icon_library import candidates, db, github_provider, materialize, remote_json, schema, source
-from icon_library.ids import generate_icon_id
+from icon_library.ids import UPLOAD_SOURCE_ID, generate_icon_id
 from icon_library.publish import publish_create
 from icon_library.remote_fetch import FetchContext, TemporaryRemoteAsset
 from icon_library.providers import get_provider, register_provider
@@ -144,15 +145,138 @@ def test_download_url_github():
     assert materialize._download_url(locator) == "https://raw.githubusercontent.com/a/b/main/icons/x.svg"
 
 
-def test_materialize_local(initialized, monkeypatch):
+def test_materialize_local(upload_source_paths, monkeypatch):
     store = candidates.CandidateGroupStore()
     group_id = store.create_group()
-    cand = candidates.Candidate(candidate_id="cand_l", origin="local", display_name="a.png", icon_id="I_aaaaaaaa")
+    cand = candidates.Candidate(
+        candidate_id="cand_l",
+        origin="local",
+        display_name="a.png",
+        icon_id="I_aaaaaaaa",
+        source_id=UPLOAD_SOURCE_ID,
+    )
     store.add_candidate(group_id, cand)
-    projection = materialize.materialize_candidate(initialized, cand, group_id, store)
+    projection = materialize.materialize_candidate(upload_source_paths, cand, group_id, store)
     assert projection["origin"] == "local"
+    assert projection["source_name"] == "Upload"
     assert projection["format"] == "png"
     assert projection["file_size"] is None
+    assert "source_id" not in projection
+    assert "icon_id" not in projection
+
+
+
+def test_local_candidate_source_name_is_live_registry_data(
+    initialized, api_source, tmp_path, monkeypatch
+):
+    filename = "github-local.png"
+    staged = tmp_path / filename
+    content = _png()
+    staged.write_bytes(content)
+    icon_id = "I_12345678"
+    publish_create(
+        initialized,
+        icon_id=icon_id,
+        source_id=api_source["source_id"],
+        filename=filename,
+        content_hash=hashlib.sha256(content).hexdigest(),
+        staged_source=staged,
+    )
+
+    context = from_advanced(name="github")
+    local_items = search_local(initialized, context)
+    assert len(local_items) == 1
+    assert local_items[0]["icon_id"] == icon_id
+    assert local_items[0]["source_id"] == api_source["source_id"]
+
+    store = candidates.CandidateGroupStore()
+    built = candidates.build_candidate_group(
+        context, {"raw_results": [], "items": local_items}, store=store
+    )
+    group_id = built["group_id"]
+    group = store.get_group(group_id)
+    candidate = group.candidates[0]
+    assert candidate.icon_id == icon_id
+    assert candidate.source_id == api_source["source_id"]
+    assert not hasattr(candidate, "source_name")
+
+    initial_projection = materialize.materialize_candidate(
+        initialized, candidate, group_id, store
+    )
+    assert initial_projection["source_name"] == "Materialize API Source"
+    assert "source_id" not in initial_projection
+    assert "icon_id" not in initial_projection
+
+    source.update_source(
+        initialized, api_source["source_id"], name="Renamed Local Source"
+    )
+    cached_projection, position = materialize.materialize_range_until(
+        initialized, group_id, group.candidates, store, target=1, start=0
+    )
+    assert position == 1
+    assert cached_projection[0]["source_name"] == "Renamed Local Source"
+
+    # Removing Provider Configuration retains the Source Identity and its display name.
+    source.remove_provider_configuration(initialized, api_source["source_id"])
+    cached_after_removal, _ = materialize.materialize_range_until(
+        initialized, group_id, group.candidates, store, target=1, start=0
+    )
+    assert cached_after_removal[0]["source_name"] == "Renamed Local Source"
+    items_after_removal = search_local(initialized, context)
+    assert len(items_after_removal) == 1
+    assert items_after_removal[0]["source_id"] == api_source["source_id"]
+
+    second_store = candidates.CandidateGroupStore()
+    second_group = candidates.build_candidate_group(
+        context,
+        {"raw_results": [], "items": items_after_removal},
+        store=second_store,
+    )
+    second_candidate = second_store.get_group(second_group["group_id"]).candidates[0]
+    projection_after_removal = materialize.materialize_candidate(
+        initialized, second_candidate, second_group["group_id"], second_store
+    )
+    assert projection_after_removal["source_name"] == "Renamed Local Source"
+
+    formal = materialize.formal_path(
+        initialized, {"icon_id": icon_id, "filename": filename}
+    )
+    original_bytes = formal.read_bytes()
+    conn = db.connect(initialized)
+    try:
+        before_icon = conn.execute(
+            "SELECT source_id, content_hash FROM icon WHERE icon_id = ?",
+            (icon_id,),
+        ).fetchone()
+        before_source_count = conn.execute("SELECT count(*) FROM source").fetchone()[0]
+    finally:
+        conn.close()
+
+    def unexpected_publish(*args, **kwargs):
+        pytest.fail("Local Candidate must reuse the existing Local Icon without Publish")
+
+    monkeypatch.setattr(materialize, "publish_create", unexpected_publish)
+    monkeypatch.setattr(materialize, "publish_overwrite", unexpected_publish)
+    saved = materialize.save_candidate(
+        initialized, second_group["group_id"], second_candidate.candidate_id,
+        store=second_store,
+    )
+    assert saved["icon_id"] == icon_id
+    assert saved["origin"] == "local"
+    assert formal.read_bytes() == original_bytes
+
+    conn = db.connect(initialized)
+    try:
+        after_icon = conn.execute(
+            "SELECT source_id, content_hash FROM icon WHERE icon_id = ?",
+            (icon_id,),
+        ).fetchone()
+        after_source_count = conn.execute("SELECT count(*) FROM source").fetchone()[0]
+    finally:
+        conn.close()
+    assert tuple(after_icon) == tuple(before_icon)
+    assert after_source_count == before_source_count
+    store.close_group(group_id)
 
 
 def test_materialize_range_backfill(initialized, api_source, monkeypatch):
@@ -314,11 +438,16 @@ def test_projection_thumbnail_urls(initialized, api_source, monkeypatch):
     assert proj["thumbnail"] == f"/api/candidates/{group_id}/cand_1/thumbnail"
 
     local = candidates.Candidate(
-        candidate_id="cand_l", origin="local", display_name="a.png", icon_id="I_aaaaaaaa"
+        candidate_id="cand_l",
+        origin="local",
+        display_name="a.png",
+        icon_id="I_aaaaaaaa",
+        source_id=api_source["source_id"],
     )
     store.add_candidate(group_id, local)
     proj_local = materialize.materialize_candidate(initialized, local, group_id, store)
     assert proj_local["thumbnail"] == "/api/icons/I_aaaaaaaa/thumbnail"
+    assert proj_local["source_name"] == api_source["name"]
 
 
 def test_materialize_remote_no_extension_display_name(initialized, api_source, monkeypatch):

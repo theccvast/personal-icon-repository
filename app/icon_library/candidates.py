@@ -294,13 +294,19 @@ def build_candidate_group(
             )
         )
     for item in local_items:
+        # Formal Local Icon rows must retain their persisted Source Identity.
+        # Do not manufacture an Upload fallback for malformed search results.
+        source_id = item.get("source_id")
+        icon_id = item.get("icon_id")
+        if not source_id or not icon_id:
+            continue
         candidates.append(
             Candidate(
                 candidate_id=_candidate_id(),
                 origin="local",
                 display_name=item["filename"],
-                icon_id=item["icon_id"],
-                source_id=item.get("source_id"),
+                icon_id=icon_id,
+                source_id=source_id,
                 metadata={
                     "matched_by": item.get("matched_by"),
                     "source_url": item.get("source_url"),

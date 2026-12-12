@@ -1,6 +1,6 @@
 # PIR 2.0 v0.6 来源身份与统一入库改造实施任务清单 v1.2
 
-> **版本状态：** 执行中；A-001～A-004、B-001～B-007、C-001、D-001～D-007 已完成，下一项为 E-001。
+> **版本状态：** 执行中；A-001～A-004、B-001～B-007、C-001、D-001～D-007、E-001 已完成，下一项为 E-002。
 >
 > **替代关系：** v1.2 取代 v1.1 作为后续实施依据。v1.1 保留为历史审查稿，不覆盖、不删除。
 >
@@ -854,8 +854,10 @@ Candidate ID、source_url、域名、文件名、MIME 和前端提交参数均�
 **涉及文件：**
 - app/icon_library/search/local.py
 - app/icon_library/candidates.py
+- app/icon_library/materialize.py（Local Candidate 来源名称投影）
 - app/tests/test_search.py
 - app/tests/test_candidates.py
+- app/tests/test_materialize.py
 
 **实施：**
 1. Local Search 查询 icon.source_id。
@@ -863,11 +865,42 @@ Candidate ID、source_url、域名、文件名、MIME 和前端提交参数均�
 3. Local Candidate 仍使用 existing icon_id 作为后端引用。
 4. Local Candidate 不生成新 Source Identity，不复制正式文件。
 5. Local Candidate 来源名称通过 Source Registry 当前 name 解析，不存候选名称快照。
+6. Local Candidate 投影时按 candidate.source_id 查询 Source Registry；每次重新投影都读取当前 name，Provider Configuration 移除不影响名称读取。
+7. 缺少 source_id 或 icon_id 的 Local Search 结果不得构建为 Local Candidate，不得回退归入 Upload。
 
 **验收：**
 - 不同来源的 Local Candidate 分别保留正确 source_id。
 - Source 改名后重新投影显示新 name。
 - Source 配置移除后 Local Candidate 仍能解析来源。
+- Local Candidate 投影包含 source_name，但不向前端暴露 source_id / icon_id。
+- Local Candidate Save 复用原 icon_id、source_id 和正式文件，不触发第二次 Publish。
+
+**实施结果（2026-12-12）：已完成；新增测试全部通过**
+
+1. **Local Search 来源身份**
+   - `search/local.py::search_local` 原本已从正式 `icon` 表读取 `source_id` 并返回；本次复核确认该查询无需改写。
+   - 新增多 Source 测试，分别用 Iconify / Grida Source 保存图标，Local Search 返回的每条结果均保留各自真实 source_id。
+2. **Candidate 身份传递**
+   - `build_candidate_group` 将 Local Search 的 `source_id` 和原 `icon_id` 原样写入 Local Candidate。
+   - 缺少 source_id 或 icon_id 的异常结果直接跳过；不伪造 Upload 来源、不生成新身份。
+   - Candidate 对象不保存 source_name 快照。
+3. **Local Candidate 来源名称**
+   - Local Candidate 的物化投影每次通过 `source.get_source(paths, candidate.source_id)` 查询当前 Source.name。
+   - 来源改名后，对已物化 Candidate 重新投影会显示新名称。
+   - 移除 Provider Configuration 后，Source Identity 和 name 仍保留；原 Candidate 及重新搜索构建的 Candidate 都能正常解析来源名称。
+   - 前端投影仅增加 `source_name`，不暴露 source_id / icon_id。
+4. **Local Candidate 复用**
+   - Save 返回原 icon_id；不调用 publish_create / publish_overwrite，不复制正式文件，不改变原 source_id / content_hash，也不创建新的 Source Identity。
+5. **回归测试**
+   - 新增 / 扩展 `test_search.py`、`test_candidates.py`、`test_materialize.py`，覆盖多来源保留、异常候选过滤、来源改名、配置移除、投影字段边界和原资产复用。
+   - 全量 CI：**641 passed / 6 failed**（[Run 48971895976](https://github.com/theccvast/personal-icon-repository/actions/runs/48971895976)）。6 项失败与 D-007 前的既有基线完全一致（Thumbnail 4、Notification 1、Search 1）；E-001 新增失败为 0。
+   - 首次 CI 暴露的一个旧投影测试夹具缺少 source_id，已在本任务内补齐；最终 CI 中该测试通过。
+6. **最终判断**
+   - Local Candidate 从 Search、Candidate Group 到物化投影始终保留原 icon_id / source_id。
+   - Source.name 动态读取，不形成候选快照；Provider Configuration 移除不影响本地候选来源显示。
+   - Local Candidate 不创建新正式资产、不复制文件、不重新 Publish。
+   - E-001 不改变 Schema，不创建 Source Identity，不涉及 Remote Candidate 的统一来源名称投影；Remote Candidate 投影由 E-002 完成。
+
 
 ### E-002 统一 Candidate Projection
 
@@ -879,8 +912,8 @@ Candidate ID、source_url、域名、文件名、MIME 和前端提交参数均�
 - app/tests/test_candidates.py
 
 **实施：**
-1. _projection 增加 source_name。
-2. Local Candidate 通过 icon.source_id 查询 Source Registry 当前 name。
+1. 将 E-001 已完成的 Local-only source_name 投影扩展为统一 Candidate Projection。
+2. Local Candidate 继续通过 icon.source_id 查询 Source Registry 当前 name。
 3. Remote Candidate 通过 Candidate.source_id 查询 Source Registry 当前 name。
 4. source_name 不从 source_url、域名、文件名或 provider_type 的显示别名推导。
 5. Candidate 展示数据至少包含 candidate_id、thumbnail、display_name、source_name、origin。

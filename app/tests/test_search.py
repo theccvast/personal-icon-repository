@@ -6,7 +6,7 @@ import io
 import pytest
 from PIL import Image
 
-from icon_library import candidates, db, schema
+from icon_library import candidates, db, schema, source
 from icon_library.ids import UPLOAD_SOURCE_ID
 from icon_library.publish import publish_create, publish_permanent_delete, publish_rename
 from icon_library.search import (
@@ -30,14 +30,14 @@ def initialized(upload_source_paths):
     return upload_source_paths
 
 
-def _create(initialized, tmp_path, filename, source_url=None):
+def _create(initialized, tmp_path, filename, source_url=None, source_id=UPLOAD_SOURCE_ID):
     src = tmp_path / "staged.png"
     src.write_bytes(_png())
     icon_id = "I_" + hashlib.sha1(filename.encode()).hexdigest()[:8]
     publish_create(
         initialized,
         icon_id=icon_id,
-        source_id=UPLOAD_SOURCE_ID,
+        source_id=source_id,
         filename=filename,
         content_hash="a" * 64,
         source_url=source_url,
@@ -172,3 +172,33 @@ def test_search_api(initialized, tmp_path, client):
     assert items[0]["origin"] == "local"
     group_obj = candidates.get_store().get_group(body["group_id"])
     assert group_obj.candidates[0].source_id == UPLOAD_SOURCE_ID
+
+
+def test_search_local_preserves_source_id_for_each_source(initialized, tmp_path):
+    iconify_source = source.create_source(
+        initialized,
+        name="Iconify Source",
+        source_type="api",
+        provider_type="iconify",
+    )
+    grida_source = source.create_source(
+        initialized,
+        name="Grida Source",
+        source_type="api",
+        provider_type="grida",
+    )
+
+    iconify_icon_id = _create(
+        initialized, tmp_path, "github-iconify.png",
+        source_id=iconify_source["source_id"],
+    )
+    grida_icon_id = _create(
+        initialized, tmp_path, "github-grida.png",
+        source_id=grida_source["source_id"],
+    )
+
+    items = search_local(initialized, from_advanced(name="github"))
+    by_icon_id = {item["icon_id"]: item for item in items}
+
+    assert by_icon_id[iconify_icon_id]["source_id"] == iconify_source["source_id"]
+    assert by_icon_id[grida_icon_id]["source_id"] == grida_source["source_id"]

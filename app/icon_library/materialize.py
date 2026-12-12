@@ -83,21 +83,37 @@ def _safe_unlink(path) -> None:
         pass
 
 
-def _projection(candidate, asset: candidates.MaterializedAsset, group_id: str) -> dict:
-    if candidate.origin == "local":
-        thumbnail = f"/api/icons/{candidate.icon_id}/thumbnail" if candidate.icon_id else ""
-    else:
-        thumbnail = f"/api/candidates/{group_id}/{candidate.candidate_id}/thumbnail"
-    return {
+def _projection(paths, candidate, asset: candidates.MaterializedAsset, group_id: str) -> dict:
+    projection = {
         "candidate_id": candidate.candidate_id,
         "display_name": candidate.display_name,
-        "thumbnail": thumbnail,
+        "thumbnail": (
+            f"/api/icons/{candidate.icon_id}/thumbnail"
+            if candidate.origin == "local" and candidate.icon_id
+            else f"/api/candidates/{group_id}/{candidate.candidate_id}/thumbnail"
+        ),
         "format": asset.format,
         "width": asset.width,
         "height": asset.height,
         "file_size": asset.file_size,
         "origin": candidate.origin,
     }
+    if candidate.origin == "local":
+        if not candidate.source_id:
+            raise MaterializationError(
+                "本地候选缺少来源身份", code="source_identity_missing"
+            )
+        try:
+            # Resolve on every projection so Source.name edits and removed
+            # Provider Configuration are reflected without a Candidate snapshot.
+            projection["source_name"] = source.get_source(
+                paths, candidate.source_id
+            )["name"]
+        except errors.ApiError as error:
+            raise MaterializationError(
+                "本地候选来源身份不存在", code="source_identity_missing"
+            ) from error
+    return projection
 
 
 def _materialize_local(paths, candidate, group_id, store):
@@ -110,7 +126,7 @@ def _materialize_local(paths, candidate, group_id, store):
         file_size=formal.stat().st_size if formal.is_file() else None,
     )
     store.set_materialized(group_id, candidate.candidate_id, asset)
-    return _projection(candidate, asset, group_id)
+    return _projection(paths, candidate, asset, group_id)
 
 
 def _ensure_remote_source_configured(paths, candidate) -> None:
@@ -169,7 +185,7 @@ def _materialize_remote(paths, candidate, group_id, store):
     store.add_temp_path(group_id, temp_orig)
     store.add_temp_path(group_id, str(thumb_target))
     store.set_materialized(group_id, candidate.candidate_id, asset)
-    return _projection(candidate, asset, group_id)
+    return _projection(paths, candidate, asset, group_id)
 
 
 def materialize_candidate(paths, candidate, group_id, store=None) -> dict:
@@ -193,7 +209,7 @@ def materialize_range(paths, group_id, candidate_list, store=None, target: int =
             try:
                 if candidate.origin != "local":
                     _ensure_remote_source_configured(paths, candidate)
-                results.append(_projection(candidate, asset, group_id))
+                results.append(_projection(paths, candidate, asset, group_id))
             except Exception:
                 logger.warning("候选来源配置已不可用 candidate=%s", candidate.candidate_id)
             continue
@@ -225,7 +241,7 @@ def materialize_range_until(
             try:
                 if candidate.origin != "local":
                     _ensure_remote_source_configured(paths, candidate)
-                results.append(_projection(candidate, asset, group_id))
+                results.append(_projection(paths, candidate, asset, group_id))
             except Exception:
                 logger.warning("候选来源配置已不可用 candidate=%s", candidate.candidate_id)
         else:

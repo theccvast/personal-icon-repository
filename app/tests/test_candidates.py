@@ -44,6 +44,7 @@ def test_build_group_remote_exact_before_local_partial():
         "items": [
             {
                 "icon_id": "I_aaaaaaaa",
+                "source_id": "S_aaaaaaaa",
                 "filename": "github-logo.png",
                 "file_status": "available",
                 "source_url": None,
@@ -96,6 +97,50 @@ def test_build_group_skips_remote_without_source_identity():
         store=candidates.CandidateGroupStore(),
     )
     assert group["items"] == []
+
+
+def test_build_group_preserves_local_source_and_icon_ids():
+    context = from_advanced(name="github")
+    store = candidates.CandidateGroupStore()
+    group = candidates.build_candidate_group(
+        context,
+        {
+            "raw_results": [],
+            "items": [
+                {
+                    "icon_id": "I_aaaaaaaa",
+                    "source_id": "S_aaaaaaaa",
+                    "filename": "github-a.png",
+                    "file_status": "available",
+                },
+                {
+                    "icon_id": "I_bbbbbbbb",
+                    "source_id": "S_bbbbbbbb",
+                    "filename": "github-b.png",
+                    "file_status": "available",
+                },
+                {
+                    "icon_id": "I_cccccccc",
+                    "source_id": None,
+                    "filename": "github-without-source.png",
+                    "file_status": "available",
+                },
+                {
+                    "icon_id": None,
+                    "source_id": "S_dddddddd",
+                    "filename": "github-without-icon-id.png",
+                    "file_status": "available",
+                },
+            ],
+        },
+        store=store,
+    )
+
+    by_icon_id = {item["icon_id"]: item for item in group["items"]}
+    assert set(by_icon_id) == {"I_aaaaaaaa", "I_bbbbbbbb"}
+    assert by_icon_id["I_aaaaaaaa"]["source_id"] == "S_aaaaaaaa"
+    assert by_icon_id["I_bbbbbbbb"]["source_id"] == "S_bbbbbbbb"
+    assert all(item["origin"] == "local" for item in by_icon_id.values())
 
 
 def test_candidate_to_dict():
