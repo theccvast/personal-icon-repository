@@ -1,6 +1,6 @@
 # PIR 2.0 v0.6 来源身份与统一入库改造实施任务清单 v1.2
 
-> **版本状态：** 执行中；A-001～A-004、B-001～B-006 已完成，下一项为 B-007。
+> **版本状态：** 执行中；A-001～A-004、B-001～B-007 已完成，下一项为 C-001。
 >
 > **替代关系：** v1.2 取代 v1.1 作为后续实施依据。v1.1 保留为历史审查稿，不覆盖、不删除。
 >
@@ -16,7 +16,7 @@
 >
 > **基线测试：** 2026-12-11 GitHub Actions 全量 pytest：502 passed，19.77s。
 
-> **当前阶段测试状态：** 最新全量 CI 为 490 passed / 103 failed（[Run 48949076303](https://github.com/theccvast/personal-icon-repository/actions/runs/48949076303)）。B-001～B-006 新增专项测试均通过；与 B-005 验收时相比，103 项失败集合完全相同，没有新增或扩大的失败，本轮新增 5 项通过测试。剩余 103 项为已知下游集成缺口：102 项涉及 icon.source_id 写入（包含既有 Candidate Materialization 测试），另 1 项涉及未知文件导入的 Repair 路径。该状态不代表全量回归通过；须在 D 阶段完成后恢复全量测试。
+> **当前阶段测试状态：** 最新全量 CI 为 491 passed / 103 failed（[Run 48949820175](https://github.com/theccvast/personal-icon-repository/actions/runs/48949820175)）。B-001～B-007 新增专项测试均通过；与 B-006 验收 Run 48949076303 相比，103 项失败集合完全相同，没有新增或扩大的失败，本轮净增加 1 项通过测试。剩余 103 项为既有下游集成缺口：102 项涉及 icon.source_id 写入（包含既有 Candidate Materialization 测试），另 1 项涉及未知文件导入的 Repair 路径。该状态不代表全量回归通过；须在 D 阶段完成后恢复全量测试。
 >
 > **本清单性质：** 精确实施任务，不修改 PRD / V1.14 的产品规则；任务勾选必须以代码、测试和验收证据为准。
 
@@ -351,7 +351,7 @@ Candidate ID、source_url、域名、文件名、MIME 和前端提交参数均�
 
 ## 4. Phase B — Provider 身份规范化与 Source Store
 
-**阶段状态：** 进行中（B-001～B-006 已完成；下一项 B-007）。
+**阶段状态：** 已完成（B-001～B-007 全部完成）。
 
 ### B-001 增加最小 Provider Identity 契约
 
@@ -470,25 +470,31 @@ Candidate ID、source_url、域名、文件名、MIME 和前端提交参数均�
 
 ### B-007 Source 列表与可用能力状态
 
+**执行状态：** 已完成。
+**代码提交：** [B-007 实施提交](https://github.com/theccvast/personal-icon-repository/commit/2adb1935de4a90f724ca7d9edb8ccd6e9062f77b)。
+**CI 验收：** [Run 48949820175](https://github.com/theccvast/personal-icon-repository/actions/runs/48949820175) — 491 passed / 103 failed。B-007 所在的 Source Store / Dispatcher 专项测试全部通过；与 B-006 验收 Run 48949076303 相比，103 项失败集合完全相同，没有新增或扩大的失败，本轮净增加 1 项通过测试。
+**失败归属：** 剩余 103 项仍为既有下游集成缺口：102 项涉及 icon.source_id 写入，另 1 项涉及 Repair 未知文件导入路径；未出现 B-007 新增失败。
 **涉及文件：**
 - app/icon_library/source.py
 - app/icon_library/dispatcher.py
 - app/tests/test_source_store.py
+**实施记录：**
+- _row_to_dict 统一派生 configured 状态：仅 Git / API / Resolver 且 provider_type、enabled、config 均存在时为 true；不新增数据库字段。
+- Upload Source 的 configured=false、enabled=null、browsable=false；Provider Configuration 已移除的远端 Source 同样 configured=false、enabled=null、browsable=false。
+- 已禁用但仍保留配置的远端 Source 为 configured=true、enabled=0；其 browsable=false。
+- list_sources 继续返回全部 Source Identity，不因 Provider Configuration 移除而隐藏历史来源；GET /api/sources 因复用 list_sources 同步返回 configured。
+- browsable 必须同时满足 configured=true、enabled=1、Provider 已注册且 browse 属性可调用；仅有同名但不可调用的属性不视为 Browse 能力。
+- list_enabled_sources 仅查询 source_type 属于 git/api/resolver、provider_type 存在、enabled=1 且 config 非 NULL 的记录；再按派生 configured 状态进行防御性过滤。
+- Dispatcher 在提交 Provider.search 前再次校验 source_type、configured、enabled 和 config 类型；Upload、已移除配置及停用来源均不会进入 Provider 调用。
+- 测试覆盖 Source Registry 对启用、停用、移除配置、Upload 的状态投影；覆盖 Provider 不支持 browse、支持 browse、停用和配置移除时的 browsable 状态；覆盖 enabled Source 过滤及 Dispatcher 只调用符合条件的远端来源。
+- 不修改 Schema，不新增迁移；未进入 Bootstrap、Publish 或后续 Candidate/UI 任务。
 
-**实施：**
-1. list_sources 返回所有 Source Identity，包括已移除配置的身份。
-2. 对外附加明确的 configured 状态；它由 Provider Configuration 是否存在推导，不额外持久化字段。
-3. Upload 的 configured=false、enabled 不适用、browsable=false。
-4. 已移除配置的远端 Source configured=false、enabled 不适用、browsable=false。
-5. list_enabled_sources 只返回存在配置且 enabled=true 的 Git/API/Resolver。
-6. browsable 只有在存在配置、enabled=true 且 Provider 实际实现 browse 时为 true。
-7. Dispatcher 不得尝试调用 Upload 或已移除配置的 Source。
-
-**验收：**
-- Source Registry 可返回历史身份。
-- Dispatcher 只调用配置存在且启用的远端来源。
-- 无 Provider 的 Upload 不进入 Dispatcher。
-- Provider 不支持 browse 时不显示 Browse 能力。
+**验收结论：**
+- Source Registry 返回所有历史身份并附加派生 configured 状态。
+- Upload / 已移除配置来源的 enabled 均不适用（NULL），且不可 Browse。
+- list_enabled_sources 只返回配置存在且启用的 Git / API / Resolver。
+- Dispatcher 不调用 Upload、已移除配置或停用来源。
+- B-007 专项测试通过；全量 CI 的既有 103 项失败集合未变化。
 
 ---
 
