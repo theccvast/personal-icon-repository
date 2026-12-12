@@ -1,6 +1,6 @@
 # PIR 2.0 v0.6 来源身份与统一入库改造实施任务清单 v1.2
 
-> **版本状态：** 执行中；A-001～A-004、B-001～B-007、C-001、D-001～D-007、E-001～E-005 已完成，下一项为 F-001。
+> **版本状态：** 执行中；A-001～A-004、B-001～B-007、C-001、D-001～D-007、E-001～E-005、F-001 已完成，下一项为 F-002。
 >
 > **替代关系：** v1.2 取代 v1.1 作为后续实施依据。v1.1 保留为历史审查稿，不覆盖、不删除。
 >
@@ -16,7 +16,7 @@
 >
 > **基线测试：** 2026-12-11 GitHub Actions 全量 pytest：502 passed，19.77s。
 
-> **当前阶段测试状态：** E-005 最新全量 CI 为 659 passed / 6 failed（[Run 48983441421](https://github.com/theccvast/personal-icon-repository/actions/runs/48983441421)）。与 E-004 的 658 passed / 6 failed 比较，E-005 新增测试通过，失败数量未增加。剩余 6 项仍为既有 Thumbnail 4 项、Notification 1 项与 Search 1 项，未由 E-005 引入；最终清理仍由 H-005 负责。
+> **当前阶段测试状态：** F-001 最新全量 CI 为 667 passed / 6 failed（[Run 48984725457](https://github.com/theccvast/personal-icon-repository/actions/runs/48984725457)）。与 E-005 的 659 passed / 6 failed 比较，F-001 新增的 8 项测试全部通过，失败数量未增加。剩余 6 项仍为既有 Thumbnail 4 项、Notification 1 项与 Search 1 项，未由 F-001 引入；最终清理仍由 H-005 负责。
 >
 > **本清单性质：** 精确实施任务，不修改 PRD / V1.14 的产品规则；任务勾选必须以代码、测试和验收证据为准。
 
@@ -1181,6 +1181,40 @@ Candidate ID、source_url、域名、文件名、MIME 和前端提交参数均�
 - 来源始终由后端 Candidate 上下文决定。
 - 伪造 source_id / locator 不影响结果。
 - Browser Submit 与管理页 Save 的 Publish 行为一致。
+
+**实施结果（2026-12-12）：已完成**
+
+1. **管理页 Save API**
+   - 新增 `POST /api/candidate/save`，放在既有 Search / Candidate API 模块。
+   - 请求体必须为 JSON 对象，只允许 `group_id`、`candidate_id`、`filename`、`force_overwrite` 四个字段。
+   - 必需 ID 做非空字符串校验；`filename` 仅允许字符串；`force_overwrite` 仅允许布尔值。
+   - 额外字段直接返回 `unexpected_fields`，明确拒绝客户端传入 `source_id`、`icon_id`、`fetch_locator` 等来源信息。
+2. **后端 Candidate 定位与统一保存**
+   - 先从 Candidate Group Store 校验 Group 存在及未过期，再在指定 Group 内定位 Candidate。
+   - 不接受客户端构造的 Candidate 或来源数据；只将 Group / Candidate ID 与用户明确的文件名、覆盖选项传给既有 `materialize.save_candidate`。
+   - 不新增第二套 Save Service，也不修改 `materialize.py`：已有服务已负责 Local 复用、Remote Temporary Original 发布、来源身份校验、冲突处理和成功后的 Group 清理。
+3. **Local Candidate**
+   - API 返回原有 `icon_id`，不执行第二次 Publish。
+   - 新增 API 集成测试，核对数据库仍只有原图标记录，且来源身份不变。
+4. **Remote Candidate**
+   - API 直接使用 Candidate Group 中已物化的 Temporary Original。
+   - 新增测试将 `fetch_remote_asset` 设置为禁止调用，验证保存不产生第二次 Fetch。
+   - 核对入库记录的 `source_id` 来自后端 Candidate，`source_url` 来自已物化资产的最终 URL。
+5. **失败、重试与覆盖**
+   - 文件名冲突且未授权覆盖时返回既有 Save 错误，Candidate Group 和 Temporary Original 均保留。
+   - 用户显式传入 `force_overwrite=true` 后可重试成功；保留原 Icon ID，同时按本次 Candidate 的来源身份更新记录。
+6. **Browser Submit 一致性**
+   - Browser Submit 保持原有调用，继续使用同一个 `materialize.save_candidate`；没有复制 Publish / Save 逻辑。
+   - 管理页 API 与 Browser Submit 共享相同的 Local / Remote 保存服务及其来源校验、临时资产复用、成功清理规则。
+7. **修改文件**
+   - `app/icon_library/api/search.py`
+   - `app/tests/test_search_api.py`
+   - `app/icon_library/materialize.py` 已审查并复用，未修改。
+8. **全量 CI 验收**
+   - GitHub Actions 全量 pytest：**667 passed / 6 failed**，31.86s（[Run 48984725457](https://github.com/theccvast/personal-icon-repository/actions/runs/48984725457)）。
+   - 相比 E-005 的 659 passed / 6 failed，本项新增 8 项测试全部通过。
+   - 失败仍为既有 Thumbnail 4 项、Notification 1 项、Search 1 项；失败项与 E-005 完全相同，没有引入新失败。
+
 
 ### F-002 Source Browse 转入 Candidate Group
 

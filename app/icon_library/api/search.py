@@ -2,7 +2,7 @@
 
 Simple / Advanced / Browser 共用同一 pipeline：dispatcher → Candidate Group →
 按需 Materialize。分页/补位由 `POST /api/search/next` 提供；`POST /api/candidate/resolve`
-只做候选有效性验证，不在本阶段 Save。
+只做候选有效性验证；`POST /api/candidate/save` 复用统一的 `materialize.save_candidate`。
 """
 
 import time
@@ -139,6 +139,70 @@ def candidate_resolve():
         "resolved": True,
         "origin": "remote",
         "candidate_id": candidate_id,
+    })
+
+
+@api_bp.post("/candidate/save")
+def candidate_save():
+    """F-001：管理页统一保存入口；来源信息只从后端 Candidate 读取。"""
+    paths = current_paths()
+    body = request.get_json(silent=True)
+    if not isinstance(body, dict):
+        raise errors.ApiError(400, "invalid_request", "请求体必须为 JSON 对象")
+
+    allowed_fields = {"group_id", "candidate_id", "filename", "force_overwrite"}
+    unexpected_fields = sorted(set(body) - allowed_fields)
+    if unexpected_fields:
+        raise errors.ApiError(
+            400,
+            "unexpected_fields",
+            "请求包含不支持的字段",
+            details={"fields": unexpected_fields},
+        )
+
+    group_id = body.get("group_id")
+    if not isinstance(group_id, str) or not group_id.strip():
+        raise errors.ApiError(400, "missing_group_id", "缺少有效的 group_id")
+
+    candidate_id = body.get("candidate_id")
+    if not isinstance(candidate_id, str) or not candidate_id.strip():
+        raise errors.ApiError(400, "missing_candidate_id", "缺少有效的 candidate_id")
+
+    filename = body.get("filename")
+    if filename is not None and not isinstance(filename, str):
+        raise errors.ApiError(400, "invalid_filename", "filename 必须为字符串")
+
+    force_overwrite = body.get("force_overwrite", False)
+    if not isinstance(force_overwrite, bool):
+        raise errors.ApiError(
+            400, "invalid_force_overwrite", "force_overwrite 必须为布尔值"
+        )
+
+    store, _group, candidate_list = _group_candidates(group_id)
+    candidate = next(
+        (item for item in candidate_list if item.candidate_id == candidate_id),
+        None,
+    )
+    if candidate is None:
+        raise errors.ApiError(404, "candidate_not_found", "候选不存在")
+
+    try:
+        saved = materialize.save_candidate(
+            paths,
+            group_id,
+            candidate_id,
+            filename=filename,
+            force_overwrite=force_overwrite,
+            store=store,
+        )
+    except materialize.SaveError as error:
+        raise errors.ApiError(400, error.code, str(error)) from error
+
+    return jsonify({
+        "saved": True,
+        "icon_id": saved["icon_id"],
+        "overwritten": saved["overwritten"],
+        "origin": saved["origin"],
     })
 
 
