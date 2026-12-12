@@ -164,6 +164,11 @@ def test_browse_returns_candidate_cards_and_save_reuses_f001_api(
         conn.close()
     assert row["source_id"] == item["source_id"]
     assert row["source_url"] == fetch_calls[0]
+
+    # F-003：保存返回本地仓库后，Icon Gallery 必须显示 Source Registry 的自定义名称。
+    gallery = client.get("/api/icons?status=all").get_json()
+    saved_card = next(card for card in gallery["items"] if card["icon_id"] == saved_body["icon_id"])
+    assert saved_card["source_name"] == "Browse Git"
     assert store.get_group(body["group_id"]) is None
 
 

@@ -34,6 +34,7 @@ def _icon_item(row, retention_days: int | None = None) -> dict:
     library_id, library_name = _source_label(row["source_url"])
     return {
         "icon_id": row["icon_id"],
+        "source_name": row["source_name"],
         # 1.0 前端字段兼容
         "display_name": row["filename"],
         "original_name": row["filename"],
@@ -113,7 +114,8 @@ def list_icons():
             f"SELECT COUNT(*) FROM icon{where_sql}", params
         ).fetchone()[0]
         rows = conn.execute(
-            f"SELECT * FROM icon{where_sql}"
+            f"SELECT icon.*, s.name AS source_name FROM icon "
+            f"LEFT JOIN source AS s ON s.source_id = icon.source_id{where_sql}"
             " ORDER BY filename COLLATE NOCASE, icon_id"
             " LIMIT ? OFFSET ?",
             params + [page_size, offset],

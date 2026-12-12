@@ -132,7 +132,7 @@
       card.dataset.originalName = item.original_name;
       card.dataset.format = item.format || "";
       card.dataset.sourcePath = item.source_path || "";
-      const sourceName = item.library_name || item.library_id;
+      const sourceName = item.source_name || item.library_name || item.library_id;
       card.innerHTML =
         '<div class="thumbnail">' +
           '<img data-src="' + item.thumbnail_url + '" alt="' + escapeHtml(item.display_name) + '">' +

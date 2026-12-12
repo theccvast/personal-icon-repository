@@ -1,6 +1,6 @@
 # PIR 2.0 v0.6 来源身份与统一入库改造实施任务清单 v1.2
 
-> **版本状态：** 执行中；A-001～A-004、B-001～B-007、C-001、D-001～D-007、E-001～E-005、F-001～F-002 已完成，下一项为 F-003。
+> **版本状态：** 执行中；A-001～A-004、B-001～B-007、C-001、D-001～D-007、E-001～E-005、F-001～F-003 已完成，下一项为 G-001。
 >
 > **替代关系：** v1.2 取代 v1.1 作为后续实施依据。v1.1 保留为历史审查稿，不覆盖、不删除。
 >
@@ -16,7 +16,7 @@
 >
 > **基线测试：** 2026-12-11 GitHub Actions 全量 pytest：502 passed，19.77s。
 
-> **当前阶段测试状态：** F-002 最新全量 CI 为 676 passed / 6 failed（[Run 48987247336](https://github.com/theccvast/personal-icon-repository/actions/runs/48987247336)）。与 F-001 的 667 passed / 6 failed 比较，F-002 新增的 9 项测试全部通过，失败数量未增加。剩余 6 项仍为既有 Thumbnail 4 项、Notification 1 项与 Search 1 项，未由 F-002 引入；最终清理仍由 H-005 负责。
+> **当前阶段测试状态：** F-003 最新全量 CI 为 681 passed / 6 failed（[Run 48990459072](https://github.com/theccvast/personal-icon-repository/actions/runs/48990459072)）。与 F-002 的 676 passed / 6 failed 比较，F-003 新增的 5 项 UI 契约 / JavaScript 语法测试全部通过，失败数量未增加。剩余 6 项仍为既有 Thumbnail 4 项、Notification 1 项与 Search 1 项，未由 F-003 引入；最终清理仍由 H-005 负责。
 >
 > **本清单性质：** 精确实施任务，不修改 PRD / V1.14 的产品规则；任务勾选必须以代码、测试和验收证据为准。
 
@@ -1306,8 +1306,13 @@ Candidate ID、source_url、域名、文件名、MIME 和前端提交参数均�
 **涉及文件：**
 - app/icon_library/static/js/sources.js
 - app/icon_library/templates/sources.html
-- 需要复用的 Candidate 展示代码（如需抽取，只抽取最小共享渲染逻辑）
-- 对应 UI / API 测试
+- app/icon_library/static/css/app.css
+- app/icon_library/templates/base.html（静态资源缓存版本）
+- app/icon_library/api/icons.py（Source Registry 名称投影）
+- app/icon_library/static/js/icons.js（优先显示 source_name）
+- app/tests/test_source_browse_api.py
+- app/tests/test_source_browse_ui.py（新增）
+- Candidate 卡片使用本页最小渲染逻辑；当前没有可直接复用的管理页 Candidate 渲染器，不额外抽象通用组件。
 
 **实施：**
 1. 点击 Browse 后打开候选展示区，不再 alert 候选数量。
@@ -1325,6 +1330,50 @@ Candidate ID、source_url、域名、文件名、MIME 和前端提交参数均�
 - 预览与最终文件名一致。
 - Browse 页面没有 source_id / fetch_locator 等内部字段。
 - 保存后本地 Icon 列表显示正确 Source.name。
+
+**实施结果（2026-12-12）：已完成**
+
+1. **Browse 候选展示**
+   - 点击 Browse 后打开 Candidate 展示弹窗，移除原有 `alert` 候选数量提示。
+   - 直接使用 F-002 Candidate Projection：显示缩略图预览、完整文件名、Source.name，以及格式 / 尺寸 / 文件大小。
+   - 只在 `browsable === true` 时渲染 Browse 入口；不为 API Provider / URL Resolver 添加入口。
+   - 使用现有 `modal-lg`、`icon-card`、主题色和响应式规则；没有改动来源管理页原有主体布局。
+2. **文件名与保存**
+   - 每张 Candidate Card 的文件名输入框默认使用 Projection 的 `display_name`。
+   - 用户编辑时，同步更新卡片文件名预览和图片 alt；加载更多重新渲染时保留已编辑值。
+   - 保存请求只提交 `group_id`、`candidate_id`、`filename`、`force_overwrite`；不提交 `source_id`、`fetch_locator` 或其他来源身份信息。
+   - 首次保存显式使用 `force_overwrite: false`；仅在后端返回 `conflict_name_exists` 后，经用户确认才以 `force_overwrite: true` 重试。
+   - 保存成功复用 F-001 Save API；后端负责关闭 Candidate Group 和清理临时资源，前端关闭弹窗并跳转 `/icons`，重新加载本地 Icon 列表。
+3. **分页与 Group 生命周期**
+   - 加载更多复用 `POST /api/search/next`，沿用 F-002 的 `position` / `total`，不创建 Browse 专属分页。
+   - 取消按钮、关闭按钮、弹窗背景、Escape 均关闭 Browse 并调用 `POST /api/search/cancel`。
+   - 页面离开时使用 `sendBeacon` 关闭已建立的 Group；普通取消请求同时使用 `keepalive`，避免导航时请求被直接中断。
+   - Browse 初始请求尚未返回时若用户已关闭弹窗，响应到达后立即取消新建的 Group。
+4. **Source.name 在本地图标列表中的显示**
+   - `GET /api/icons` 查询通过 `icon.source_id` LEFT JOIN Source Registry，增加实时 `source_name` 字段。
+   - `icons.js` 优先显示 `source_name`，旧 `library_name` 仅保留兼容回退。
+   - 本次不改动旧来源筛选语义、兼容字段清理或 `/api/libraries`；这些仍由 G-001 / G-002 / G-003 完整处理。
+5. **测试**
+   - 扩展 `test_source_browse_api.py`：验证 Browse 保存后，`GET /api/icons` 返回 Source Registry 中的自定义 Source.name。
+   - 新增 `test_source_browse_ui.py`：验证 Browse 入口能力门控、Candidate Projection 字段边界、共享分页 / 取消 / 保存 API、严格保存 payload、文件名预览同步、静态资源缓存版本。
+   - UI 测试还执行 `node --check` 检查 `sources.js` 语法；本次 CI 中该检查正常通过。
+6. **修改文件**
+   - `app/icon_library/static/js/sources.js`
+   - `app/icon_library/templates/sources.html`
+   - `app/icon_library/static/css/app.css`
+   - `app/icon_library/templates/base.html`
+   - `app/icon_library/api/icons.py`
+   - `app/icon_library/static/js/icons.js`
+   - `app/tests/test_source_browse_api.py`
+   - `app/tests/test_source_browse_ui.py`（新增）
+7. **全量 CI 验收**
+   - GitHub Actions 全量 pytest：**681 passed / 6 failed**，30.28s（[Run 48990459072](https://github.com/theccvast/personal-icon-repository/actions/runs/48990459072)）。
+   - 与 F-002 的 676 passed / 6 failed 相比，本项新增的 5 项测试全部通过，失败数量未增加。
+   - 6 项失败仍为既有 Thumbnail 4 项、Notification 1 项、Search 1 项；未由 F-003 引入。
+8. **手动浏览器验收边界**
+   - 本次 CI 覆盖 UI 静态契约与 JavaScript 语法，未执行真实浏览器手工交互验收。
+   - 按总清单依赖，浏览器端 Source Browse / Save / Cancel 手动验收仍统一留在 H-005；不得将其提前记为已手动通过。
+
 
 ---
 

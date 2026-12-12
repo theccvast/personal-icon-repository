@@ -612,3 +612,84 @@ body.modal-lock { overflow: hidden; }
 .trash-item:last-child { border-bottom: none; }
 .trash-thumb { width: 40px; height: 40px; object-fit: contain; background: rgb(var(--thumb-bg, 244 244 245)); border-radius: 6px; }
 .trash-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+
+
+/* ---- Source Browse Candidate 展示（沿用图标卡片与弹窗视觉规格） ---- */
+.browse-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(176px, 1fr));
+  gap: 12px;
+}
+.browse-card {
+  min-width: 0;
+  cursor: default;
+  align-items: stretch;
+}
+.browse-card:hover {
+  transform: none;
+}
+.browse-thumbnail {
+  width: 80px !important;
+  height: 80px !important;
+  align-self: center;
+}
+.browse-thumbnail img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.browse-card .browse-filename-preview {
+  width: 100%;
+  min-height: 2.6em;
+  overflow-wrap: anywhere;
+}
+.browse-card .browse-source {
+  align-self: center;
+}
+.browse-meta {
+  color: rgb(var(--muted-foreground));
+  font-size: 11px;
+  text-align: center;
+}
+.browse-filename-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  width: 100%;
+  color: rgb(var(--muted-foreground));
+  font-size: 12px;
+}
+.browse-filename-input {
+  width: 100%;
+  min-width: 0;
+}
+.browse-save {
+  width: 100%;
+  margin-top: auto;
+}
+.browse-status {
+  margin: 0 0 14px;
+  color: rgb(var(--muted-foreground));
+  font-size: 13px;
+}
+.browse-footer {
+  margin-right: auto;
+  color: rgb(var(--muted-foreground));
+  font-size: 12px;
+}
+.browse-empty {
+  min-height: 180px;
+}
+@media (max-width: 767px) {
+  .browse-grid {
+    grid-template-columns: repeat(auto-fill, minmax(138px, 1fr));
+    gap: 8px;
+  }
+  .browse-card {
+    padding: 9px;
+  }
+  .browse-thumbnail {
+    width: 64px !important;
+    height: 64px !important;
+  }
+}
