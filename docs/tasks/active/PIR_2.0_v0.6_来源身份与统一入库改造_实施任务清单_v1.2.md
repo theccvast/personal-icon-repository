@@ -1,6 +1,6 @@
 # PIR 2.0 v0.6 来源身份与统一入库改造实施任务清单 v1.2
 
-> **版本状态：** 执行中；A-001～A-004、B-001～B-005 已完成，下一项为 B-006。
+> **版本状态：** 执行中；A-001～A-004、B-001～B-006 已完成，下一项为 B-007。
 >
 > **替代关系：** v1.2 取代 v1.1 作为后续实施依据。v1.1 保留为历史审查稿，不覆盖、不删除。
 >
@@ -16,7 +16,7 @@
 >
 > **基线测试：** 2026-12-11 GitHub Actions 全量 pytest：502 passed，19.77s。
 
-> **当前阶段测试状态：** 最新全量 CI 为 485 passed / 103 failed（[Run 48947581864](https://github.com/theccvast/personal-icon-repository/actions/runs/48947581864)）。B-001～B-005 新增专项测试均通过；与 B-004 验收时相比，103 项失败集合完全相同，没有新增或扩大的失败。剩余 103 项为已知下游集成缺口：102 项涉及 icon.source_id 写入（包含既有 Candidate Materialization 测试），另 1 项涉及未知文件导入的 Repair 路径。该状态不代表全量回归通过；须在 D 阶段完成后恢复全量测试。
+> **当前阶段测试状态：** 最新全量 CI 为 490 passed / 103 failed（[Run 48949076303](https://github.com/theccvast/personal-icon-repository/actions/runs/48949076303)）。B-001～B-006 新增专项测试均通过；与 B-005 验收时相比，103 项失败集合完全相同，没有新增或扩大的失败，本轮新增 5 项通过测试。剩余 103 项为已知下游集成缺口：102 项涉及 icon.source_id 写入（包含既有 Candidate Materialization 测试），另 1 项涉及未知文件导入的 Repair 路径。该状态不代表全量回归通过；须在 D 阶段完成后恢复全量测试。
 >
 > **本清单性质：** 精确实施任务，不修改 PRD / V1.14 的产品规则；任务勾选必须以代码、测试和验收证据为准。
 
@@ -351,7 +351,7 @@ Candidate ID、source_url、域名、文件名、MIME 和前端提交参数均�
 
 ## 4. Phase B — Provider 身份规范化与 Source Store
 
-**阶段状态：** 进行中（B-001～B-005 已完成；下一项 B-006）。
+**阶段状态：** 进行中（B-001～B-006 已完成；下一项 B-007）。
 
 ### B-001 增加最小 Provider Identity 契约
 
@@ -443,31 +443,30 @@ Candidate ID、source_url、域名、文件名、MIME 和前端提交参数均�
 
 ### B-006 Source.name 独立修改与 Provider Configuration 移除
 
+**执行状态：** 已完成。
+**代码提交：** [B-006 实施提交](https://github.com/theccvast/personal-icon-repository/commit/a8a0e4b6b3970f1c0a4b9fc5634498b1b9300a9b)。
+**CI 验收：** [Run 48949076303](https://github.com/theccvast/personal-icon-repository/actions/runs/48949076303) — 490 passed / 103 failed；B-006 新增专项测试通过。与 B-005 验收 Run 48947581864 相比，103 项失败集合完全相同，没有新增或扩大的失败，本轮增加 5 项通过测试。
+**失败归属：** 剩余 103 项仍为既有下游集成缺口：102 项涉及 icon.source_id 写入，另 1 项涉及 Repair 未知文件导入路径；不归属 B-006。
 **涉及文件：**
 - app/icon_library/source.py
 - app/icon_library/api/sources.py
+- app/icon_library/materialize.py（补足旧 Candidate 的 Fetch 门控）
 - app/tests/test_source_store.py
-
-**实施：**
-1. update_source 支持独立修改 name。
-2. name 修改不得改变 identity_key / identity_locator / source_id。
-3. enabled 更新只作用于存在的 Provider Configuration。
-4. config 更新只作用于存在的 Provider Configuration；已移除配置必须通过同源重新添加恢复，不能通过 PATCH 伪造半配置状态。
-5. delete_source 的物理删除行为改为 remove_provider_configuration。
-6. 对普通可移除远端来源，移除时将 enabled/config 同时置 NULL。
-7. 不删除 Source Identity，不改动引用它的 Icon。
-8. Upload 不允许改为 disabled / 无配置以外的状态，也不允许删除。
-9. builtin 远端 Source 继续遵循现有不可删除规则。
-10. 已移除配置的来源不能 Search / Browse / Fetch，但仍可通过 get_source / list_sources 查询身份。
-
-**验收：**
-- name PATCH 独立生效，identity_key 不变。
-- 配置移除后 Source 仍可查询。
-- 配置移除后已有 Icon 的 source_id 不变。
-- 配置移除后 Search / Browse 不会调用该 Provider。
-- 同源重新添加恢复原 ID 和名称。
-- Upload 删除 / 禁用请求被拒绝。
-- builtin 远端来源移除请求被拒绝。
+- app/tests/test_materialize.py
+- app/tests/test_api_surface.py（同步 DELETE 语义断言）
+- app/tests/test_api_providers.py（测试候选绑定真实 Source Identity）
+**实施记录：**
+- update_source 新增 name 独立更新；名称去除首尾空白并拒绝空名称。名称修改与 enabled/config 修改在同一事务中完成，不改变 source_id、identity_key、identity_locator。
+- enabled/config 只有在 Provider Configuration 仍存在时才能 PATCH；配置已移除时仅允许修改 name，不能通过 PATCH 重建或伪造半配置状态。
+- DELETE /api/sources/{id} 改为调用 remove_provider_configuration；普通远端来源在一个事务中将 enabled/config 同时设为 NULL，不再物理删除 Source Identity。
+- 配置移除保留 source_id、name、source_type、provider_type、builtin、identity_key、identity_locator，以及所有 Icon.source_id 引用；重复移除采用幂等处理。
+- builtin 远端来源继续拒绝移除；Upload 来源拒绝修改 enabled/config，也拒绝移除。
+- _parse_config 对数据库 NULL 返回 None，使 get_source/list_sources 能明确呈现配置已移除状态；不新增数据库字段或迁移。
+- Search 沿用 list_enabled_sources 的 enabled=1 过滤，已移除配置的来源不会被调度；Browse 通过 get_configured_source 门控，移除配置后返回 source_configuration_removed。
+- Remote Candidate Fetch 在 materialize 前核对 Source Configuration；旧 Candidate 即使已有临时物化缓存，也不能绕过配置移除状态继续返回或下载。
+- 因 Fetch 实际发生在 materialize.py，而非 Source Store / Browse API，本项将 materialize.py 与 test_materialize.py 纳入实施范围，确保验收项完整覆盖。
+- 新增/更新测试覆盖：名称独立修改、身份不变、Icon 引用保留、配置移除后仍可查询、禁止对已移除配置 PATCH、Search/Browse/Fetch 门控、Upload/builtin 保护、重复移除幂等，以及 API DELETE 新语义。
+- 未修改数据库 Schema；B-005 的同源重新添加恢复机制继续复用原 Source ID 与名称。
 
 ### B-007 Source 列表与可用能力状态
 
