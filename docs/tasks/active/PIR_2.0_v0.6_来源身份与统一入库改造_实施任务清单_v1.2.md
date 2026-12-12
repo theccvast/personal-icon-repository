@@ -1,6 +1,6 @@
 # PIR 2.0 v0.6 来源身份与统一入库改造实施任务清单 v1.2
 
-> **版本状态：** 执行中；A-001～A-004、B-001～B-004 已完成，下一项为 B-005。
+> **版本状态：** 执行中；A-001～A-004、B-001～B-005 已完成，下一项为 B-006。
 >
 > **替代关系：** v1.2 取代 v1.1 作为后续实施依据。v1.1 保留为历史审查稿，不覆盖、不删除。
 >
@@ -16,7 +16,7 @@
 >
 > **基线测试：** 2026-12-11 GitHub Actions 全量 pytest：502 passed，19.77s。
 
-> **当前阶段测试状态：** 最新全量 CI 为 482 passed / 103 failed（[Run 48946915924](https://github.com/theccvast/personal-icon-repository/actions/runs/48946915924)）。B-001～B-004 新增专项测试均通过；与 B-003 验收时相比，103 项失败集合完全相同，没有新增或扩大的失败。剩余 103 项为已知下游集成缺口：102 项涉及 icon.source_id 写入（包含既有 Candidate Materialization 测试），另 1 项涉及未知文件导入的 Repair 路径。该状态不代表全量回归通过；须在 D 阶段完成后恢复全量测试。
+> **当前阶段测试状态：** 最新全量 CI 为 485 passed / 103 failed（[Run 48947581864](https://github.com/theccvast/personal-icon-repository/actions/runs/48947581864)）。B-001～B-005 新增专项测试均通过；与 B-004 验收时相比，103 项失败集合完全相同，没有新增或扩大的失败。剩余 103 项为已知下游集成缺口：102 项涉及 icon.source_id 写入（包含既有 Candidate Materialization 测试），另 1 项涉及未知文件导入的 Repair 路径。该状态不代表全量回归通过；须在 D 阶段完成后恢复全量测试。
 >
 > **本清单性质：** 精确实施任务，不修改 PRD / V1.14 的产品规则；任务勾选必须以代码、测试和验收证据为准。
 
@@ -351,7 +351,7 @@ Candidate ID、source_url、域名、文件名、MIME 和前端提交参数均�
 
 ## 4. Phase B — Provider 身份规范化与 Source Store
 
-**阶段状态：** 进行中（B-001～B-004 已完成；下一项 B-005）。
+**阶段状态：** 进行中（B-001～B-005 已完成；下一项 B-006）。
 
 ### B-001 增加最小 Provider Identity 契约
 
@@ -426,25 +426,20 @@ Candidate ID、source_url、域名、文件名、MIME 和前端提交参数均�
 
 ### B-005 Source Store 创建与同源恢复
 
-**涉及文件：**
-- app/icon_library/source.py
-- app/tests/test_source_store.py
-
-**实施：**
-1. create_source 先调用 Provider validate_config，再生成 identity_locator / identity_key。
-2. 在事务中按 identity_key 查找已有 Source Identity。
-3. 不存在时创建新 source_id。
-4. 已存在且 Provider Configuration 已移除时：复用原 source_id、原 name，恢复 config 并设置 enabled=true。
-5. 已存在且配置仍有效时：返回现有 Source，不创建第二条记录，不静默覆盖原 name/config。
-6. 同源恢复不得使用本次 POST 的 name 覆盖历史 name。
-7. 身份字段与 config 写入必须在同一事务中完成。
-8. 并发添加相同 identity_key 时由唯一约束兜底；冲突后重新读取已有记录，不生成重复身份。
-
-**验收：**
-- 新建、重复添加、移除后重新添加三个场景均通过测试。
-- 同源恢复保留原 Source ID 和 name。
-- 不同 identity_key 创建新 ID。
-- 并发唯一冲突不会产生重复记录或半写入配置。
+**执行状态：** 已完成。
+**代码提交：** [B-005 实施提交](https://github.com/theccvast/personal-icon-repository/commit/fdca471832817d11a5bc47ed1256a943358ddfd1)。
+**CI 验收：** [Run 48947581864](https://github.com/theccvast/personal-icon-repository/actions/runs/48947581864) — 485 passed / 103 failed；本项新增的 3 项测试全部通过，原有 Source Store 专项测试无失败。
+**失败归属：** 与 B-004 验收时相比，103 项失败集合完全相同，没有新增或扩大的失败。剩余 103 项仍为已知下游集成缺口：102 项涉及 icon.source_id 写入，另 1 项涉及 Repair 未知文件导入路径；不归属 B-005。
+**实现记录：**
+- create_source 保留 Provider validate_config → identity_locator → identity_key 的校验与计算顺序。
+- 新建仍通过 SQLite identity_key 唯一约束完成原子写入；并发唯一冲突后重新读取完整 Source Identity，不生成第二条记录。
+- 冲突读取后核对 source_type、provider_type、identity_locator，避免仅凭摘要复用到不一致的身份记录。
+- 已配置来源重复添加：返回原 Source ID、原 name、原 config 和原 enabled 状态；即使来源已禁用，也不会因重复 POST 而自动启用或覆盖运行配置。
+- 已移除 Provider Configuration 的来源重新添加：复用原 Source ID 与 name，将本次校验后的 config 写回，并在同一 SQL UPDATE 中设置 enabled=1。
+- 恢复过程不修改 builtin、identity_key、identity_locator、source_type 或 provider_type；恢复不是新建，return_created=false，现有 API 因而返回 HTTP 200。
+- Schema 的合法状态由 CHECK 约束保证；若遇到 enabled/config 只有一个为 NULL 的异常混合状态，拒绝猜测修复并返回 source_configuration_invalid。
+- 新增 3 项测试：移除配置后恢复、不同 identity_key 创建不同 Source ID、两个并发请求创建同一身份只保留一条记录；同时扩展重复添加测试，确认 disabled 状态与原 config 均不被覆盖。
+- B-006 的配置移除 API 尚未实施；恢复测试通过直接写入 Schema 已定义的配置移除状态验证 B-005，不提前修改 DELETE / PATCH API。
 
 ### B-006 Source.name 独立修改与 Provider Configuration 移除
 
