@@ -198,7 +198,13 @@ def test_iconify_candidate_materializes_and_saves(initialized, monkeypatch):
 
     monkeypatch.setattr(materialize, "fetch_remote_asset", fake_fetch)
     provider = get_provider("iconify")
-    results = provider.search(from_advanced(name="github"), {"source_id": "S_aaaaaaaa"})
+    source_item = source.create_source(
+        initialized,
+        name="Iconify",
+        source_type="api",
+        provider_type="iconify",
+    )
+    results = provider.search(from_advanced(name="github"), source_item)
     assert results and results[0].display_name == "github"  # 无扩展名
     group = candidates.build_candidate_group(
         from_advanced(name="github"), {"raw_results": results, "items": []}

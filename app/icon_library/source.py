@@ -1,8 +1,8 @@
 """Source Store（K-003、K-004）。
 
-管理 `source` 表：list/get/create/update enabled/update config/delete。
-Provider-specific config 由 Provider 自身 `validate_config` 校验；builtin 来源
-不可删除、仅可 toggle enabled。禁用不影响已保存 Local Icon。
+管理 `source` 表：永久 Source Identity 与可移除 Provider Configuration。
+Provider-specific config 由 Provider 自身 `validate_config` 校验；builtin 来源不可移除配置。
+Upload Source 保持不可变。禁用不影响已保存 Local Icon。
 """
 
 import hashlib
@@ -16,9 +16,11 @@ from .resolvers import RESOLVER_PROVIDER_TYPE
 from .transactions import transaction
 
 
-def _parse_config(value) -> dict:
+def _parse_config(value) -> dict | None:
+    if value is None:
+        return None
     try:
-        parsed = json.loads(value or "{}")
+        parsed = json.loads(value)
     except (TypeError, ValueError):
         return {}
     return parsed if isinstance(parsed, dict) else {}
@@ -95,7 +97,12 @@ def list_sources(paths: AppPaths) -> list[dict]:
     for row in rows:
         item = _row_to_dict(row)
         provider = get_provider(item["provider_type"])
-        item["browsable"] = provider is not None and hasattr(provider, "browse")
+        item["browsable"] = (
+            item["enabled"] is not None
+            and item["config"] is not None
+            and provider is not None
+            and hasattr(provider, "browse")
+        )
         items.append(item)
     return items
 
@@ -123,6 +130,26 @@ def get_source(paths: AppPaths, source_id: str) -> dict:
     if row is None:
         raise errors.ApiError(404, "source_not_found", "来源不存在")
     return _row_to_dict(row)
+
+
+def get_configured_source(paths: AppPaths, source_id: str) -> dict:
+    """读取仍保有 Provider Configuration 的远端 Source。
+
+    enabled=0 表示配置仍存在、只是停用；只有 enabled/config 为 NULL
+    才代表配置已移除。调用方可据此阻止 Browse / Fetch。
+    """
+    item = get_source(paths, source_id)
+    if (
+        item["source_type"] == "upload"
+        or item["enabled"] is None
+        or item["config"] is None
+    ):
+        raise errors.ApiError(
+            409,
+            "source_configuration_removed",
+            "来源的 Provider Configuration 已移除，请重新添加该来源后再试",
+        )
+    return item
 
 
 def create_source(
@@ -238,45 +265,91 @@ def create_source(
 
 
 def update_source(
-    paths: AppPaths, source_id: str, *, enabled: bool | None = None, config: dict | None = None
+    paths: AppPaths,
+    source_id: str,
+    *,
+    name: str | None = None,
+    enabled: bool | None = None,
+    config: dict | None = None,
 ) -> dict:
-    current = get_source(paths, source_id)
-    if enabled is not None and not isinstance(enabled, bool):
-        raise errors.ApiError(400, "invalid_enabled", "enabled 必须为布尔值")
-    normalized_config = None
-    if config is not None:
-        provider = get_provider(current["provider_type"])
-        if provider is None:
-            raise errors.ApiError(
-                400, "unknown_provider", f"未知 Provider：{current['provider_type']}"
+    normalized_name = None
+    if name is not None:
+        if not isinstance(name, str) or not name.strip():
+            raise errors.ApiError(400, "invalid_name", "来源名称不能为空")
+        normalized_name = name.strip()
+
+    # 在同一写事务内读取并校验当前状态，避免配置移除与 PATCH 交错写入。
+    with transaction(paths) as conn:
+        row = conn.execute(
+            "SELECT * FROM source WHERE source_id = ?", (source_id,)
+        ).fetchone()
+        if row is None:
+            raise errors.ApiError(404, "source_not_found", "来源不存在")
+        current = _row_to_dict(row)
+
+        if current["source_type"] == "upload":
+            if enabled is not None or config is not None:
+                raise errors.ApiError(
+                    403,
+                    "upload_source_immutable",
+                    "Upload 来源不可修改 Provider Configuration 或启用状态",
+                )
+
+        if enabled is not None and not isinstance(enabled, bool):
+            raise errors.ApiError(400, "invalid_enabled", "enabled 必须为布尔值")
+
+        if (
+            (enabled is not None or config is not None)
+            and (
+                current["enabled"] is None
+                or current["config"] is None
             )
-        # 部分更新语义：未提交的 key 沿用当前值，避免「整体替换 config」清空未提交字段。
-        merged = {**current["config"], **(config or {})}
-        normalized_config = _validate_config(provider, current["provider_type"], merged)
-        # L-003：Provider 声明的身份字段（如 GitHub 的 repository_url/branch）不可原地修改。
-        immutable_keys = getattr(provider, "immutable_config_keys", frozenset())
-        for key in immutable_keys:
-            if key not in config:
-                continue
-            if normalized_config.get(key) != current["config"].get(key):
+        ):
+            raise errors.ApiError(
+                409,
+                "source_configuration_removed",
+                "来源配置已移除；请通过重新添加同一来源恢复配置",
+            )
+
+        normalized_config = None
+        if config is not None:
+            provider = get_provider(current["provider_type"])
+            if provider is None:
+                raise errors.ApiError(
+                    400, "unknown_provider", f"未知 Provider：{current['provider_type']}"
+                )
+            # 部分更新语义：未提交的 key 沿用当前值，避免「整体替换 config」清空未提交字段。
+            merged = {**current["config"], **(config or {})}
+            normalized_config = _validate_config(provider, current["provider_type"], merged)
+            # L-003：Provider 声明的身份字段（如 GitHub 的 repository_url/branch）不可原地修改。
+            immutable_keys = getattr(provider, "immutable_config_keys", frozenset())
+            for key in immutable_keys:
+                if key not in config:
+                    continue
+                if normalized_config.get(key) != current["config"].get(key):
+                    raise errors.ApiError(
+                        400,
+                        "immutable_source_identity",
+                        f"Source 身份字段 {key} 不可修改；如需更换请重新添加来源",
+                    )
+            try:
+                updated_identity_locator = get_identity_locator(provider, normalized_config)
+            except Exception as error:
+                raise errors.ApiError(
+                    400, "invalid_identity_locator", f"Provider 身份定位无效：{error}"
+                ) from error
+            if updated_identity_locator != current.get("identity_locator"):
                 raise errors.ApiError(
                     400,
                     "immutable_source_identity",
-                    f"Source 身份字段 {key} 不可修改；如需更换请删除旧 Source 后新建",
+                    "配置变更会改变 Source Identity；如需更换来源定位，请重新添加来源",
                 )
-        try:
-            updated_identity_locator = get_identity_locator(provider, normalized_config)
-        except Exception as error:
-            raise errors.ApiError(
-                400, "invalid_identity_locator", f"Provider 身份定位无效：{error}"
-            ) from error
-        if updated_identity_locator != current.get("identity_locator"):
-            raise errors.ApiError(
-                400,
-                "immutable_source_identity",
-                "配置变更会改变 Source Identity；如需更换来源定位，请新建 Source",
+
+        if normalized_name is not None:
+            conn.execute(
+                "UPDATE source SET name = ? WHERE source_id = ?",
+                (normalized_name, source_id),
             )
-    with transaction(paths) as conn:
         if enabled is not None:
             conn.execute(
                 "UPDATE source SET enabled = ? WHERE source_id = ?",
@@ -290,12 +363,38 @@ def update_source(
     return get_source(paths, source_id)
 
 
-def delete_source(paths: AppPaths, source_id: str) -> None:
-    current = get_source(paths, source_id)
-    if current["builtin"]:
-        raise errors.ApiError(403, "builtin_source", "内置来源不可删除")
+def remove_provider_configuration(paths: AppPaths, source_id: str) -> None:
+    """移除远端 Source 的 Provider Configuration，但永久保留 Source Identity。"""
     with transaction(paths) as conn:
-        conn.execute("DELETE FROM source WHERE source_id = ?", (source_id,))
+        row = conn.execute(
+            "SELECT * FROM source WHERE source_id = ?", (source_id,)
+        ).fetchone()
+        if row is None:
+            raise errors.ApiError(404, "source_not_found", "来源不存在")
+        current = _row_to_dict(row)
+
+        if current["source_type"] == "upload":
+            raise errors.ApiError(
+                403, "upload_source_immutable", "Upload 来源不可删除"
+            )
+        if current["builtin"]:
+            raise errors.ApiError(403, "builtin_source", "内置来源不可删除")
+
+        # 已移除时重复 DELETE 是幂等操作；不删除 Source Identity。
+        if current["enabled"] is None and current["config"] is None:
+            return
+        if current["enabled"] is None or current["config"] is None:
+            raise errors.ApiError(
+                500,
+                "source_configuration_invalid",
+                "来源配置状态异常，无法安全移除",
+            )
+
+        conn.execute(
+            "UPDATE source SET enabled = NULL, config = NULL WHERE source_id = ?",
+            (source_id,),
+        )
+
 
 BUILTIN_RESOLVER_SOURCES = (
     {

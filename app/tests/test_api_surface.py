@@ -107,8 +107,12 @@ def test_sources_delete_and_toggle(initialized, client):
     resp = client.delete(f"/api/sources/{sid}")
     assert resp.status_code == 204
     remaining = client.get("/api/sources").get_json()["items"]
-    assert all(item["builtin"] == 1 for item in remaining)
-    assert not any(item["provider_type"] == "github" for item in remaining)
+    retained = next(item for item in remaining if item["source_id"] == sid)
+    assert retained["builtin"] == 0
+    assert retained["provider_type"] == "github"
+    assert retained["enabled"] is None
+    assert retained["config"] is None
+    assert retained["identity_key"] == item["identity_key"]
 
 
 # ---- U-005：统一错误契约 {error:{code,message,details}} ----

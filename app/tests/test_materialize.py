@@ -8,8 +8,9 @@ from pathlib import Path
 import pytest
 from PIL import Image
 
-from icon_library import candidates, db, materialize, schema
+from icon_library import candidates, db, materialize, schema, source
 from icon_library.remote_fetch import FetchContext, TemporaryRemoteAsset
+from icon_library.providers import register_provider
 
 
 def _png() -> bytes:
@@ -37,10 +38,28 @@ def initialized(app_paths):
     return app_paths
 
 
-def _candidate(cid, name, locator, origin="remote"):
+def _candidate(cid, name, locator, origin="remote", *, source_id=None, provider_type=None):
     return candidates.Candidate(
-        candidate_id=cid, origin=origin, display_name=name, fetch_locator=locator
+        candidate_id=cid,
+        origin=origin,
+        display_name=name,
+        fetch_locator=locator,
+        source_id=source_id,
+        provider_type=provider_type,
     )
+
+
+class _MaterializeGuardProvider:
+    provider_type = "materialize_guard"
+    immutable_config_keys = frozenset()
+
+    def validate_config(self, config):
+        return dict(config)
+
+    def identity_locator(self, config):
+        return {"repository_url": config["repository_url"]}
+
+
 
 
 def test_materialize_remote(initialized, monkeypatch):
@@ -56,6 +75,57 @@ def test_materialize_remote(initialized, monkeypatch):
     materialized = store.get_materialized(group_id, cand.candidate_id)
     assert materialized.temp_original is not None
     assert materialized.final_url == "https://api.iconify.design/mdi/github.png"
+
+
+def test_removed_source_blocks_remote_fetch_and_cached_candidate(initialized, monkeypatch):
+    register_provider(_MaterializeGuardProvider())
+    item = source.create_source(
+        initialized,
+        name="Fetch Guard",
+        source_type="git",
+        provider_type="materialize_guard",
+        config={"repository_url": "https://github.com/owner/repo"},
+    )
+    source.remove_provider_configuration(initialized, item["source_id"])
+
+    store = candidates.CandidateGroupStore()
+    group_id = store.create_group()
+    cand = _candidate(
+        "cand_removed",
+        "icon.png",
+        {"url": "https://example.com/icon.png"},
+        source_id=item["source_id"],
+        provider_type="materialize_guard",
+    )
+    store.add_candidate(group_id, cand)
+    fetch_calls = []
+    monkeypatch.setattr(
+        materialize,
+        "fetch_remote_asset",
+        lambda url, **kw: fetch_calls.append(url),
+    )
+
+    with pytest.raises(materialize.MaterializationError) as exc:
+        materialize.materialize_candidate(initialized, cand, group_id, store)
+    assert exc.value.code == "source_configuration_removed"
+    assert fetch_calls == []
+
+    # 已物化缓存也不能绕过配置移除状态继续返回该远端候选。
+    store.set_materialized(
+        group_id,
+        cand.candidate_id,
+        candidates.MaterializedAsset(
+            temp_original="/tmp/original.png",
+            thumbnail="/tmp/thumbnail.webp",
+            format="png",
+        ),
+    )
+    projections, position = materialize.materialize_range_until(
+        initialized, group_id, [cand], store, target=1, start=0
+    )
+    assert projections == []
+    assert position == 1
+    assert fetch_calls == []
 
 
 def test_download_url_github():

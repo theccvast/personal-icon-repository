@@ -53,7 +53,7 @@ def preflight_source():
 def browse_source(raw_id):
     paths = current_paths()
     source_id = _resolve_source_id(raw_id)
-    item = source.get_source(paths, source_id)
+    item = source.get_configured_source(paths, source_id)
     provider = get_provider(item["provider_type"])
     if provider is None or not hasattr(provider, "browse"):
         raise errors.ApiError(400, "provider_not_browsable", "该来源不支持浏览")
@@ -71,6 +71,7 @@ def update_source(raw_id):
     item = source.update_source(
         current_paths(),
         source_id,
+        name=body.get("name"),
         enabled=body.get("enabled"),
         config=body.get("config"),
     )
@@ -80,5 +81,5 @@ def update_source(raw_id):
 @api_bp.delete("/sources/<raw_id>")
 def delete_source(raw_id):
     source_id = _resolve_source_id(raw_id)
-    source.delete_source(current_paths(), source_id)
+    source.remove_provider_configuration(current_paths(), source_id)
     return "", 204

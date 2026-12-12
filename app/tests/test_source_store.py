@@ -328,21 +328,158 @@ def test_update_config_requires_provider(initialized, fake_provider):
     assert updated["config"]["search_dirs"] == ["icons"]
 
 
-def test_delete_builtin_rejected(initialized, fake_provider):
+def test_update_source_name_is_independent_of_identity(initialized, fake_provider):
+    item = source.create_source(
+        initialized, name="Original", source_type="git", provider_type="fake",
+        config={"repository_url": "https://github.com/a/b"},
+    )
+    updated = source.update_source(initialized, item["source_id"], name="  Renamed  ")
+    assert updated["name"] == "Renamed"
+    assert updated["source_id"] == item["source_id"]
+    assert updated["identity_key"] == item["identity_key"]
+    assert updated["identity_locator"] == item["identity_locator"]
+    assert updated["config"] == item["config"]
+
+
+def test_remove_provider_configuration_preserves_source_and_icon_reference(initialized, fake_provider):
+    item = source.create_source(
+        initialized, name="Keep Identity", source_type="git", provider_type="fake",
+        config={"repository_url": "https://github.com/a/b"},
+    )
+    conn = db.connect(initialized)
+    try:
+        conn.execute(
+            "INSERT INTO icon "
+            "(icon_id, filename, content_hash, source_id, source_url, status, file_status) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (
+                "I_aaaaaaaa", "linked.png", "a" * 64, item["source_id"],
+                "https://github.com/a/b/linked.png", "active", "available",
+            ),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
+    source.remove_provider_configuration(initialized, item["source_id"])
+    removed = source.get_source(initialized, item["source_id"])
+    listed = {entry["source_id"]: entry for entry in source.list_sources(initialized)}
+    assert removed["source_id"] == item["source_id"]
+    assert removed["name"] == "Keep Identity"
+    assert removed["enabled"] is None
+    assert removed["config"] is None
+    assert removed["identity_key"] == item["identity_key"]
+    assert removed["identity_locator"] == item["identity_locator"]
+    assert listed[item["source_id"]]["config"] is None
+    assert listed[item["source_id"]]["browsable"] is False
+
+    conn = db.connect(initialized)
+    try:
+        icon = conn.execute(
+            "SELECT source_id FROM icon WHERE icon_id = 'I_aaaaaaaa'"
+        ).fetchone()
+        source_count = conn.execute(
+            "SELECT COUNT(*) FROM source WHERE source_id = ?", (item["source_id"],)
+        ).fetchone()[0]
+    finally:
+        conn.close()
+    assert icon["source_id"] == item["source_id"]
+    assert source_count == 1
+
+    # 对已移除配置重复执行 DELETE 是幂等的，不会删除 Source Identity。
+    source.remove_provider_configuration(initialized, item["source_id"])
+    assert source.get_source(initialized, item["source_id"])["identity_key"] == item["identity_key"]
+
+
+def test_removed_source_allows_name_patch_but_rejects_configuration_patch(initialized, fake_provider):
+    item = source.create_source(
+        initialized, name="Before", source_type="git", provider_type="fake",
+        config={"repository_url": "https://github.com/a/b"},
+    )
+    source.remove_provider_configuration(initialized, item["source_id"])
+
+    with pytest.raises(errors.ApiError) as exc:
+        source.update_source(initialized, item["source_id"], enabled=False)
+    assert exc.value.code == "source_configuration_removed"
+
+    with pytest.raises(errors.ApiError) as exc:
+        source.update_source(initialized, item["source_id"], config={"search_dirs": ["icons"]})
+    assert exc.value.code == "source_configuration_removed"
+
+    renamed = source.update_source(initialized, item["source_id"], name="After")
+    assert renamed["name"] == "After"
+    assert renamed["enabled"] is None
+    assert renamed["config"] is None
+    assert renamed["source_id"] == item["source_id"]
+    assert renamed["identity_key"] == item["identity_key"]
+
+
+def test_upload_source_cannot_be_updated_or_removed(initialized):
+    conn = db.connect(initialized)
+    try:
+        conn.execute(
+            "INSERT INTO source "
+            "(source_id, name, source_type, provider_type, enabled, builtin, config, "
+            "identity_key, identity_locator) "
+            "VALUES (?, ?, 'upload', NULL, NULL, 1, NULL, ?, ?)",
+            ("S_00000000", "Upload", "upload", '{"kind":"upload"}'),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
+    for kwargs in ({"enabled": False}, {"config": {}}):
+        with pytest.raises(errors.ApiError) as exc:
+            source.update_source(initialized, "S_00000000", **kwargs)
+        assert exc.value.code == "upload_source_immutable"
+
+    with pytest.raises(errors.ApiError) as exc:
+        source.remove_provider_configuration(initialized, "S_00000000")
+    assert exc.value.code == "upload_source_immutable"
+
+
+def test_remove_builtin_rejected(initialized, fake_provider):
     item = source.create_source(
         initialized, name="x", source_type="git", provider_type="fake", builtin=True
     )
     with pytest.raises(errors.ApiError) as exc:
-        source.delete_source(initialized, item["source_id"])
+        source.remove_provider_configuration(initialized, item["source_id"])
     assert exc.value.code == "builtin_source"
 
 
-def test_delete_source(initialized, fake_provider):
-    item = source.create_source(initialized, name="x", source_type="git", provider_type="fake")
-    source.delete_source(initialized, item["source_id"])
-    with pytest.raises(errors.ApiError) as exc:
-        source.get_source(initialized, item["source_id"])
-    assert exc.value.code == "source_not_found"
+def test_remove_provider_configuration_blocks_search_and_browse(initialized, client):
+    class _CountingProvider(_FakeProvider):
+        def __init__(self):
+            super().__init__("counting_remove", results=[])
+            self.search_calls = 0
+            self.browse_calls = 0
+
+        def search(self, context, source_item):
+            self.search_calls += 1
+            return []
+
+        def browse(self, source_item, cursor=None):
+            self.browse_calls += 1
+            return []
+
+    provider = _CountingProvider()
+    from icon_library.providers import register_provider
+    register_provider(provider)
+    item = source.create_source(
+        initialized, name="Counting", source_type="git",
+        provider_type="counting_remove",
+        config={"repository_url": "https://github.com/a/b"},
+    )
+    source.remove_provider_configuration(initialized, item["source_id"])
+
+    from icon_library.search import from_advanced
+    dispatcher.dispatch_search(initialized, from_advanced(name="anything"), deadline=1.0)
+    assert provider.search_calls == 0
+
+    response = client.get(f"/api/sources/{item['source_id']}/browse")
+    assert response.status_code == 409
+    assert response.get_json()["error"]["code"] == "source_configuration_removed"
+    assert provider.browse_calls == 0
 
 
 def test_list_enabled_sources_returns_enabled_with_parsed_config(initialized, fake_provider):
@@ -430,12 +567,22 @@ def test_sources_api(initialized, fake_provider, client):
     fake_items = [item for item in listed if item["provider_type"] == "fake"]
     assert len(fake_items) == 1
 
+    renamed = client.patch(f"/api/sources/{item['source_id']}", json={"name": "  Renamed GitHub  "})
+    assert renamed.status_code == 200
+    assert renamed.get_json()["name"] == "Renamed GitHub"
+    assert renamed.get_json()["source_id"] == item["source_id"]
+
     patched = client.patch(f"/api/sources/{item['source_id']}", json={"enabled": False})
     assert patched.status_code == 200
     assert patched.get_json()["enabled"] == 0
 
     assert client.delete(f"/api/sources/{item['source_id']}").status_code == 204
-    assert client.delete(f"/api/sources/{item['source_id']}").status_code == 404
+    assert client.delete(f"/api/sources/{item['source_id']}").status_code == 204
+    remaining = client.get("/api/sources").get_json()["items"]
+    retained = next(entry for entry in remaining if entry["source_id"] == item["source_id"])
+    assert retained["name"] == "Renamed GitHub"
+    assert retained["enabled"] is None
+    assert retained["config"] is None
 class _IdentityProvider(_FakeProvider):
     """带身份定位契约的假 Provider（B-001 / L-003 测试）。"""
 

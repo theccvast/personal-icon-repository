@@ -12,7 +12,7 @@ import time
 from pathlib import Path
 from urllib.parse import quote
 
-from . import candidates, db
+from . import candidates, db, errors, source
 from .config import AppPaths
 from .filenames import find_icon_id_by_filename
 from .ids import generate_icon_id
@@ -30,6 +30,10 @@ logger = logging.getLogger(__name__)
 
 class MaterializationError(RuntimeError):
     """候选物化失败：静默淘汰，不进 Pending / Notification（P-003）。"""
+
+    def __init__(self, message, *, code="materialization_failed"):
+        super().__init__(message)
+        self.code = code
 
 
 class SaveError(RuntimeError):
@@ -109,6 +113,16 @@ def _materialize_local(paths, candidate, group_id, store):
     return _projection(candidate, asset, group_id)
 
 
+def _ensure_remote_source_configured(paths, candidate) -> None:
+    """阻止旧 Candidate 在 Source Configuration 移除后继续发起远端 Fetch。"""
+    if not candidate.source_id:
+        return
+    try:
+        source.get_configured_source(paths, candidate.source_id)
+    except errors.ApiError as error:
+        raise MaterializationError(str(error), code=error.code) from error
+
+
 def _materialize_remote(paths, candidate, group_id, store):
     url = _download_url(candidate.fetch_locator)
     if not url:
@@ -146,6 +160,7 @@ def materialize_candidate(paths, candidate, group_id, store=None) -> dict:
     store = store or candidates.get_store()
     if candidate.origin == "local":
         return _materialize_local(paths, candidate, group_id, store)
+    _ensure_remote_source_configured(paths, candidate)
     return _materialize_remote(paths, candidate, group_id, store)
 
 
@@ -158,7 +173,12 @@ def materialize_range(paths, group_id, candidate_list, store=None, target: int =
             break
         asset = store.get_materialized(group_id, candidate.candidate_id)
         if asset is not None:
-            results.append(_projection(candidate, asset, group_id))
+            try:
+                if candidate.origin != "local":
+                    _ensure_remote_source_configured(paths, candidate)
+                results.append(_projection(candidate, asset, group_id))
+            except Exception:
+                logger.warning("候选来源配置已不可用 candidate=%s", candidate.candidate_id)
             continue
         try:
             results.append(materialize_candidate(paths, candidate, group_id, store))
@@ -185,7 +205,12 @@ def materialize_range_until(
         candidate = candidate_list[index]
         asset = store.get_materialized(group_id, candidate.candidate_id)
         if asset is not None:
-            results.append(_projection(candidate, asset, group_id))
+            try:
+                if candidate.origin != "local":
+                    _ensure_remote_source_configured(paths, candidate)
+                results.append(_projection(candidate, asset, group_id))
+            except Exception:
+                logger.warning("候选来源配置已不可用 candidate=%s", candidate.candidate_id)
         else:
             try:
                 results.append(materialize_candidate(paths, candidate, group_id, store))
