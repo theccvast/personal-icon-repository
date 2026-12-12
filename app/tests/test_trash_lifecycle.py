@@ -8,6 +8,7 @@ import pytest
 from PIL import Image
 
 from icon_library import db, errors, publish, schema, trash, uploads
+from icon_library.ids import UPLOAD_SOURCE_ID
 from icon_library.icons.storage import formal_path
 from icon_library.publish import publish_create
 from icon_library.settings import read_settings
@@ -21,9 +22,8 @@ def _png() -> bytes:
 
 
 @pytest.fixture
-def initialized(app_paths):
-    schema.initialize(app_paths)
-    return app_paths
+def initialized(upload_source_paths):
+    return upload_source_paths
 
 
 def _create_icon(app_paths, tmp_path, filename="a.png"):
@@ -33,6 +33,7 @@ def _create_icon(app_paths, tmp_path, filename="a.png"):
     publish_create(
         app_paths,
         icon_id=icon_id,
+        source_id=UPLOAD_SOURCE_ID,
         filename=filename,
         content_hash="b" * 64,
         staged_source=src,
@@ -138,14 +139,18 @@ def test_clear_trash_deletes_only_trashed(initialized, tmp_path, client):
     src_b.write_bytes(_png())
     icon_b = "I_" + "c" * 8
     publish_create(
-        initialized, icon_id=icon_b, filename="b.png",
+        initialized, icon_id=icon_b,
+        source_id=UPLOAD_SOURCE_ID,
+        filename="b.png",
         content_hash="c" * 64, staged_source=src_b,
     )
     src_keep = tmp_path / "staged-keep.png"
     src_keep.write_bytes(_png())
     active = "I_" + "e" * 8
     publish_create(
-        initialized, icon_id=active, filename="keep.png",
+        initialized, icon_id=active,
+        source_id=UPLOAD_SOURCE_ID,
+        filename="keep.png",
         content_hash="e" * 64, staged_source=src_keep,
     )
 
@@ -228,7 +233,9 @@ def test_api_icons_list_includes_trashed_at_and_retention_expired(initialized, t
     src_active = tmp_path / "staged-active.png"
     src_active.write_bytes(_png())
     publish_create(
-        initialized, icon_id=active_id, filename="active.png",
+        initialized, icon_id=active_id,
+        source_id=UPLOAD_SOURCE_ID,
+        filename="active.png",
         content_hash="c" * 64, staged_source=src_active,
     )
     client.delete("/api/icons/{0}".format(icon_id))

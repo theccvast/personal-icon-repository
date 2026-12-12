@@ -7,6 +7,7 @@ import pytest
 from PIL import Image
 
 from icon_library import assets, db, schema
+from icon_library.ids import UPLOAD_SOURCE_ID
 from icon_library.publish import publish_create
 
 HASH = "a" * 64
@@ -19,9 +20,8 @@ def _png() -> bytes:
 
 
 @pytest.fixture
-def initialized(app_paths):
-    schema.initialize(app_paths)
-    return app_paths
+def initialized(upload_source_paths):
+    return upload_source_paths
 
 
 def _create(app_paths, tmp_path, *, filename="a.png", status="active", file_status="available"):
@@ -31,6 +31,7 @@ def _create(app_paths, tmp_path, *, filename="a.png", status="active", file_stat
     publish_create(
         app_paths,
         icon_id=icon_id,
+        source_id=UPLOAD_SOURCE_ID,
         filename=filename,
         content_hash=HASH,
         staged_source=src,

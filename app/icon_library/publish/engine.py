@@ -114,6 +114,7 @@ def publish_create(
     paths: AppPaths,
     *,
     icon_id: str,
+    source_id: str,
     filename: str,
     content_hash: str,
     source_url=None,
@@ -141,9 +142,9 @@ def publish_create(
         with transaction(paths) as conn:
             conn.execute(
                 "INSERT INTO icon"
-                " (icon_id, filename, content_hash, source_url, status, file_status)"
-                " VALUES (?, ?, ?, ?, 'active', 'available')",
-                (icon_id, filename, content_hash, source_url),
+                " (icon_id, source_id, filename, content_hash, source_url, status, file_status)"
+                " VALUES (?, ?, ?, ?, ?, 'active', 'available')",
+                (icon_id, source_id, filename, content_hash, source_url),
             )
             fts.upsert_index(
                 conn, icon_id=icon_id, filename=filename, source_url=source_url

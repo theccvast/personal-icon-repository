@@ -42,6 +42,16 @@ def fresh_database(app_paths):
 
 
 @pytest.fixture
+def upload_source_paths(app_paths):
+    """为 Local Publish 测试准备真实 Upload 外键目标，不启动远端 Provider。"""
+    from icon_library import source
+
+    schema.initialize(app_paths)
+    source._ensure_upload_source(app_paths)
+    return app_paths
+
+
+@pytest.fixture
 def app(app_paths):
     return create_app(paths=app_paths)
 

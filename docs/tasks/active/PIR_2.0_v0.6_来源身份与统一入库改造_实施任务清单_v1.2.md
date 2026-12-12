@@ -1,6 +1,6 @@
 # PIR 2.0 v0.6 来源身份与统一入库改造实施任务清单 v1.2
 
-> **版本状态：** 执行中；A-001～A-004、B-001～B-007、C-001 已完成，下一项为 D-001。
+> **版本状态：** 执行中；A-001～A-004、B-001～B-007、C-001、D-001 已完成，下一项为 D-002。
 >
 > **替代关系：** v1.2 取代 v1.1 作为后续实施依据。v1.1 保留为历史审查稿，不覆盖、不删除。
 >
@@ -16,7 +16,7 @@
 >
 > **基线测试：** 2026-12-11 GitHub Actions 全量 pytest：502 passed，19.77s。
 
-> **当前阶段测试状态：** 最新全量 CI 为 497 passed / 103 failed（[Run 48953626506](https://github.com/theccvast/personal-icon-repository/actions/runs/48953626506)）。C-001 新增的 6 项初始化专项测试全部通过；与 B-006 验收 Run 48949076303 相比，103 项失败集合完全相同，没有新增或消失的失败，本轮净增加 6 项通过测试。剩余 103 项仍为既有下游集成缺口：102 项涉及 icon.source_id 写入（包含既有 Candidate Materialization 测试），另 1 项涉及未知文件导入的 Repair 路径。该状态不代表全量回归通过；须在 D 阶段完成后恢复全量测试。
+> **当前阶段测试状态：** C-001 最近一次完整 CI 为 497 passed / 103 failed（[Run 48953626506](https://github.com/theccvast/personal-icon-repository/actions/runs/48953626506)）；103 项失败与 B-006 基线完全一致。D-001 的代码、测试和清单回写在同一 dev 提交中，最终回归以该提交对应的 [dev Actions 全量 pytest](https://github.com/theccvast/personal-icon-repository/actions/workflows/test.yml?query=branch%3Adev) 为准，并与 C-001 失败集合逐项比较。
 >
 > **本清单性质：** 精确实施任务，不修改 PRD / V1.14 的产品规则；任务勾选必须以代码、测试和验收证据为准。
 
@@ -80,7 +80,7 @@
 | app/icon_library/api_providers.py | Iconify / Grida / Open Icon 已注册并声明各自固定 Catalog identity_locator；C-001 为三者分别创建内置 Source Identity | 本批只接入固定 Catalog，不开放任意 API Endpoint |
 | app/icon_library/resolvers.py | Resolver 已将规范化 endpoint_template 作为身份定位字段，并禁止原地改变端点身份 | 本批复用现有 Resolver 身份规则，逐条初始化三个内置端点 |
 | app/icon_library/bootstrap.py | C-001 后在 Schema 与 Provider 注册完成后调用 ensure_builtin_sources；在 Recovery / Writer / Worker 启动前完成 | 初始化失败直接阻止应用启动；不再吞掉 Upload Source 初始化错误 |
-| app/icon_library/publish/engine.py | publish_create / publish_overwrite 不接收 source_id；SQL 不写来源身份 | 两个正式内容写入入口都必须强制接收 source_id |
+| app/icon_library/publish/engine.py | publish_create / publish_overwrite 不接收 source_id；SQL 不写来源身份 | D-001 已完成：publish_create 必填 source_id 并在同一事务写入；publish_overwrite 留待 D-002 |
 | app/icon_library/uploads/upload.py | 本地上传走 Publish，但未提供来源身份 | 固定归入 Upload |
 | app/icon_library/uploads/remote.py | 用户直接 URL 导入走 Publish，记录实际最终 URL，但没有来源身份 | 固定归入 Upload |
 | app/icon_library/materialize.py | Remote Candidate 保存不传来源；投影没有 source_name；无扩展名 slug 的完整文件名主要在 Save 阶段推导 | 保存时按 Candidate 实际来源入库；预览和 Save 使用同一文件名推导；投影 source_name |
@@ -562,6 +562,21 @@ Candidate ID、source_url、域名、文件名、MIME 和前端提交参数均�
 - 缺少 source_id 的调用无法执行。
 - 无效 source_id 写入失败且不会留下正式文件或未完成 Journal。
 - 原有 create 崩溃恢复测试通过。
+
+
+**实施结果（2026-12-12）：已完成**
+
+- `publish_create(paths, *, icon_id, source_id, ...)` 增加必填 `source_id: str`，不提供默认值；缺少参数时在进入 Publish Journal / Staging 前即由 Python 参数绑定拒绝。
+- 正式 Icon INSERT 将 `source_id` 与 icon_id、filename、content_hash、source_url 放入原有 SQLite 事务；FTS 更新和 Journal committed 标记仍在同一事务内。
+- 不存在的 source_id 由 SQLite 外键拒绝；失败路径复用原有 Publish Recovery，恢复文件操作并清理未完成 Journal，不留下正式文件。
+- Journal 与 Manifest 不增加 source_id、source_name、identity_key 或 identity_locator；来源身份只保存在 Source / Icon 正式数据中。
+- 更新全部直接调用 `publish_create` 的测试辅助入口，统一使用固定 Upload Source ID；新增 Upload 测试夹具只创建 Upload 身份，不启动远端 Provider。
+- 新增必填参数、无效外键回滚、Manifest 不冗余来源字段、Journal 不冗余来源字段测试；创建后验证 `icon.source_id` 与调用方一致。
+- 未修改 `publish_overwrite` 及 Upload / URL / Repair / Candidate 的生产调用方；它们分别留待 D-002～D-006，避免越过清单任务边界。
+- `publish/__init__.py` 仅重导出函数，没有包装层或签名副本，因此无需修改。
+- 本批修改文件：`publish/engine.py`、`tests/conftest.py`、`tests/test_publish.py`、`tests/test_local_publish_journal.py`，以及直接调用 `publish_create` 的测试辅助入口：`test_api_surface.py`、`test_browser_api.py`、`test_browser_context_fields.py`、`test_icons_api.py`、`test_integrity.py`、`test_search.py`、`test_search_api.py`、`test_stable_url.py`、`test_trash_lifecycle.py`、`test_repair.py`。
+- 验收以本次 dev 提交触发的 GitHub Actions 全量 pytest 为准；下游生产调用方仍由 D-003～D-006 接线。
+
 
 ### D-002 publish_overwrite 强制更新 source_id
 

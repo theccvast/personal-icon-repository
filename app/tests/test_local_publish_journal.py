@@ -1,4 +1,4 @@
-"""B-004：验证 local_publish_journal 表约束。"""
+"""B-004 / D-001：验证 Local Publish Journal 约束与不冗余 Source 身份。"""
 
 import sqlite3
 
@@ -95,3 +95,17 @@ def test_committed_does_not_block_new_preparing(journal_conn):
     journal_conn.commit()
     _insert(journal_conn, target_icon_id="I_bbbbbbbb", phase="preparing")
     journal_conn.commit()
+
+
+
+def test_journal_does_not_duplicate_source_identity(journal_conn):
+    columns = {
+        row["name"]
+        for row in journal_conn.execute("PRAGMA table_info(local_publish_journal)")
+    }
+    assert not {
+        "source_id",
+        "source_name",
+        "identity_key",
+        "identity_locator",
+    }.intersection(columns)

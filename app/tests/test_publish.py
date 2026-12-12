@@ -5,6 +5,7 @@ import sqlite3
 import pytest
 
 from icon_library import db, fault, notifications, schema, transactions
+from icon_library.ids import UPLOAD_SOURCE_ID
 from icon_library.fault import CrashInjected
 from icon_library.config import build_paths
 from icon_library.publish import (
@@ -19,9 +20,8 @@ from icon_library.publish import manifest as manifest_mod
 
 
 @pytest.fixture
-def indexed_paths(app_paths):
-    schema.initialize(app_paths)
-    return app_paths
+def indexed_paths(upload_source_paths):
+    return upload_source_paths
 
 
 @pytest.fixture
@@ -48,7 +48,7 @@ def _icon_rows(app_paths):
     conn = db.connect(app_paths)
     try:
         return conn.execute(
-            "SELECT icon_id, filename, content_hash, source_url, status, file_status"
+            "SELECT icon_id, source_id, filename, content_hash, source_url, status, file_status"
             " FROM icon ORDER BY icon_id"
         ).fetchall()
     finally:
@@ -108,6 +108,7 @@ def test_create_publish(indexed_paths, tmp_path):
     publish_create(
         indexed_paths,
         icon_id=icon_id,
+        source_id=UPLOAD_SOURCE_ID,
         filename="a.png",
         content_hash="a" * 64,
         source_url="https://example.com/a.png",
@@ -116,6 +117,7 @@ def test_create_publish(indexed_paths, tmp_path):
     rows = _icon_rows(indexed_paths)
     assert len(rows) == 1
     assert rows[0]["icon_id"] == icon_id
+    assert rows[0]["source_id"] == UPLOAD_SOURCE_ID
     assert rows[0]["filename"] == "a.png"
     assert rows[0]["content_hash"] == "a" * 64
     assert rows[0]["status"] == "active"
@@ -125,11 +127,78 @@ def test_create_publish(indexed_paths, tmp_path):
     assert _journal_rows(indexed_paths) == []
 
 
+def test_publish_create_requires_source_id(indexed_paths, tmp_path):
+    src = _write(tmp_path, "missing-source.png", b"content")
+    with pytest.raises(TypeError, match="source_id"):
+        publish_create(
+            indexed_paths,
+            icon_id=_icon_id(),
+            filename="missing-source.png",
+            content_hash="a" * 64,
+            staged_source=src,
+        )
+    assert src.is_file()
+    assert _icon_rows(indexed_paths) == []
+    assert _journal_rows(indexed_paths) == []
+
+
+def test_publish_create_rejects_unknown_source_and_rolls_back(indexed_paths, tmp_path):
+    src = _write(tmp_path, "unknown-source.png", b"content")
+    with pytest.raises(sqlite3.IntegrityError):
+        publish_create(
+            indexed_paths,
+            icon_id=_icon_id(),
+            source_id="S_ffffffff",
+            filename="unknown-source.png",
+            content_hash="a" * 64,
+            staged_source=src,
+        )
+
+    live = indexed_paths.objects_dir / "a" / "unknown-source.png"
+    assert _icon_rows(indexed_paths) == []
+    assert not live.exists()
+    assert _journal_rows(indexed_paths) == []
+    assert not (indexed_paths.publish_dir / "1").exists()
+
+
+def test_publish_create_manifest_does_not_duplicate_source_identity(
+    indexed_paths, tmp_path, crash
+):
+    src = _write(tmp_path, "manifest.png", b"content")
+    crash.at(fault.CHECKPOINT_MANIFEST_WRITTEN)
+    with pytest.raises(CrashInjected):
+        publish_create(
+            indexed_paths,
+            icon_id=_icon_id(),
+            source_id=UPLOAD_SOURCE_ID,
+            filename="manifest.png",
+            content_hash="a" * 64,
+            staged_source=src,
+        )
+    crash.clear()
+
+    journal = _journal_rows(indexed_paths)[0]
+    manifest = manifest_mod.load_manifest(
+        indexed_paths.publish_dir / str(journal["id"])
+    )
+    assert not {
+        "source_id",
+        "source_name",
+        "identity_key",
+        "identity_locator",
+    }.intersection(manifest)
+
+    assert recover_pending_jobs(indexed_paths) == 0
+    assert _journal_rows(indexed_paths) == []
+
+
 def test_overwrite_publish(indexed_paths, tmp_path):
     icon_id = _icon_id()
     first = _write(tmp_path, "first.png", b"first")
     publish_create(
-        indexed_paths, icon_id=icon_id, filename="a.png", content_hash="a" * 64,
+        indexed_paths, icon_id=icon_id,
+        source_id=UPLOAD_SOURCE_ID,
+        filename="a.png", content_hash="a" * 64,
         staged_source=first,
     )
     second = _write(tmp_path, "second.png", b"second")
@@ -142,6 +211,7 @@ def test_overwrite_publish(indexed_paths, tmp_path):
     assert rows[0]["icon_id"] == icon_id
     assert rows[0]["filename"] == "a.png"
     assert rows[0]["content_hash"] == "b" * 64
+    assert rows[0]["source_id"] == UPLOAD_SOURCE_ID
     live = indexed_paths.objects_dir / "a" / "a.png"
     assert live.read_bytes() == b"second"
     assert _journal_rows(indexed_paths) == []
@@ -151,7 +221,9 @@ def test_permanent_delete_publish(indexed_paths, tmp_path):
     icon_id = _icon_id()
     src = _write(tmp_path, "src.png", b"dead")
     publish_create(
-        indexed_paths, icon_id=icon_id, filename="a.png", content_hash="a" * 64,
+        indexed_paths, icon_id=icon_id,
+        source_id=UPLOAD_SOURCE_ID,
+        filename="a.png", content_hash="a" * 64,
         staged_source=src,
     )
     thumbnail = indexed_paths.thumbnails_dir / f"{icon_id}.webp"
@@ -168,7 +240,9 @@ def test_permanent_delete_ignores_missing_live(indexed_paths, tmp_path):
     icon_id = _icon_id()
     src = _write(tmp_path, "src.png", b"x")
     publish_create(
-        indexed_paths, icon_id=icon_id, filename="a.png", content_hash="a" * 64,
+        indexed_paths, icon_id=icon_id,
+        source_id=UPLOAD_SOURCE_ID,
+        filename="a.png", content_hash="a" * 64,
         staged_source=src,
     )
     (indexed_paths.objects_dir / "a" / "a.png").unlink()
@@ -180,7 +254,9 @@ def test_rename_publish(indexed_paths, tmp_path):
     icon_id = _icon_id()
     src = _write(tmp_path, "src.png", b"rename-me")
     publish_create(
-        indexed_paths, icon_id=icon_id, filename="a.png", content_hash="a" * 64,
+        indexed_paths, icon_id=icon_id,
+        source_id=UPLOAD_SOURCE_ID,
+        filename="a.png", content_hash="a" * 64,
         staged_source=src,
     )
     publish_rename(indexed_paths, icon_id=icon_id, new_filename="b.png")
@@ -195,12 +271,16 @@ def test_rename_conflict_raises_without_moving(indexed_paths, tmp_path):
     icon_b = "I_" + "b" * 8
     first = _write(tmp_path, "f1.png", b"one")
     publish_create(
-        indexed_paths, icon_id=icon_a, filename="a.png", content_hash="a" * 64,
+        indexed_paths, icon_id=icon_a,
+        source_id=UPLOAD_SOURCE_ID,
+        filename="a.png", content_hash="a" * 64,
         staged_source=first,
     )
     second = _write(tmp_path, "f2.png", b"two")
     publish_create(
-        indexed_paths, icon_id=icon_b, filename="b.png", content_hash="b" * 64,
+        indexed_paths, icon_id=icon_b,
+        source_id=UPLOAD_SOURCE_ID,
+        filename="b.png", content_hash="b" * 64,
         staged_source=second,
     )
     with pytest.raises(ValueError):
@@ -214,14 +294,18 @@ def test_create_conflict_raises(indexed_paths, tmp_path):
     icon_a = _icon_id()
     first = _write(tmp_path, "f1.png", b"one")
     publish_create(
-        indexed_paths, icon_id=icon_a, filename="a.png", content_hash="a" * 64,
+        indexed_paths, icon_id=icon_a,
+        source_id=UPLOAD_SOURCE_ID,
+        filename="a.png", content_hash="a" * 64,
         staged_source=first,
     )
     icon_b = "I_" + "b" * 8
     second = _write(tmp_path, "f2.png", b"two")
     with pytest.raises(ValueError):
         publish_create(
-            indexed_paths, icon_id=icon_b, filename="a.png", content_hash="b" * 64,
+            indexed_paths, icon_id=icon_b,
+            source_id=UPLOAD_SOURCE_ID,
+            filename="a.png", content_hash="b" * 64,
             staged_source=second,
         )
 
@@ -240,7 +324,9 @@ def test_recovery_restores_publishing_overwrite(indexed_paths, tmp_path):
     icon_id = _icon_id()
     src = _write(tmp_path, "src.png", b"old")
     publish_create(
-        indexed_paths, icon_id=icon_id, filename="a.png", content_hash="a" * 64,
+        indexed_paths, icon_id=icon_id,
+        source_id=UPLOAD_SOURCE_ID,
+        filename="a.png", content_hash="a" * 64,
         staged_source=src,
     )
     # 模拟中断：journal 停在 publishing，live 已是新内容，backup 存旧内容
@@ -269,7 +355,9 @@ def test_recovery_keeps_committed_and_cleans(indexed_paths, tmp_path):
     icon_id = _icon_id()
     src = _write(tmp_path, "src.png", b"keep")
     publish_create(
-        indexed_paths, icon_id=icon_id, filename="a.png", content_hash="a" * 64,
+        indexed_paths, icon_id=icon_id,
+        source_id=UPLOAD_SOURCE_ID,
+        filename="a.png", content_hash="a" * 64,
         staged_source=src,
     )
     job_id = begin_publish(indexed_paths, operation="overwrite", target_icon_id=icon_id)
@@ -308,7 +396,9 @@ def test_single_writer_serializes_overwrite(indexed_paths, tmp_path):
     icon_id = _icon_id()
     first = _write(tmp_path, "first.png", b"first")
     publish_create(
-        indexed_paths, icon_id=icon_id, filename="a.png", content_hash="a" * 64,
+        indexed_paths, icon_id=icon_id,
+        source_id=UPLOAD_SOURCE_ID,
+        filename="a.png", content_hash="a" * 64,
         staged_source=first,
     )
     second = _write(tmp_path, "second.png", b"second")
@@ -383,6 +473,7 @@ def test_publish_create_crash_recovery(indexed_paths, tmp_path, crash, point):
         publish_create(
             indexed_paths,
             icon_id=icon_id,
+            source_id=UPLOAD_SOURCE_ID,
             filename="a.png",
             content_hash="a" * 64,
             staged_source=src,
@@ -397,6 +488,7 @@ def test_publish_create_crash_recovery(indexed_paths, tmp_path, crash, point):
         assert rows[0]["icon_id"] == icon_id
         assert rows[0]["filename"] == "a.png"
         assert rows[0]["content_hash"] == "a" * 64
+        assert rows[0]["source_id"] == UPLOAD_SOURCE_ID
         assert live.read_bytes() == b"new-content"
     else:
         assert rows == []
@@ -410,6 +502,7 @@ def test_publish_overwrite_crash_after_backup(indexed_paths, tmp_path, crash):
     publish_create(
         indexed_paths,
         icon_id=icon_id,
+        source_id=UPLOAD_SOURCE_ID,
         filename="a.png",
         content_hash="a" * 64,
         staged_source=old_src,
