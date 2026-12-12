@@ -1,6 +1,6 @@
 # PIR 2.0 v0.6 来源身份与统一入库改造实施任务清单 v1.2
 
-> **版本状态：** 执行中；A-001～A-004、B-001～B-007、C-001、D-001～D-006 已完成，下一项为 D-007。
+> **版本状态：** 执行中；A-001～A-004、B-001～B-007、C-001、D-001～D-007 已完成，下一项为 E-001。
 >
 > **替代关系：** v1.2 取代 v1.1 作为后续实施依据。v1.1 保留为历史审查稿，不覆盖、不删除。
 >
@@ -788,8 +788,13 @@ Candidate ID、source_url、域名、文件名、MIME 和前端提交参数均�
 - app/icon_library/materialize.py
 - app/icon_library/repair.py
 - app/icon_library/trash.py
+- app/icon_library/integrity.py
+- app/icon_library/api/（检查注册入口及当前写入路由）
+- app/icon_library/bootstrap.py、pages.py（检查后台任务与页面可达性）
+- app/icon_library/libraries/（只扫描，不在本任务删除）
 - app/icon_library/sync/（只扫描，不在本任务删除）
-- 相关测试
+- app/tests/test_api_surface.py 及相关测试
+- app/pytest.ini（确认旧测试目录收集边界）
 
 **实施：**
 1. 全仓搜索所有 INSERT INTO icon。
@@ -802,9 +807,43 @@ Candidate ID、source_url、域名、文件名、MIME 和前端提交参数均�
 
 **验收：**
 - 当前可达的正式 Icon 创建 / 内容覆盖没有绕过 Publish。
-- 所有 Publish 调用点都传 source_id。
+- 所有 publish_create / publish_overwrite 调用点都传 source_id；publish_rename / publish_permanent_delete 属于生命周期 Publish，不改 source_id。
 - 仅生命周期更新的 SQL 不误改 source_id。
 - 不以“搜索到 INSERT”作为删除模块的理由，必须判断可达性和业务职责。
+
+**审计结果（2026-12-12）：已完成，CI 范围验收通过**
+
+1. **当前正式写入主链**
+   - 全仓生产代码扫描确认：当前新 Schema 的正式 Icon 创建入口集中在 `publish/engine.py::publish_create`；内容覆盖入口集中在 `publish/engine.py::publish_overwrite`。两者均强制要求 `source_id`。
+   - 当前正式创建 / 覆盖调用点为 `materialize.save_candidate`、Repair 四条路径、`uploads.upload.commit_upload_files`、`uploads.remote.import_remote_icon`；均提供后端确定的 `source_id`。
+   - `publish_overwrite` 在同一 Journal / Manifest / SQLite 提交中更新文件名、内容 Hash、source_url、source_id；不再存在先改名后 Publish 的旁路。
+   - Rename 由 `api/icons.py` 调用 `publish_rename`，只改 filename；永久删除由 `publish_permanent_delete` 执行。二者均不改变 source_id。
+2. **受控生命周期更新**
+   - `repair.py` 的 missing 状态恢复、`integrity.py` 的 missing / available 扫描，只更新 file_status。
+   - `trash.py` 的 Trash / Restore 只更新 status、trashed_at、file_status。
+   - 上述更新均不写 source_id，不属于正式内容创建或覆盖。
+   - `search/fts.py` 操作的是 icon_fts，不是正式 icon 表。
+3. **旧 Upload 写入代码**
+   - `uploads/check.py::apply_upload_dir_check` 仍通过旧 `_insert_upload_icon` 直接 INSERT，并直接更新 content_hash / DELETE；`uploads/upload.py::delete_upload_icon` 仍保留旧式 DELETE。
+   - 这些函数虽仍由 uploads 包导出，但当前注册 API 未调用它们：`api/uploads.py` 只接入正式上传、URL 导入和名称建议；`api/pending.py` 只复用 staging / Repair；`api/checks.py` 的 `POST /api/scans` 调用的是 `integrity.scan`，不是 Upload 目录对账。当前图标删除 API 走 Trash。
+   - 结论：属于保留但未接线的旧 Upload helper；标记待 Phase W 统一清理，本任务不删除、不重新接线。
+4. **旧 Libraries / Sync 写入代码**
+   - `sync/records.py::insert_icon` 仍直接 INSERT 旧字段；`sync/engine.py` 仍直接更新旧模型 content_hash / source_status。
+   - `libraries/icons.py` 仍保留旧模型的 user_status、display_name 更新及 DELETE。
+   - `api/libraries.py`、`api/sync.py`、`api/duplicate_ignore.py` 未被当前 `api/__init__.py` 注册；`bootstrap.py` 未启动旧 Sync Manager；`pages.py` 不再提供旧 Library 管理页。
+   - 当前 `GET /api/libraries` 由 `api/icons.py::list_libraries_compat` 提供，只读投影 Source Registry；不是旧 Library Registry。旧管理 / 同步写接口不可达。
+   - 当前 Schema v4 的 icon 表不含 library_id、original_name、display_name、source_status、user_status 等旧字段；旧 sync / libraries 写入链不适用于当前正式 Schema。
+   - 结论：旧主链残留代码，按任务要求只登记、不删除。
+5. **测试与回归保护**
+   - `app/tests/legacy` 由 `app/pytest.ini` 的 `norecursedirs = legacy` 排除；其中旧 Schema 的直接 SQL 属于历史测试，不是当前运行链。`app/tests/web-legacy/seed_demo.py` 也保留旧 Schema 的演示数据 INSERT，但它不属于应用导入链，且文件名不符合 pytest 默认测试收集规则。
+   - 当前测试中直接 SQL 写入 icon 的位置均属于测试夹具、Schema 约束或生命周期状态准备，不构成生产写入入口。现有 Thumbnail / Notification 测试夹具缺少新 Schema 必需的 source_id，属于已存在的测试失败，不是生产绕过 Publish；本任务不扩大范围修复。
+   - 扩展 `test_api_surface.py`：验证旧 Library 管理 / Sync 写接口不可调用；旧路由返回 404，`POST /api/libraries` 因只读 GET 兼容路由返回 405；并验证保留的 `GET /api/libraries` 仅返回 Source 只读投影。
+   - CI：638 passed / 6 failed（[Run 48970095241](https://github.com/theccvast/personal-icon-repository/actions/runs/48970095241)）。新增的 10 项 API 可达性回归测试全部通过；剩余 6 项与 D-006 失败集合完全一致，D-007 新增失败为 0。
+6. **最终判断**
+   - 当前可从注册 API / 当前业务流程到达的正式 Icon 创建与内容覆盖均经过 Publish，且 source_id 由后端提供。
+   - 未发现当前可达的正式内容写入绕过 Publish；旧 Upload / Libraries / Sync 写入仅作为未接线遗留代码记录。
+   - D-007 不删除旧模块，不改动正式写入实现；本任务只增加 API 可达性回归测试和本审计记录。
+
 
 ---
 
