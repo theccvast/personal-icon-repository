@@ -36,6 +36,8 @@ def _group_id() -> str:
 
 @dataclass
 class Candidate:
+    """一次搜索中的临时候选；来源名称只在投影时读取，不形成 Candidate 快照。"""
+
     candidate_id: str
     origin: str
     display_name: str

@@ -53,10 +53,16 @@ def test_build_group_remote_exact_before_local_partial():
             }
         ],
     }
-    group = candidates.build_candidate_group(from_advanced(name="github"), dispatch)
+    store = candidates.CandidateGroupStore()
+    group = candidates.build_candidate_group(
+        from_advanced(name="github"), dispatch, store=store
+    )
     assert group["items"][0]["origin"] == "remote"
     assert group["items"][0]["display_name"] == "github"
     assert group["items"][1]["origin"] == "local"
+    remote_candidate = store.get_group(group["group_id"]).candidates[0]
+    assert remote_candidate.source_id == "S_aaaaaaaa"
+    assert not hasattr(remote_candidate, "source_name")
 
 
 def test_store_close_and_sweep():

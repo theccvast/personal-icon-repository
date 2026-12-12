@@ -82,8 +82,13 @@ def test_materialize_remote(initialized, api_source, monkeypatch):
     monkeypatch.setattr(materialize, "fetch_remote_asset", lambda url, **kw: _asset(url))
     projection = materialize.materialize_candidate(initialized, cand, group_id, store)
     assert projection["candidate_id"] == "cand_1"
+    assert projection["display_name"] == "github.png"
+    assert projection["source_name"] == api_source["name"]
     assert projection["format"] == "png"
     assert projection["file_size"] > 0
+    assert not {
+        "source_id", "icon_id", "fetch_locator", "provider_type", "metadata"
+    }.intersection(projection)
     materialized = store.get_materialized(group_id, cand.candidate_id)
     assert materialized.temp_original is not None
     assert materialized.final_url == "https://api.iconify.design/mdi/github.png"
@@ -158,6 +163,7 @@ def test_materialize_local(upload_source_paths, monkeypatch):
     store.add_candidate(group_id, cand)
     projection = materialize.materialize_candidate(upload_source_paths, cand, group_id, store)
     assert projection["origin"] == "local"
+    assert projection["display_name"] == "a.png"
     assert projection["source_name"] == "Upload"
     assert projection["format"] == "png"
     assert projection["file_size"] is None
@@ -277,6 +283,46 @@ def test_local_candidate_source_name_is_live_registry_data(
     assert tuple(after_icon) == tuple(before_icon)
     assert after_source_count == before_source_count
     store.close_group(group_id)
+
+
+def test_remote_candidate_source_name_is_live_registry_data(
+    initialized, api_source, monkeypatch
+):
+    store = candidates.CandidateGroupStore()
+    group_id = store.create_group()
+    candidate = candidates.Candidate(
+        candidate_id="cand_remote_source_name",
+        origin="remote",
+        display_name="github",
+        provider_type="iconify",
+        source_id=api_source["source_id"],
+        fetch_locator={"url": "https://api.iconify.design/mdi/github.svg"},
+        metadata={"source_url": "https://misleading.example/not-the-source.svg"},
+    )
+    store.add_candidate(group_id, candidate)
+    monkeypatch.setattr(
+        materialize, "fetch_remote_asset", lambda url, **kw: _asset(url)
+    )
+
+    projection = materialize.materialize_candidate(
+        initialized, candidate, group_id, store
+    )
+    assert projection["source_name"] == "Materialize API Source"
+    assert projection["display_name"] == "github.png"
+    assert set(projection) == {
+        "candidate_id", "thumbnail", "display_name", "source_name", "origin",
+        "format", "width", "height", "file_size",
+    }
+
+    source.update_source(
+        initialized, api_source["source_id"], name="Renamed Remote Source"
+    )
+    cached, position = materialize.materialize_range_until(
+        initialized, group_id, [candidate], store, target=1, start=0
+    )
+    assert position == 1
+    assert cached[0]["source_name"] == "Renamed Remote Source"
+    assert cached[0]["display_name"] == projection["display_name"]
 
 
 def test_materialize_range_backfill(initialized, api_source, monkeypatch):
@@ -463,7 +509,8 @@ def test_materialize_remote_no_extension_display_name(initialized, api_source, m
     monkeypatch.setattr(materialize, "fetch_remote_asset", lambda url, **kw: _asset(url))
     results = materialize.materialize_range(initialized, group_id, [cand], store, target=10)
     assert len(results) == 1
-    assert results[0]["display_name"] == "github"
+    assert results[0]["display_name"] == "github.png"
+    assert results[0]["source_name"] == api_source["name"]
     assert results[0]["format"] == "png"
     assert store.get_materialized(group_id, "cand_1") is not None
 
@@ -479,7 +526,10 @@ def test_save_candidate_derives_filename_from_actual_format(initialized, api_sou
     )
     store.add_candidate(group_id, cand)
     monkeypatch.setattr(materialize, "fetch_remote_asset", lambda url, **kw: _asset(url))
-    materialize.materialize_range(initialized, group_id, [cand], store, target=1)
+    projections = materialize.materialize_range(
+        initialized, group_id, [cand], store, target=1
+    )
+    assert projections[0]["display_name"] == "github.png"
     saved = materialize.save_candidate(initialized, group_id, cand.candidate_id, store=store)
     conn = db.connect(initialized)
     try:
@@ -489,6 +539,7 @@ def test_save_candidate_derives_filename_from_actual_format(initialized, api_sou
     finally:
         conn.close()
     assert row["filename"] == "github.png"
+    assert row["filename"] == projections[0]["display_name"]
 
 
 def test_materialize_rejects_unsafe_svg_without_extension(initialized, api_source, monkeypatch, tmp_path):

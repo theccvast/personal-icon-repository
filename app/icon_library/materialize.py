@@ -17,7 +17,7 @@ from .config import AppPaths
 from .filenames import find_icon_id_by_filename
 from .ids import generate_icon_id
 from .icons.storage import formal_path
-from .names import derived_format, is_allowed_format, normalize_filename
+from .names import derived_format, normalize_filename
 from .publish import publish_create, publish_overwrite
 from .remote_fetch import FetchContext, fetch_remote_asset
 from .thumbnails import generate_thumbnail, request_rebuild, thumbnail_path
@@ -83,36 +83,52 @@ def _safe_unlink(path) -> None:
         pass
 
 
+def _suggested_filename(candidate, asset: candidates.MaterializedAsset) -> str | None:
+    """统一生成 Remote Candidate 的建议文件名；Local 始终保留正式文件名。"""
+    if candidate.origin == "local":
+        return candidate.display_name
+
+    # 已有合法扩展名时保留它，同时规范为单层文件名。
+    filename = normalize_filename(candidate.display_name or "")
+    if filename:
+        return filename
+
+    # 无扩展名 slug（或不支持的扩展名）只能使用已验证内容的真实格式。
+    if not asset.format:
+        return None
+    basename = (candidate.display_name or "").replace("\\", "/").rsplit("/", 1)[-1]
+    stem = Path(basename).stem or "icon"
+    return normalize_filename(f"{stem}.{asset.format}")
+
+
 def _projection(paths, candidate, asset: candidates.MaterializedAsset, group_id: str) -> dict:
+    if not candidate.source_id:
+        raise MaterializationError(
+            "候选缺少来源身份", code="source_identity_missing"
+        )
+    try:
+        # Local / Remote 均实时读取 Source Registry；不保存 name 快照，也不依赖 Provider 配置。
+        source_name = source.get_source_name(paths, candidate.source_id)
+    except errors.ApiError as error:
+        raise MaterializationError(
+            "候选来源身份不存在", code="source_identity_missing"
+        ) from error
+
     projection = {
         "candidate_id": candidate.candidate_id,
-        "display_name": candidate.display_name,
+        "display_name": _suggested_filename(candidate, asset),
         "thumbnail": (
             f"/api/icons/{candidate.icon_id}/thumbnail"
             if candidate.origin == "local" and candidate.icon_id
             else f"/api/candidates/{group_id}/{candidate.candidate_id}/thumbnail"
         ),
+        "source_name": source_name,
         "format": asset.format,
         "width": asset.width,
         "height": asset.height,
         "file_size": asset.file_size,
         "origin": candidate.origin,
     }
-    if candidate.origin == "local":
-        if not candidate.source_id:
-            raise MaterializationError(
-                "本地候选缺少来源身份", code="source_identity_missing"
-            )
-        try:
-            # Resolve on every projection so Source.name edits and removed
-            # Provider Configuration are reflected without a Candidate snapshot.
-            projection["source_name"] = source.get_source(
-                paths, candidate.source_id
-            )["name"]
-        except errors.ApiError as error:
-            raise MaterializationError(
-                "本地候选来源身份不存在", code="source_identity_missing"
-            ) from error
     return projection
 
 
@@ -297,11 +313,7 @@ def save_candidate(
         raise SaveError("candidate_not_materialized", code="candidate_not_materialized")
     source_id = resolve_candidate_source_id(paths, candidate)
     override = normalize_filename(filename or "")
-    name = override or candidate.display_name
-    if not override and name and not is_allowed_format(name) and asset.format:
-        # display_name 可能无扩展名（如 Iconify/Grida/Open Icon slug），
-        # 从物化已确认的实际格式派生合法最终文件名（P-005）。
-        name = normalize_filename(f"{Path(name).stem or 'icon'}.{asset.format}")
+    name = override or _suggested_filename(candidate, asset)
     if not name:
         raise SaveError("invalid_filename", code="invalid_filename")
     try:

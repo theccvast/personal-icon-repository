@@ -150,6 +150,20 @@ def get_source(paths: AppPaths, source_id: str) -> dict:
     return _row_to_dict(row)
 
 
+def get_source_name(paths: AppPaths, source_id: str) -> str:
+    """只读取 Source Registry 当前名称；不要求 Provider Configuration 存在。"""
+    conn = db.connect(paths)
+    try:
+        row = conn.execute(
+            "SELECT name FROM source WHERE source_id = ?", (source_id,)
+        ).fetchone()
+    finally:
+        conn.close()
+    if row is None:
+        raise errors.ApiError(404, "source_not_found", "来源不存在")
+    return row["name"]
+
+
 def get_configured_source(paths: AppPaths, source_id: str) -> dict:
     """读取仍保有 Provider Configuration 的远端 Source。
 

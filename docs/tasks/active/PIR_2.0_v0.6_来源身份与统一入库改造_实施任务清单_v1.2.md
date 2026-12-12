@@ -1,6 +1,6 @@
 # PIR 2.0 v0.6 来源身份与统一入库改造实施任务清单 v1.2
 
-> **版本状态：** 执行中；A-001～A-004、B-001～B-007、C-001、D-001～D-007、E-001 已完成，下一项为 E-002。
+> **版本状态：** 执行中；A-001～A-004、B-001～B-007、C-001、D-001～D-007、E-001～E-002 已完成，下一项为 E-003。
 >
 > **替代关系：** v1.2 取代 v1.1 作为后续实施依据。v1.1 保留为历史审查稿，不覆盖、不删除。
 >
@@ -16,7 +16,7 @@
 >
 > **基线测试：** 2026-12-11 GitHub Actions 全量 pytest：502 passed，19.77s。
 
-> **当前阶段测试状态：** D-006 最新全量 CI 为 628 passed / 6 failed（[Run 48968104911](https://github.com/theccvast/personal-icon-repository/actions/runs/48968104911)）。与 D-005 的 611 passed / 13 failed 比较，Repair 相关的 7 项既有失败全部解决；D-006 新增测试全部通过，新增失败为 0。剩余 6 项均为 Thumbnail、Notification 与 Search 的既有失败，不属于 D-006 范围，按各自后续任务处理。
+> **当前阶段测试状态：** E-002 最新全量 CI 为 642 passed / 6 failed（[Run 48977082445](https://github.com/theccvast/personal-icon-repository/actions/runs/48977082445)）。与 E-001 的 641 passed / 6 failed 比较，E-002 新增测试全部通过，失败数量未增加。剩余 6 项仍为既有 Thumbnail 4 项、Notification 1 项与 Search 1 项，未由 E-002 引入；最终清理仍由 H-005 负责。
 >
 > **本清单性质：** 精确实施任务，不修改 PRD / V1.14 的产品规则；任务勾选必须以代码、测试和验收证据为准。
 
@@ -910,6 +910,7 @@ Candidate ID、source_url、域名、文件名、MIME 和前端提交参数均�
 - app/icon_library/source.py
 - app/tests/test_materialize.py
 - app/tests/test_candidates.py
+- app/tests/test_api_providers.py
 
 **实施：**
 1. 将 E-001 已完成的 Local-only source_name 投影扩展为统一 Candidate Projection。
@@ -935,6 +936,34 @@ Candidate ID、source_url、域名、文件名、MIME 和前端提交参数均�
 - Candidate API 响应字段白名单通过。
 - 任何候选都不泄露 source_id、icon_id、fetch_locator。
 - 无扩展名 slug 在 Materialize 时即可显示正确扩展名，最终 Save 名称一致。
+
+**实施结果（2026-12-12）：已完成**
+
+1. **统一 Source 名称查询**
+   - `source.py::get_source_name` 只读取 Source Registry 当前 `name`，不读取或要求 Provider Configuration；Source Identity 保留时即可取得当前名称。
+2. **统一 Candidate Projection**
+   - `materialize.py::_projection` 对 Local / Remote 一律按 `candidate.source_id` 查询 Source Registry。
+   - 不从 `source_url`、域名、文件名或 `provider_type` 推导来源名称；不在 Candidate 对象中保存 `source_name` 快照。
+   - 投影包含 `candidate_id / thumbnail / display_name / source_name / origin`，规格字段继续作为详情数据；不包含 `source_id / icon_id / fetch_locator / provider_type / metadata`。
+3. **统一建议文件名与 Save**
+   - 新增 `_suggested_filename`，Remote 已有合法扩展名时保留并规范为单层文件名；无扩展名 slug 或不支持的扩展名，按 Materialization 已验证的 `asset.format` 生成扩展名。
+   - Materialize Projection 与 `save_candidate` 共用同一函数；Local Candidate 原样保留正式文件名，不重新推导。
+4. **测试覆盖**
+   - `test_materialize.py`：覆盖 Remote 来源名称、来源改名后的缓存重新投影、来源名不受 URL / Provider 别名影响、字段白名单、Local 文件名保留，以及无扩展名候选的预览 / Save 名称一致。
+   - `test_candidates.py`：确认 Remote Candidate 保留 `source_id`，且不保存 `source_name` 快照。
+   - `test_api_providers.py`：Iconify 从搜索、物化到保存的完整链路，确认投影文件名与正式入库文件名一致，来源仍为对应 Source。
+5. **实际修改文件**
+   - `app/icon_library/materialize.py`
+   - `app/icon_library/source.py`
+   - `app/icon_library/candidates.py`（仅补充 Candidate 身份契约说明；现有来源身份字段结构已符合要求）
+   - `app/tests/test_materialize.py`
+   - `app/tests/test_candidates.py`
+   - `app/tests/test_api_providers.py`
+6. **回归验收**
+   - GitHub Actions 全量 pytest：**642 passed / 6 failed**，27.96s（[Run 48977082445](https://github.com/theccvast/personal-icon-repository/actions/runs/48977082445)）。
+   - 相比 E-001 的 641 passed / 6 failed，新增测试通过，未增加失败；6 项仍为既有 Thumbnail / Notification / Search 失败。
+   - 本任务未修改 UI，不涉及浏览器手动 UI 验收。
+
 
 ### E-003 Candidate Resolve 不泄露内部定位
 

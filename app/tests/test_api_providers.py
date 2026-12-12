@@ -217,7 +217,8 @@ def test_iconify_candidate_materializes_and_saves(initialized, monkeypatch):
     items, _pos = materialize.materialize_range_until(
         initialized, group["group_id"], cand_list, store, target=5
     )
-    assert items and items[0]["display_name"] == "github"
+    assert items and items[0]["display_name"] == "github.png"
+    assert items[0]["source_name"] == "Iconify"
     saved = materialize.save_candidate(
         initialized, group["group_id"], items[0]["candidate_id"], store=store
     )
@@ -225,10 +226,11 @@ def test_iconify_candidate_materializes_and_saves(initialized, monkeypatch):
     conn = db.connect(initialized)
     try:
         row = conn.execute(
-            "SELECT source_id FROM icon WHERE icon_id = ?", (saved["icon_id"],)
+            "SELECT source_id, filename FROM icon WHERE icon_id = ?", (saved["icon_id"],)
         ).fetchone()
     finally:
         conn.close()
     assert row["source_id"] == source_item["source_id"]
+    assert row["filename"] == items[0]["display_name"]
     assert cand_list[0].source_id == source_item["source_id"]
     store.close_group(group["group_id"])
