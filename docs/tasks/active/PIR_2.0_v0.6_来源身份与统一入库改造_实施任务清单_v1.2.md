@@ -1,6 +1,6 @@
 # PIR 2.0 v0.6 来源身份与统一入库改造实施任务清单 v1.2
 
-> **版本状态：** 执行中；A-001～A-004、B-001～B-007、C-001、D-001～D-007、E-001～E-002 已完成，下一项为 E-003。
+> **版本状态：** 执行中；A-001～A-004、B-001～B-007、C-001、D-001～D-007、E-001～E-003 已完成，下一项为 E-004。
 >
 > **替代关系：** v1.2 取代 v1.1 作为后续实施依据。v1.1 保留为历史审查稿，不覆盖、不删除。
 >
@@ -16,7 +16,7 @@
 >
 > **基线测试：** 2026-12-11 GitHub Actions 全量 pytest：502 passed，19.77s。
 
-> **当前阶段测试状态：** E-002 最新全量 CI 为 642 passed / 6 failed（[Run 48977082445](https://github.com/theccvast/personal-icon-repository/actions/runs/48977082445)）。与 E-001 的 641 passed / 6 failed 比较，E-002 新增测试全部通过，失败数量未增加。剩余 6 项仍为既有 Thumbnail 4 项、Notification 1 项与 Search 1 项，未由 E-002 引入；最终清理仍由 H-005 负责。
+> **当前阶段测试状态：** E-003 最新全量 CI 为 643 passed / 6 failed（[Run 48978936165](https://github.com/theccvast/personal-icon-repository/actions/runs/48978936165)）。与 E-002 的 642 passed / 6 failed 比较，E-003 新增测试通过，失败数量未增加。剩余 6 项仍为既有 Thumbnail 4 项、Notification 1 项与 Search 1 项，未由 E-003 引入；最终清理仍由 H-005 负责。
 >
 > **本清单性质：** 精确实施任务，不修改 PRD / V1.14 的产品规则；任务勾选必须以代码、测试和验收证据为准。
 
@@ -983,6 +983,34 @@ Candidate ID、source_url、域名、文件名、MIME 和前端提交参数均�
 - Local / Remote Resolve 均可判断有效性。
 - API 响应不含内部 Icon ID 或 Remote locator。
 - 失效 Candidate / 过期 Group 仍按现有错误语义返回。
+
+**实施结果（2026-12-12）：已完成**
+
+1. **调用方核对**
+   - 检查 `app/icon_library/api/browser.py`、`browser-extension/popup/popup.js` 及现有 API 测试。
+   - Browser Submit 使用 `CandidateGroupStore.locate_candidate(candidate_id)` 在后端完成候选定位并调用 Save；未调用 `/api/candidate/resolve`。
+   - Browser Submit 继续提交 `bookmark.icon=candidate_id`，契约未改变。
+   - 当前管理页静态 JS 与浏览器插件均未发现对 Resolve API 的调用；保留该 API 以兼容现有外部调用，不删除路由。
+2. **Local Resolve**
+   - 后端仍使用 Candidate 内部 `icon_id` 查询图标有效性。
+   - 响应仅返回 `resolved`、`origin`、`candidate_id`；移除 `icon_id` 与重复的 `display_name`。
+3. **Remote Resolve**
+   - 后端仍使用 Candidate Group Store 中的物化状态判断候选是否可用。
+   - 响应仅返回 `resolved`、`origin`、`candidate_id`；移除 `fetch_locator` 与重复的 `display_name`。
+   - `source_id`、`provider_type`、Locator 和临时文件路径均不进入 Resolve 响应。
+4. **测试覆盖**
+   - Local Resolve：验证成功响应精确字段白名单。
+   - Remote Resolve：新增已物化成功响应测试，验证精确字段白名单。
+   - Remote 未物化：继续返回原有 `candidate_not_materialized` 错误。
+   - 原有候选不存在、Group 不存在、Group 过期等错误路径保持不变。
+5. **实际修改文件**
+   - `app/icon_library/api/search.py`
+   - `app/tests/test_search_api.py`
+6. **回归验收**
+   - GitHub Actions 全量 pytest：**643 passed / 6 failed**，26.54s（[Run 48978936165](https://github.com/theccvast/personal-icon-repository/actions/runs/48978936165)）。
+   - 相比 E-002 的 642 passed / 6 failed，新增测试通过，失败数量未增加；6 项仍为既有 Thumbnail / Notification / Search 失败。
+   - 未修改 Browser Submit 与 UI，不需要新增浏览器手动验收。
+
 
 ### E-004 Browser Hint 进入可选择 Candidate
 

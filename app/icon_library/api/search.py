@@ -130,8 +130,6 @@ def candidate_resolve():
             "resolved": True,
             "origin": "local",
             "candidate_id": candidate_id,
-            "icon_id": candidate.icon_id,
-            "display_name": candidate.display_name,
         })
 
     asset = store.get_materialized(group_id, candidate_id)
@@ -141,8 +139,6 @@ def candidate_resolve():
         "resolved": True,
         "origin": "remote",
         "candidate_id": candidate_id,
-        "display_name": candidate.display_name,
-        "fetch_locator": candidate.fetch_locator,
     })
 
 

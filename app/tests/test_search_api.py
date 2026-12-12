@@ -97,16 +97,73 @@ def test_candidate_resolve_local(initialized, tmp_path, client):
     resp = client.post("/api/candidate/resolve", json={"group_id": body["group_id"], "candidate_id": item["candidate_id"]})
     assert resp.status_code == 200
     resolved = resp.get_json()
-    assert resolved["resolved"] is True
-    assert resolved["origin"] == "local"
-    assert resolved["icon_id"] == icon_id
+    assert resolved == {
+        "resolved": True,
+        "origin": "local",
+        "candidate_id": item["candidate_id"],
+    }
+    assert "icon_id" not in resolved
+    assert "source_id" not in resolved
+    assert "fetch_locator" not in resolved
+
+
+def test_candidate_resolve_remote_materialized(client):
+    store = candidates.get_store()
+    group_id = store.create_group()
+    store.add_candidate(
+        group_id,
+        candidates.Candidate(
+            candidate_id="cand_rmt",
+            origin="remote",
+            display_name="x.png",
+            source_id="S_aaaaaaaa",
+            provider_type="iconify",
+            fetch_locator={"url": "https://private.example/internal/icon.svg"},
+        ),
+    )
+    store.set_materialized(
+        group_id,
+        "cand_rmt",
+        candidates.MaterializedAsset(
+            temp_original="/tmp/internal-candidate-original.tmp",
+            final_url="https://private.example/internal/icon.svg",
+        ),
+    )
+    resp = client.post(
+        "/api/candidate/resolve",
+        json={"group_id": group_id, "candidate_id": "cand_rmt"},
+    )
+    assert resp.status_code == 200
+    resolved = resp.get_json()
+    assert resolved == {
+        "resolved": True,
+        "origin": "remote",
+        "candidate_id": "cand_rmt",
+    }
+    assert "icon_id" not in resolved
+    assert "source_id" not in resolved
+    assert "fetch_locator" not in resolved
+    assert "provider_type" not in resolved
 
 
 def test_candidate_resolve_remote_unmaterialized(client):
     store = candidates.get_store()
     group_id = store.create_group()
-    store.add_candidate(group_id, candidates.Candidate(candidate_id="cand_rmt", origin="remote", display_name="x.png", fetch_locator={"url": "https://x/x.png"}))
-    resp = client.post("/api/candidate/resolve", json={"group_id": group_id, "candidate_id": "cand_rmt"})
+    store.add_candidate(
+        group_id,
+        candidates.Candidate(
+            candidate_id="cand_rmt",
+            origin="remote",
+            display_name="x.png",
+            source_id="S_aaaaaaaa",
+            provider_type="iconify",
+            fetch_locator={"url": "https://private.example/internal/icon.svg"},
+        ),
+    )
+    resp = client.post(
+        "/api/candidate/resolve",
+        json={"group_id": group_id, "candidate_id": "cand_rmt"},
+    )
     assert resp.status_code == 400
     assert resp.get_json()["error"]["code"] == "candidate_not_materialized"
 
