@@ -7,8 +7,23 @@ import time
 import pytest
 from PIL import Image
 
-from icon_library import candidates, schema
+from icon_library import candidates, db, schema
 from icon_library.publish import publish_create
+
+
+@pytest.fixture(autouse=True)
+def _disable_builtin_remote_sources(app, app_paths):
+    """Search API 测试只验证本地结果；禁用启动时创建的远端内置来源。"""
+    conn = db.connect(app_paths)
+    try:
+        conn.execute(
+            "UPDATE source SET enabled = 0 "
+            "WHERE source_type IN ('api', 'resolver') AND builtin = 1 "
+            "AND enabled IS NOT NULL"
+        )
+        conn.commit()
+    finally:
+        conn.close()
 
 
 def _png() -> bytes:
