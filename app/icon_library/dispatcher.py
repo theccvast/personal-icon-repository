@@ -41,7 +41,16 @@ def dispatch_search(
     futures = {}
     try:
         for source in sources:
-            provider = get_provider(source["provider_type"])
+            # SourceStore 是主要筛选边界；Dispatcher 再做一次防御性校验，
+            # 避免 Upload / 已移除配置 / 停用来源进入 Provider 调用。
+            if (
+                source.get("source_type") not in ("git", "api", "resolver")
+                or source.get("configured") is not True
+                or source.get("enabled") != 1
+                or not isinstance(source.get("config"), dict)
+            ):
+                continue
+            provider = get_provider(source.get("provider_type"))
             if provider is None:
                 diagnostics[source["source_id"]] = "unknown_provider"
                 continue

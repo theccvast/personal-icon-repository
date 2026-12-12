@@ -371,6 +371,8 @@ def test_remove_provider_configuration_preserves_source_and_icon_reference(initi
     assert removed["identity_key"] == item["identity_key"]
     assert removed["identity_locator"] == item["identity_locator"]
     assert listed[item["source_id"]]["config"] is None
+    assert listed[item["source_id"]]["configured"] is False
+    assert listed[item["source_id"]]["enabled"] is None
     assert listed[item["source_id"]]["browsable"] is False
 
     conn = db.connect(initialized)
@@ -482,22 +484,50 @@ def test_remove_provider_configuration_blocks_search_and_browse(initialized, cli
     assert provider.browse_calls == 0
 
 
-def test_list_enabled_sources_returns_enabled_with_parsed_config(initialized, fake_provider):
+def test_list_enabled_sources_returns_only_configured_enabled_remote_sources(initialized, fake_provider):
     on = source.create_source(
         initialized, name="on", source_type="git", provider_type="fake",
         config={"repository_url": "https://github.com/a/b"},
     )
     off = source.create_source(
-        initialized, name="of", source_type="git", provider_type="fake",
+        initialized, name="off", source_type="git", provider_type="fake",
         config={"repository_url": "https://github.com/c/d"},
     )
+    removed = source.create_source(
+        initialized, name="removed", source_type="resolver", provider_type="fake",
+        config={"repository_url": "https://github.com/e/f"},
+    )
     source.update_source(initialized, off["source_id"], enabled=False)
+    source.remove_provider_configuration(initialized, removed["source_id"])
+
+    # Upload 是合法 Source Identity，但没有 Provider Configuration，不能进入 Search。
+    conn = db.connect(initialized)
+    try:
+        conn.execute(
+            "INSERT INTO source "
+            "(source_id, name, source_type, provider_type, enabled, builtin, config, "
+            "identity_key, identity_locator) "
+            "VALUES (?, ?, 'upload', NULL, NULL, 1, NULL, ?, ?)",
+            ("S_00000000", "Upload", "upload", '{"kind":"upload"}'),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
     enabled = source.list_enabled_sources(initialized)
     ids = {item["source_id"] for item in enabled}
-    assert on["source_id"] in ids
-    assert off["source_id"] not in ids
-    for item in enabled:
-        assert isinstance(item["config"], dict)
+    assert ids == {on["source_id"]}
+    assert enabled[0]["configured"] is True
+    assert enabled[0]["enabled"] == 1
+    assert isinstance(enabled[0]["config"], dict)
+
+    # Source Registry 仍保留被移除配置的历史身份，Upload 也仍然可见。
+    listed = {item["source_id"]: item for item in source.list_sources(initialized)}
+    assert removed["source_id"] in listed
+    assert listed[removed["source_id"]]["configured"] is False
+    assert listed[removed["source_id"]]["enabled"] is None
+    assert listed["S_00000000"]["configured"] is False
+    assert listed["S_00000000"]["enabled"] is None
 
 
 def test_dispatcher_config_route_through_sourcestore(initialized):
@@ -531,6 +561,52 @@ def test_dispatcher_config_route_through_sourcestore(initialized):
     dispatcher.dispatch_search(initialized, from_advanced(name="nope"), deadline=1.0)
     assert isinstance(seen["config"], dict)
     assert seen["config"].get("repository_url") == "https://github.com/a/b"
+
+
+def test_dispatcher_only_calls_configured_enabled_remote_sources(initialized):
+    calls = []
+
+    class _CountingProvider(_FakeProvider):
+        def search(self, context, source_item):
+            calls.append(source_item["source_id"])
+            return []
+
+    register_provider(_CountingProvider("dispatcher_b007"))
+    enabled = source.create_source(
+        initialized, name="enabled", source_type="git", provider_type="dispatcher_b007",
+        config={"repository_url": "https://example.com/enabled"},
+    )
+    disabled = source.create_source(
+        initialized, name="disabled", source_type="git", provider_type="dispatcher_b007",
+        config={"repository_url": "https://example.com/disabled"},
+    )
+    removed = source.create_source(
+        initialized, name="removed", source_type="resolver", provider_type="dispatcher_b007",
+        config={"repository_url": "https://example.com/removed"},
+    )
+    source.update_source(initialized, disabled["source_id"], enabled=False)
+    source.remove_provider_configuration(initialized, removed["source_id"])
+
+    conn = db.connect(initialized)
+    try:
+        conn.execute(
+            "INSERT INTO source "
+            "(source_id, name, source_type, provider_type, enabled, builtin, config, "
+            "identity_key, identity_locator) "
+            "VALUES (?, ?, 'upload', NULL, NULL, 1, NULL, ?, ?)",
+            ("S_00000000", "Upload", "upload", '{"kind":"upload"}'),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
+    from icon_library.search import from_advanced
+
+    result = dispatcher.dispatch_search(
+        initialized, from_advanced(name="anything"), deadline=1.0
+    )
+    assert calls == [enabled["source_id"]]
+    assert set(result["diagnostics"]) == {enabled["source_id"]}
 
 
 def test_dispatcher_parallel_local_and_remote(initialized, fake_provider, tmp_path):
@@ -660,20 +736,55 @@ class _BrowsableProvider(_FakeProvider):
         return []
 
 
-def test_list_sources_browsable_flag(initialized):
-    register_provider(_FakeProvider("fake_no_browse_r8"))
-    register_provider(_BrowsableProvider("fake_has_browse_r8"))
-    no_browse = source.create_source(initialized, name="a", source_type="api", provider_type="fake_no_browse_r8")
-    has_browse = source.create_source(initialized, name="b", source_type="api", provider_type="fake_has_browse_r8")
-    items = {s["source_id"]: s["browsable"] for s in source.list_sources(initialized)}
-    assert items[no_browse["source_id"]] is False
-    assert items[has_browse["source_id"]] is True
+def test_list_sources_browsable_requires_configured_enabled_provider(initialized):
+    register_provider(_FakeProvider("fake_no_browse_b007"))
+    register_provider(_BrowsableProvider("fake_has_browse_b007"))
+    no_browse = source.create_source(
+        initialized, name="no browse", source_type="api",
+        provider_type="fake_no_browse_b007",
+        config={"repository_url": "https://example.com/no-browse"},
+    )
+    active = source.create_source(
+        initialized, name="active browse", source_type="api",
+        provider_type="fake_has_browse_b007",
+        config={"repository_url": "https://example.com/active"},
+    )
+    disabled = source.create_source(
+        initialized, name="disabled browse", source_type="api",
+        provider_type="fake_has_browse_b007",
+        config={"repository_url": "https://example.com/disabled"},
+    )
+    removed = source.create_source(
+        initialized, name="removed browse", source_type="api",
+        provider_type="fake_has_browse_b007",
+        config={"repository_url": "https://example.com/removed"},
+    )
+    source.update_source(initialized, disabled["source_id"], enabled=False)
+    source.remove_provider_configuration(initialized, removed["source_id"])
+
+    items = {item["source_id"]: item for item in source.list_sources(initialized)}
+    assert items[no_browse["source_id"]]["configured"] is True
+    assert items[no_browse["source_id"]]["enabled"] == 1
+    assert items[no_browse["source_id"]]["browsable"] is False
+    assert items[active["source_id"]]["configured"] is True
+    assert items[active["source_id"]]["enabled"] == 1
+    assert items[active["source_id"]]["browsable"] is True
+    assert items[disabled["source_id"]]["configured"] is True
+    assert items[disabled["source_id"]]["enabled"] == 0
+    assert items[disabled["source_id"]]["browsable"] is False
+    assert items[removed["source_id"]]["configured"] is False
+    assert items[removed["source_id"]]["enabled"] is None
+    assert items[removed["source_id"]]["browsable"] is False
+    # get_source 与 list_sources 使用相同的派生 configured 语义。
+    assert source.get_source(initialized, removed["source_id"])["configured"] is False
 
 
 def test_api_sources_list_includes_browsable(initialized, fake_provider, client):
     item = source.create_source(initialized, name="x", source_type="api", provider_type="fake")
     body = client.get("/api/sources").get_json()
     entry = next(s for s in body["items"] if s["source_id"] == item["source_id"])
+    assert entry["configured"] is True
+    assert entry["enabled"] == 1
     assert entry["browsable"] is False
 
 

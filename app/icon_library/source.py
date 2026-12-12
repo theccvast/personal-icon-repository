@@ -84,6 +84,14 @@ def _row_to_dict(row) -> dict:
     item["config"] = _parse_config(item.get("config"))
     if "identity_locator" in item:
         item["identity_locator"] = _parse_identity_locator(item.get("identity_locator"))
+    # configured 是 Provider Configuration 的派生状态，不单独持久化。
+    # Upload 没有 Provider；已移除配置的远端 Source 同样为 False。
+    item["configured"] = (
+        item.get("source_type") in ("git", "api", "resolver")
+        and bool(item.get("provider_type"))
+        and item.get("enabled") is not None
+        and item.get("config") is not None
+    )
     return item
 
 
@@ -96,27 +104,37 @@ def list_sources(paths: AppPaths) -> list[dict]:
     items = []
     for row in rows:
         item = _row_to_dict(row)
-        provider = get_provider(item["provider_type"])
+        provider = get_provider(item.get("provider_type")) if item["configured"] else None
         item["browsable"] = (
-            item["enabled"] is not None
-            and item["config"] is not None
+            item["configured"]
+            and item["enabled"] == 1
             and provider is not None
-            and hasattr(provider, "browse")
+            and callable(getattr(provider, "browse", None))
         )
         items.append(item)
     return items
 
 
 def list_enabled_sources(paths: AppPaths) -> list[dict]:
-    """返回启用中的来源（B-007：Search 层统一经 SourceStore 访问 config）。"""
+    """只返回配置存在且启用的 Git / API / Resolver 来源。"""
     conn = db.connect(paths)
     try:
         rows = conn.execute(
-            "SELECT * FROM source WHERE enabled = 1 ORDER BY name, source_id"
+            "SELECT * FROM source "
+            "WHERE source_type IN ('git', 'api', 'resolver') "
+            "AND provider_type IS NOT NULL "
+            "AND enabled = 1 "
+            "AND config IS NOT NULL "
+            "ORDER BY name, source_id"
         ).fetchall()
     finally:
         conn.close()
-    return [_row_to_dict(row) for row in rows]
+    items = [_row_to_dict(row) for row in rows]
+    # 再以派生状态作一次防御性校验，绝不把半配置状态交给 Dispatcher。
+    return [
+        item for item in items
+        if item["configured"] and item["enabled"] == 1 and isinstance(item["config"], dict)
+    ]
 
 
 def get_source(paths: AppPaths, source_id: str) -> dict:
