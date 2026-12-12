@@ -50,6 +50,35 @@ def test_validate_config_rules():
     assert cfg == {"endpoint_template": "https://x/{url}", "input_mode": "url", "response_type": "direct"}
 
 
+def test_resolver_identity_normalizes_endpoint_template():
+    provider = _provider()
+    config = provider.validate_config({
+        "endpoint_template": "  HTTPS://ICONS.EXAMPLE:443/favicon?url={url}#unused  ",
+        "input_mode": "url",
+    })
+    assert config["endpoint_template"] == "https://icons.example/favicon?url={url}"
+    assert provider.identity_locator(config) == {
+        "endpoint_template": "https://icons.example/favicon?url={url}"
+    }
+    assert provider.immutable_config_keys == frozenset({"endpoint_template"})
+
+
+def test_resolver_identity_excludes_name_and_runtime_options():
+    provider = _provider()
+    template = "https://icons.example/resolve?url={url}&domain={domain}"
+    by_url = provider.validate_config({
+        "endpoint_template": template,
+        "input_mode": "url",
+        "response_type": "direct",
+    })
+    by_domain = provider.validate_config({
+        "endpoint_template": template,
+        "input_mode": "domain",
+        "response_type": "redirect",
+    })
+    assert provider.identity_locator(by_url) == provider.identity_locator(by_domain)
+
+
 def test_search_url_mode_builds_locator():
     ctx = from_browser(url="https://github.com", domain="github.com")
     results = _provider().search(

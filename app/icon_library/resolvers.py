@@ -9,13 +9,53 @@ Resolver 只产出 fetch locator，不在 Search 阶段下载；真实内容由�
 """
 
 import ipaddress
-from urllib.parse import urlparse
+from urllib.parse import urlparse, urlsplit, urlunsplit
 
 from .providers import RawResult, register_provider
 from .search.context import CanonicalSearchContext
 from .search.normalize import derive_domain
 
 RESOLVER_PROVIDER_TYPE = "url_icon_resolver"
+
+
+def _normalize_endpoint_template(value: str) -> str:
+    """规范化 Resolver 端点身份，同时保留路径和查询参数的语义。
+
+    仅归一化 URL 不区分大小写或不参与 HTTP 请求的部分：
+    scheme / hostname 小写、IDNA hostname、默认端口移除、空路径补 /
+    以及移除 fragment。路径和 query 的大小写、顺序与编码均保持原样。
+    """
+    if not isinstance(value, str):
+        raise ValueError("endpoint_template 必须为字符串")
+    template = value.strip()
+    if not template:
+        raise ValueError("endpoint_template 不能为空")
+    try:
+        parsed = urlsplit(template)
+        scheme = parsed.scheme.lower()
+        hostname = parsed.hostname
+        port = parsed.port
+    except ValueError as error:
+        raise ValueError("endpoint_template 不是有效的 HTTP(S) URL") from error
+    if scheme not in ("http", "https") or not parsed.netloc or not hostname:
+        raise ValueError("endpoint_template 必须为有效的 http/https 地址")
+    if any(char.isspace() for char in parsed.netloc):
+        raise ValueError("endpoint_template 主机部分不能包含空白字符")
+    try:
+        if ":" in hostname:
+            normalized_host = f"[{hostname.lower()}]"
+        else:
+            normalized_host = hostname.encode("idna").decode("ascii").lower()
+    except UnicodeError as error:
+        raise ValueError("endpoint_template 主机名无效") from error
+
+    userinfo = parsed.netloc.rsplit("@", 1)[0] + "@" if "@" in parsed.netloc else ""
+    is_default_port = port == (80 if scheme == "http" else 443)
+    port_suffix = f":{port}" if port is not None and not is_default_port else ""
+    netloc = f"{userinfo}{normalized_host}{port_suffix}"
+    path = parsed.path or "/"
+    return urlunsplit((scheme, netloc, path, parsed.query, ""))
+
 
 _CLOUD_METADATA_IPS = (
     ipaddress.IPv4Address("169.254.169.254"),
@@ -73,13 +113,11 @@ class UrlIconResolverProvider:
 
     provider_type = RESOLVER_PROVIDER_TYPE
 
-    immutable_config_keys = frozenset()
+    immutable_config_keys = frozenset({"endpoint_template"})
 
     def validate_config(self, config):
         config = config or {}
-        template = (config.get("endpoint_template") or "").strip()
-        if not template.startswith(("http://", "https://")):
-            raise ValueError("endpoint_template 必须为 http/https 地址")
+        template = _normalize_endpoint_template(config.get("endpoint_template"))
         input_mode = config.get("input_mode") or "domain"
         if input_mode not in ("url", "domain"):
             raise ValueError("input_mode 必须为 url 或 domain")
@@ -93,6 +131,14 @@ class UrlIconResolverProvider:
             "endpoint_template": template,
             "input_mode": input_mode,
             "response_type": response_type,
+        }
+
+    def identity_locator(self, config: dict) -> dict:
+        """Resolver 的永久身份只由规范化端点决定；名称和运行选项不参与。"""
+        return {
+            "endpoint_template": _normalize_endpoint_template(
+                config["endpoint_template"]
+            )
         }
 
     def search(self, context: CanonicalSearchContext, source: dict) -> list[RawResult]:

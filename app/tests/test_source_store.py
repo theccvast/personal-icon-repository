@@ -505,6 +505,100 @@ def test_legacy_provider_identity_fallback_uses_immutable_fields():
 
 
 
+def test_resolver_same_normalized_endpoint_reuses_source_identity(initialized):
+    first = source.create_source(
+        initialized,
+        name="Custom Resolver",
+        source_type="resolver",
+        provider_type="url_icon_resolver",
+        config={
+            "endpoint_template": " HTTPS://ICONS.EXAMPLE:443/favicon?url={url}#ignored ",
+            "input_mode": "url",
+        },
+    )
+    repeated = source.create_source(
+        initialized,
+        name="Different Display Name",
+        source_type="resolver",
+        provider_type="url_icon_resolver",
+        config={
+            "endpoint_template": "https://icons.example/favicon?url={url}",
+            "input_mode": "url",
+        },
+    )
+    assert first["source_id"] == repeated["source_id"]
+    assert first["identity_key"] == repeated["identity_key"]
+    assert first["identity_locator"] == {
+        "endpoint_template": "https://icons.example/favicon?url={url}"
+    }
+    # Source.name 是独立显示信息，不参与身份；重复添加不覆盖已有名称。
+    assert repeated["name"] == "Custom Resolver"
+
+
+def test_resolver_different_endpoint_templates_get_distinct_source_ids(initialized):
+    first = source.create_source(
+        initialized,
+        name="Resolver A",
+        source_type="resolver",
+        provider_type="url_icon_resolver",
+        config={"endpoint_template": "https://icons.example/a?url={url}", "input_mode": "url"},
+    )
+    second = source.create_source(
+        initialized,
+        name="Resolver B",
+        source_type="resolver",
+        provider_type="url_icon_resolver",
+        config={"endpoint_template": "https://icons.example/b?url={url}", "input_mode": "url"},
+    )
+    assert first["source_id"] != second["source_id"]
+    assert first["identity_key"] != second["identity_key"]
+
+
+def test_resolver_endpoint_template_is_immutable(initialized):
+    item = source.create_source(
+        initialized,
+        name="Custom Resolver",
+        source_type="resolver",
+        provider_type="url_icon_resolver",
+        config={"endpoint_template": "https://icons.example/a?url={url}", "input_mode": "url"},
+    )
+    with pytest.raises(errors.ApiError) as exc:
+        source.update_source(
+            initialized,
+            item["source_id"],
+            config={"endpoint_template": "https://icons.example/b?url={url}"},
+        )
+    assert exc.value.code == "immutable_source_identity"
+    unchanged = source.get_source(initialized, item["source_id"])
+    assert unchanged["config"]["endpoint_template"] == "https://icons.example/a?url={url}"
+    assert unchanged["identity_key"] == item["identity_key"]
+
+
+def test_resolver_runtime_options_can_change_without_changing_identity(initialized):
+    template = "https://icons.example/resolve?url={url}&domain={domain}"
+    item = source.create_source(
+        initialized,
+        name="Custom Resolver",
+        source_type="resolver",
+        provider_type="url_icon_resolver",
+        config={
+            "endpoint_template": template,
+            "input_mode": "url",
+            "response_type": "direct",
+        },
+    )
+    updated = source.update_source(
+        initialized,
+        item["source_id"],
+        config={"input_mode": "domain", "response_type": "redirect"},
+    )
+    assert updated["source_id"] == item["source_id"]
+    assert updated["identity_key"] == item["identity_key"]
+    assert updated["identity_locator"] == item["identity_locator"]
+    assert updated["config"]["input_mode"] == "domain"
+    assert updated["config"]["response_type"] == "redirect"
+
+
 def test_update_config_cannot_change_identity_locator_without_immutable_keys(initialized):
     class _LocatorOnlyProvider(_FakeProvider):
         immutable_config_keys = frozenset()
