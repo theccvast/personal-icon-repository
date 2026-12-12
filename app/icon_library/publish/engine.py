@@ -160,6 +160,7 @@ def publish_overwrite(
     paths: AppPaths,
     *,
     icon_id: str,
+    source_id: str,
     content_hash: str,
     source_url=None,
     staged_source: Path,
@@ -184,8 +185,8 @@ def publish_overwrite(
     def commit(paths, job_id, manifest):
         with transaction(paths) as conn:
             conn.execute(
-                "UPDATE icon SET content_hash = ?, source_url = ? WHERE icon_id = ?",
-                (content_hash, source_url, icon_id),
+                "UPDATE icon SET content_hash = ?, source_url = ?, source_id = ? WHERE icon_id = ?",
+                (content_hash, source_url, source_id, icon_id),
             )
             fts.upsert_index(
                 conn, icon_id=icon_id, filename=filename, source_url=source_url

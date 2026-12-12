@@ -1,4 +1,4 @@
-"""B-004 / D-001：验证 Local Publish Journal 约束与不冗余 Source 身份。"""
+"""B-004 / D-001 / D-002：验证 Journal 约束且不冗余 Source 身份快照。"""
 
 import sqlite3
 

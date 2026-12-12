@@ -55,6 +55,19 @@ def _icon_rows(app_paths):
         conn.close()
 
 
+def _create_secondary_source(app_paths, source_id="S_11111111"):
+    """创建一个有效的非 Upload Source，供跨来源覆盖测试使用。"""
+    with transactions.transaction(app_paths) as conn:
+        conn.execute(
+            "INSERT INTO source"
+            " (source_id, name, source_type, provider_type, enabled, builtin, config,"
+            " identity_key, identity_locator)"
+            " VALUES (?, ?, 'git', 'github', 1, 0, '{}', ?, '{}')",
+            (source_id, f"Test Source {source_id}", f"test:{source_id}"),
+        )
+    return source_id
+
+
 def _journal_rows(app_paths):
     conn = db.connect(app_paths)
     try:
@@ -199,22 +212,110 @@ def test_overwrite_publish(indexed_paths, tmp_path):
         indexed_paths, icon_id=icon_id,
         source_id=UPLOAD_SOURCE_ID,
         filename="a.png", content_hash="a" * 64,
+        source_url="https://example.com/old",
         staged_source=first,
     )
+    new_source_id = _create_secondary_source(indexed_paths)
     second = _write(tmp_path, "second.png", b"second")
     publish_overwrite(
-        indexed_paths, icon_id=icon_id, content_hash="b" * 64,
-        source_url="https://example.com/new", staged_source=second,
+        indexed_paths,
+        icon_id=icon_id,
+        source_id=new_source_id,
+        content_hash="b" * 64,
+        source_url="https://example.com/new",
+        staged_source=second,
     )
     rows = _icon_rows(indexed_paths)
     assert len(rows) == 1
     assert rows[0]["icon_id"] == icon_id
     assert rows[0]["filename"] == "a.png"
     assert rows[0]["content_hash"] == "b" * 64
-    assert rows[0]["source_id"] == UPLOAD_SOURCE_ID
+    assert rows[0]["source_url"] == "https://example.com/new"
+    assert rows[0]["source_id"] == new_source_id
     live = indexed_paths.objects_dir / "a" / "a.png"
     assert live.read_bytes() == b"second"
     assert _journal_rows(indexed_paths) == []
+
+
+def test_overwrite_requires_source_id(indexed_paths, tmp_path):
+    icon_id = _icon_id()
+    old_src = _write(tmp_path, "old.png", b"old")
+    publish_create(
+        indexed_paths, icon_id=icon_id, source_id=UPLOAD_SOURCE_ID,
+        filename="a.png", content_hash="a" * 64,
+        source_url="https://example.com/old", staged_source=old_src,
+    )
+    staged = _write(tmp_path, "new.png", b"new")
+    with pytest.raises(TypeError, match="source_id"):
+        publish_overwrite(
+            indexed_paths, icon_id=icon_id, content_hash="b" * 64,
+            source_url="https://example.com/new", staged_source=staged,
+        )
+    row = _icon_rows(indexed_paths)[0]
+    assert row["source_id"] == UPLOAD_SOURCE_ID
+    assert row["content_hash"] == "a" * 64
+    assert row["source_url"] == "https://example.com/old"
+    assert (indexed_paths.objects_dir / "a" / "a.png").read_bytes() == b"old"
+    assert staged.read_bytes() == b"new"
+    assert _journal_rows(indexed_paths) == []
+
+
+def test_overwrite_rejects_unknown_source_and_rolls_back(indexed_paths, tmp_path):
+    icon_id = _icon_id()
+    old_src = _write(tmp_path, "old.png", b"old")
+    publish_create(
+        indexed_paths, icon_id=icon_id, source_id=UPLOAD_SOURCE_ID,
+        filename="a.png", content_hash="a" * 64,
+        source_url="https://example.com/old", staged_source=old_src,
+    )
+    staged = _write(tmp_path, "new.png", b"new")
+    with pytest.raises(sqlite3.IntegrityError):
+        publish_overwrite(
+            indexed_paths, icon_id=icon_id, source_id="S_ffffffff",
+            content_hash="b" * 64, source_url="https://example.com/new",
+            staged_source=staged,
+        )
+    row = _icon_rows(indexed_paths)[0]
+    live = indexed_paths.objects_dir / "a" / "a.png"
+    assert row["icon_id"] == icon_id
+    assert row["source_id"] == UPLOAD_SOURCE_ID
+    assert row["content_hash"] == "a" * 64
+    assert row["source_url"] == "https://example.com/old"
+    assert live.read_bytes() == b"old"
+    assert _journal_rows(indexed_paths) == []
+    assert not (indexed_paths.publish_dir / "1").exists()
+
+
+def test_overwrite_rolls_back_all_metadata_when_fts_update_fails(
+    indexed_paths, tmp_path, monkeypatch
+):
+    icon_id = _icon_id()
+    old_src = _write(tmp_path, "old.png", b"old")
+    publish_create(
+        indexed_paths, icon_id=icon_id, source_id=UPLOAD_SOURCE_ID,
+        filename="a.png", content_hash="a" * 64,
+        source_url="https://example.com/old", staged_source=old_src,
+    )
+    new_source_id = _create_secondary_source(indexed_paths)
+    staged = _write(tmp_path, "new.png", b"new")
+
+    def fail_index(*args, **kwargs):
+        raise RuntimeError("injected FTS update failure")
+    monkeypatch.setattr("icon_library.publish.engine.fts.upsert_index", fail_index)
+    with pytest.raises(RuntimeError, match="injected FTS update failure"):
+        publish_overwrite(
+            indexed_paths, icon_id=icon_id, source_id=new_source_id,
+            content_hash="b" * 64, source_url="https://example.com/new",
+            staged_source=staged,
+        )
+    row = _icon_rows(indexed_paths)[0]
+    live = indexed_paths.objects_dir / "a" / "a.png"
+    assert row["source_id"] == UPLOAD_SOURCE_ID
+    assert row["content_hash"] == "a" * 64
+    assert row["source_url"] == "https://example.com/old"
+    assert live.read_bytes() == b"old"
+    assert _journal_rows(indexed_paths) == []
+    assert not (indexed_paths.publish_dir / "1").exists()
 
 
 def test_permanent_delete_publish(indexed_paths, tmp_path):
@@ -231,6 +332,15 @@ def test_permanent_delete_publish(indexed_paths, tmp_path):
     thumbnail.write_bytes(b"thumb")
     publish_permanent_delete(indexed_paths, icon_id=icon_id)
     assert _icon_rows(indexed_paths) == []
+    conn = db.connect(indexed_paths)
+    try:
+        source_row = conn.execute(
+            "SELECT source_id FROM source WHERE source_id = ?",
+            (UPLOAD_SOURCE_ID,),
+        ).fetchone()
+    finally:
+        conn.close()
+    assert source_row is not None
     assert not (indexed_paths.objects_dir / "a" / "a.png").exists()
     assert not thumbnail.exists()
     assert _journal_rows(indexed_paths) == []
@@ -262,6 +372,7 @@ def test_rename_publish(indexed_paths, tmp_path):
     publish_rename(indexed_paths, icon_id=icon_id, new_filename="b.png")
     rows = _icon_rows(indexed_paths)
     assert rows[0]["filename"] == "b.png"
+    assert rows[0]["source_id"] == UPLOAD_SOURCE_ID
     assert not (indexed_paths.objects_dir / "a" / "a.png").exists()
     assert (indexed_paths.objects_dir / "a" / "b.png").read_bytes() == b"rename-me"
 
@@ -348,6 +459,9 @@ def test_recovery_restores_publishing_overwrite(indexed_paths, tmp_path):
     _set_phase(indexed_paths, job_id, "publishing", sha)
     recover_pending_jobs(indexed_paths)
     assert live.read_bytes() == b"old"
+    row = _icon_rows(indexed_paths)[0]
+    assert row["source_id"] == UPLOAD_SOURCE_ID
+    assert row["content_hash"] == "a" * 64
     assert _journal_rows(indexed_paths) == []
 
 
@@ -411,8 +525,8 @@ def test_single_writer_serializes_overwrite(indexed_paths, tmp_path):
     def run(source, content_hash):
         try:
             publish_overwrite(
-                indexed_paths, icon_id=icon_id, content_hash=content_hash,
-                staged_source=source,
+                indexed_paths, icon_id=icon_id, source_id=UPLOAD_SOURCE_ID,
+                content_hash=content_hash, staged_source=source,
             )
         except Exception as exc:  # noqa: BLE001
             errors.append(exc)
@@ -505,15 +619,18 @@ def test_publish_overwrite_crash_after_backup(indexed_paths, tmp_path, crash):
         source_id=UPLOAD_SOURCE_ID,
         filename="a.png",
         content_hash="a" * 64,
+        source_url="https://example.com/old",
         staged_source=old_src,
     )
+    old_source_id = UPLOAD_SOURCE_ID
+    old_source_url = "https://example.com/old"
+    new_source_id = _create_secondary_source(indexed_paths)
     new_src = _write(tmp_path, "new.png", b"new")
     crash.at(fault.CHECKPOINT_LIVE_FILE_TO_BACKUP)
     with pytest.raises(CrashInjected):
         publish_overwrite(
-            indexed_paths,
-            icon_id=icon_id,
-            content_hash="b" * 64,
+            indexed_paths, icon_id=icon_id, source_id=new_source_id,
+            content_hash="b" * 64, source_url="https://example.com/new",
             staged_source=new_src,
         )
     crash.clear()
@@ -521,5 +638,7 @@ def test_publish_overwrite_crash_after_backup(indexed_paths, tmp_path, crash):
     assert _journal_rows(indexed_paths) == []
     rows = _icon_rows(indexed_paths)
     assert len(rows) == 1
+    assert rows[0]["source_id"] == old_source_id
     assert rows[0]["content_hash"] == "a" * 64
+    assert rows[0]["source_url"] == old_source_url
     assert (indexed_paths.objects_dir / "a" / "a.png").read_bytes() == b"old"

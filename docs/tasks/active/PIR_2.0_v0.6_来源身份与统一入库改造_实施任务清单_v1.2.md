@@ -1,6 +1,6 @@
 # PIR 2.0 v0.6 来源身份与统一入库改造实施任务清单 v1.2
 
-> **版本状态：** 执行中；A-001～A-004、B-001～B-007、C-001、D-001 已完成，下一项为 D-002。
+> **版本状态：** 执行中；A-001～A-004、B-001～B-007、C-001、D-001、D-002 已完成（D-002 核心测试通过；6 项 Repair 调用方失败留待 D-006），下一项为 D-003。
 >
 > **替代关系：** v1.2 取代 v1.1 作为后续实施依据。v1.1 保留为历史审查稿，不覆盖、不删除。
 >
@@ -16,7 +16,7 @@
 >
 > **基线测试：** 2026-12-11 GitHub Actions 全量 pytest：502 passed，19.77s。
 
-> **当前阶段测试状态：** C-001 最近一次完整 CI 为 497 passed / 103 failed（[Run 48953626506](https://github.com/theccvast/personal-icon-repository/actions/runs/48953626506)）；103 项失败与 B-006 基线完全一致。D-001 的代码、测试和清单回写在同一 dev 提交中，最终回归以该提交对应的 [dev Actions 全量 pytest](https://github.com/theccvast/personal-icon-repository/actions/workflows/test.yml?query=branch%3Adev) 为准，并与 C-001 失败集合逐项比较。
+> **当前阶段测试状态：** D-002 最新全量 CI 为 582 passed / 25 failed（[Run 48959483814](https://github.com/theccvast/personal-icon-repository/actions/runs/48959483814)）。与 D-001 的 585 passed / 19 failed 比较，原有 19 项失败全部保留，新增 6 项全部集中在 tests/test_repair.py；逐项日志确认均因 repair.py 调用 publish_overwrite 时未传必填 source_id，属于 D-006 的 Repair 来源接线范围。D-002 的 Local Publish 覆盖、外键回滚、FTS 事务回滚、崩溃恢复、Single Writer 与 Rename / Trash / Restore / Permanent Delete 测试均通过；未发现 D-002 核心逻辑新增失败。
 >
 > **本清单性质：** 精确实施任务，不修改 PRD / V1.14 的产品规则；任务勾选必须以代码、测试和验收证据为准。
 
@@ -80,7 +80,7 @@
 | app/icon_library/api_providers.py | Iconify / Grida / Open Icon 已注册并声明各自固定 Catalog identity_locator；C-001 为三者分别创建内置 Source Identity | 本批只接入固定 Catalog，不开放任意 API Endpoint |
 | app/icon_library/resolvers.py | Resolver 已将规范化 endpoint_template 作为身份定位字段，并禁止原地改变端点身份 | 本批复用现有 Resolver 身份规则，逐条初始化三个内置端点 |
 | app/icon_library/bootstrap.py | C-001 后在 Schema 与 Provider 注册完成后调用 ensure_builtin_sources；在 Recovery / Writer / Worker 启动前完成 | 初始化失败直接阻止应用启动；不再吞掉 Upload Source 初始化错误 |
-| app/icon_library/publish/engine.py | publish_create / publish_overwrite 不接收 source_id；SQL 不写来源身份 | D-001 已完成：publish_create 必填 source_id 并在同一事务写入；publish_overwrite 留待 D-002 |
+| app/icon_library/publish/engine.py | publish_create / publish_overwrite 不接收 source_id；SQL 不写来源身份 | D-001 / D-002 已完成：create 与 overwrite 均必填 source_id，并分别在正式事务写入；Repair 调用方接线留待 D-006，其他生产调用方按 D-003～D-005 处理 |
 | app/icon_library/uploads/upload.py | 本地上传走 Publish，但未提供来源身份 | 固定归入 Upload |
 | app/icon_library/uploads/remote.py | 用户直接 URL 导入走 Publish，记录实际最终 URL，但没有来源身份 | 固定归入 Upload |
 | app/icon_library/materialize.py | Remote Candidate 保存不传来源；投影没有 source_name；无扩展名 slug 的完整文件名主要在 Save 阶段推导 | 保存时按 Candidate 实际来源入库；预览和 Save 使用同一文件名推导；投影 source_name |
@@ -585,6 +585,7 @@ Candidate ID、source_url、域名、文件名、MIME 和前端提交参数均�
 - app/icon_library/publish/__init__.py
 - app/tests/test_publish.py
 - app/tests/test_local_publish_journal.py
+- app/tests/test_trash_lifecycle.py
 
 **实施：**
 1. publish_overwrite 增加必填 source_id 参数，不设置默认值。
@@ -601,6 +602,22 @@ Candidate ID、source_url、域名、文件名、MIME 和前端提交参数均�
 - 覆盖失败后旧文件、hash、source_url、source_id 保持一致。
 - 原有 overwrite 崩溃恢复和 Single Writer 测试通过。
 - Rename / Trash / Restore 不改变来源。
+
+
+**实施结果（2026-12-12）：已完成（核心逻辑验收通过；Repair 调用方留待 D-006）**
+
+- publish_overwrite(paths, *, icon_id, source_id, ...) 增加必填 source_id: str，不提供默认值；缺参在函数体执行前被拒绝。
+- 最终 SQLite 事务使用同一条 UPDATE icon 同时写入 content_hash、source_url、source_id；FTS 更新与 Journal committed 标记继续处于同一事务。
+- 有效跨来源覆盖保留原 icon_id，并将 source_id 更新为新内容实际采用的来源。
+- 无效来源外键和 FTS 写入故障均新增回滚测试，验证旧文件、旧 hash、旧 source_url、旧 source_id 完整保留，且清理未完成 Journal / Publish Job。
+- 原有 overwrite 崩溃恢复测试扩展为跨来源覆盖中断，恢复后验证旧文件与三项旧元数据保持一致。
+- Rename、Trash、Restore 的测试增加 source_id 不变断言；Permanent Delete 测试确认只删除 Icon，不删除其引用的 Source Identity。
+- Local Publish Journal 继续只保存恢复所需的操作元数据，不增加 source_id、来源名称或身份定位快照。
+- publish/__init__.py 仅重导出函数，没有独立包装或签名副本，无需修改。
+- Upload、Materialize、Repair 等生产调用方未在本任务提前接线；按 D-003～D-006 各自的来源规则传入 source_id，避免将不同来源错误归为同一来源。
+- 本批修改文件：publish/engine.py、tests/test_publish.py、tests/test_local_publish_journal.py、tests/test_trash_lifecycle.py、本任务清单。
+- CI 验收：582 passed / 25 failed（Run 48959483814）。相较 D-001 基线新增的 6 项失败均为 Repair 生产调用方未传 source_id：test_restore_from_source、test_upload_replace_keeps_icon_id、test_upload_replace_with_rename、test_repair_from_candidate、test_import_unknown_file_force_overwrite、test_pending_api_search_candidate_full_flow；根因均在 repair.py，按 D-006 接线。原有 19 项失败未变化；D-002 范围内的新增测试与既有核心测试全部通过。
+
 
 ### D-003 本地文件上传统一归 Upload
 

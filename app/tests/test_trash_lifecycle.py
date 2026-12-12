@@ -58,6 +58,7 @@ def test_trash_sets_trashed_and_keeps_file(initialized, tmp_path):
     trash.trash_icon(initialized, icon_id)
     row = _icon(initialized, icon_id)
     assert row["status"] == "trashed"
+    assert row["source_id"] == UPLOAD_SOURCE_ID
     assert row["trashed_at"] is not None
     assert row["trashed_at"] > 1_000_000_000_000  # UTC Unix ms
     assert source.is_file()
@@ -72,6 +73,7 @@ def test_restore_reactivates_and_keeps_file(initialized, tmp_path):
     assert status == "available"
     row = _icon(initialized, icon_id)
     assert row["status"] == "active"
+    assert row["source_id"] == UPLOAD_SOURCE_ID
     assert row["trashed_at"] is None
     assert source.is_file()
 
@@ -84,6 +86,7 @@ def test_restore_missing_file_marks_missing(initialized, tmp_path):
     assert status == "missing"
     row = _icon(initialized, icon_id)
     assert row["status"] == "active"
+    assert row["source_id"] == UPLOAD_SOURCE_ID
     assert row["file_status"] == "missing"
 
 
@@ -94,6 +97,15 @@ def test_permanent_delete_removes_everything(initialized, tmp_path):
     thumb.write_bytes(b"t")
     publish.publish_permanent_delete(initialized, icon_id=icon_id)
     assert _icon(initialized, icon_id) is None
+    conn = db.connect(initialized)
+    try:
+        source_row = conn.execute(
+            "SELECT source_id FROM source WHERE source_id = ?",
+            (UPLOAD_SOURCE_ID,),
+        ).fetchone()
+    finally:
+        conn.close()
+    assert source_row is not None
     assert not formal_path(initialized, {"icon_id": icon_id, "filename": "a.png"}).exists()
     assert not thumb.exists()
 
